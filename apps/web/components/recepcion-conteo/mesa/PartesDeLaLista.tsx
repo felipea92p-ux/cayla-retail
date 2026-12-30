@@ -1,0 +1,140 @@
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
+import { claveEnElStock, cuantasFilas, porCategoria, type FilaEnElStock } from "@/lib/recepcion-lista-reglas";
+import { conMiles, type CategoriaDelEnvio } from "@/lib/recepcion-modelos-reglas";
+import { Tela, type CategoriaDeLaTela } from "./Tela";
+
+// Las partes de la lista de un envío (ADR-0781): las comparten la que se cuenta (`ListaDeLaMesa`) y la de un envío ya cerrado (`ListaDelCerrado`).
+
+const prendas = (n: number): string => `${conMiles(n)} ${n === 1 ? "prenda" : "prendas"}`;
+const llano = (t: string): string => t.trim().toLocaleLowerCase("es");
+
+export function TituloDeParte({ titulo, unidades }: { titulo: string; unidades: number }) {
+  return (
+    <h2 className="rl-sec">
+      <b>{titulo}</b>
+      {unidades > 0 && <small>{prendas(unidades)}</small>}
+    </h2>
+  );
+}
+
+/** Una parte de la lista: su título, cuántas prendas y sus filas, de a veinte. */
+export function Parte<T>({ titulo, unidades, filas, fila, guia }: { titulo: string; unidades: number; filas: readonly T[]; fila: (x: T) => ReactNode; guia?: string }) {
+  if (filas.length === 0) return null;
+  return (
+    <section aria-label={titulo} data-guia={guia}>
+      <TituloDeParte titulo={titulo} unidades={unidades} />
+      <Filas filas={filas} fila={fila} />
+    </section>
+  );
+}
+
+export function Filas<T>({ filas, fila, pie }: { filas: readonly T[]; fila: (x: T) => ReactNode; pie?: ReactNode }) {
+  const [todas, setTodas] = useState(false);
+  const cuantas = cuantasFilas(filas.length, todas);
+  return (
+    <>
+      <ul>{filas.slice(0, cuantas).map(fila)}</ul>
+      {cuantas < filas.length && (
+        <button type="button" className="btn-cayla btn-enlace rl-mas-m" onClick={() => setTodas(true)}>
+          Ver más, quedan {conMiles(filas.length - cuantas)}
+        </button>
+      )}
+      {pie}
+    </>
+  );
+}
+
+/** Una prenda que ya entró: tocarla la abre al lado; lo que se le puede hacer va en su «⋯». */
+export function FilaEnStock({ y, activa, foto, categoria, conCategoria, items, onVer }: { y: FilaEnElStock; activa: boolean; foto: string | null; categoria: CategoriaDeLaTela; /** Fuera de su categoría, la fila la dice. */ conCategoria: boolean; items: ItemMenu[]; onVer: (clave: string) => void }) {
+  return (
+    <li className="rl-mod-f" data-activa={activa ? "" : undefined}>
+      <button type="button" className="rl-mod" data-guia="recepcion.fila-en-stock" aria-current={activa ? "true" : undefined} onClick={() => onVer(claveEnElStock(y))}>
+        <Tela foto={foto} categoria={categoria} ancho={40} />
+        <span className="rl-que">
+          <b title={y.prenda}>{y.prenda}</b>
+          <small>{(conCategoria ? y.categoria : null) ?? y.marca ?? "En el stock"}</small>
+        </span>
+        <span className="rl-n">{conMiles(y.cantidad)}</span>
+        <span className="rl-es" role="img" aria-label="En el stock">
+          <Check aria-hidden className="h-3 w-3" />
+        </span>
+      </button>
+      {items.length > 0 && <MenuAcciones etiqueta={`Más acciones de ${y.prenda}`} items={items} />}
+    </li>
+  );
+}
+
+/** Lo que ya entró: junto por categoría, una fila que se abre, o suelto si se busca, se filtra o se pidió otro orden. */
+export function ParteEnElStock<T extends FilaEnElStock>({
+  filas,
+  categorias,
+  suelta,
+  viendo,
+  recien = null,
+  fotos,
+  acciones,
+  onVer,
+  onOtra,
+}: {
+  /** Ya filtradas y en orden. */
+  filas: readonly T[];
+  /** Las del envío: su orden es el de los grupos. */
+  categorias: readonly Pick<CategoriaDelEnvio, "clave" | "categoria">[];
+  suelta: boolean;
+  viendo: string | null;
+  /** La categoría que acaba de recibir una prenda: se ilumina una vez. */
+  recien?: string | null;
+  fotos: ReadonlyMap<string, string | null>;
+  acciones: (y: T) => ItemMenu[];
+  onVer: (clave: string) => void;
+  /** «Otra de Blusas». Sin ella, el envío ya no recibe más. */
+  onOtra?: (categoria: string) => ReactNode;
+}) {
+  const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
+  if (filas.length === 0) return null;
+  const porNombre = new Map(categorias.flatMap((c) => (c.categoria ? [[llano(c.categoria.nombre), c.categoria] as const] : [])));
+  const categoriaDe = (y: T): CategoriaDeLaTela => (y.categoria ? (porNombre.get(llano(y.categoria)) ?? { nombre: y.categoria, prefijo: null, familia: null }) : null);
+  const fotoDe = (y: T) => (y.productoId ? (fotos.get(y.productoId) ?? null) : null);
+  const unidades = filas.reduce((a, y) => a + y.cantidad, 0);
+  const dibujar = (y: T, conCategoria: boolean) => (
+    <FilaEnStock key={claveEnElStock(y)} y={y} activa={claveEnElStock(y) === viendo} foto={fotoDe(y)} categoria={categoriaDe(y)} conCategoria={conCategoria} items={acciones(y)} onVer={onVer} />
+  );
+  if (suelta) return <Parte titulo="En el stock" unidades={unidades} filas={filas} fila={(y) => dibujar(y, true)} guia="recepcion.ya-en-stock" />;
+  const alternar = (nombre: string) =>
+    setAbiertas((a) => {
+      const n = new Set(a);
+      if (!n.delete(nombre)) n.add(nombre);
+      return n;
+    });
+  return (
+    <section aria-label="En el stock" data-guia="recepcion.ya-en-stock">
+      <TituloDeParte titulo="En el stock" unidades={unidades} />
+      {porCategoria(filas, categorias).map((g) => {
+        const abierta = abiertas.has(g.nombre) || g.filas.some((y) => claveEnElStock(y) === viendo);
+        const deTapa = g.filas.find((y) => fotoDe(y)) ?? g.filas[0];
+        return (
+          <div key={g.nombre} className="rl-cat" data-recien={g.nombre === recien ? "" : undefined}>
+            <button type="button" className="rl-cat-f" data-guia="recepcion.categoria-en-stock" aria-expanded={abierta} onClick={() => alternar(g.nombre)}>
+              <Tela foto={fotoDe(deTapa)} categoria={categoriaDe(deTapa)} ancho={36} />
+              <span className="rl-que">
+                <b>{g.nombre}</b>
+                <small>
+                  {conMiles(g.filas.length)} {g.filas.length === 1 ? "modelo" : "modelos"}
+                </small>
+              </span>
+              <span className="rl-n">{conMiles(g.unidades)}</span>
+              <ChevronDown aria-hidden className="h-4 w-4" />
+            </button>
+            {abierta && (
+              <div className="rl-cat-d">
+                <Filas filas={g.filas} fila={(y) => dibujar(y, false)} pie={g.clave && onOtra?.(g.clave)} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

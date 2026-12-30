@@ -1,0 +1,361 @@
+/* Recibir ▸ la prenda en la mano (ADR-0781): sus tallas, su costo, su precio y un botón que la lleva al stock. Las medidas son las de la maqueta que
+   Felipe aprobó (`docs/maquetas/recibir-tres-toques-2026-12/`); el material, las recetas del vidrio. Lo que se desplaza no se desenfoca.
+
+   Los cortes miran el contenedor `rc-conteo` (la mesa entera, sin el menú): 1098, 938 y 760 px son los 1240, 1080 y 760 de la maqueta. */
+
+/* ---------- La mesa: lo del envío, angosto; la prenda, ancha ---------- */
+@container rc-conteo (min-width: 760px) {
+  .rc-mesa.rm-mesa { grid-template-columns: minmax(280px, 338px) minmax(0, 1fr); gap: 18px; }
+}
+@container rc-conteo (min-width: 760px) and (max-width: 938px) {
+  .rc-mesa.rm-mesa { grid-template-columns: 272px minmax(0, 1fr); gap: 12px; }
+}
+
+/* ---------- La placa ---------- */
+.rm-prenda {
+  --rm-tab: color-mix(in srgb, var(--color-vidrio) 88%, var(--color-papel));
+  --rp-tela: color-mix(in srgb, var(--color-sand) 52%, var(--color-vidrio));
+  display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
+}
+:root[data-tema="oscuro"] .rm-prenda {
+  --rm-tab: color-mix(in srgb, var(--color-vidrio) 45%, var(--color-papel));
+  --rp-tela: color-mix(in srgb, var(--color-tinta) 93%, var(--color-papel));
+}
+
+/* Qué es, y lo que se puede hacer con ella. */
+.rm-tit { flex: none; display: flex; align-items: center; gap: 16px; padding: 18px 16px 14px 26px; }
+.rm-quees { flex: 1; min-width: 0; }
+/* El nombre baja de línea si no cabe; nunca termina en «…». */
+.rm-quees h2 { margin: 0; font-family: var(--font-serif); font-size: 34px; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: break-word; text-wrap: balance; }
+.rm-ligas { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 30px; color: var(--color-tenue); font-size: var(--text-detalle); }
+.rm-ligas .btn-enlace { min-height: 30px; color: var(--color-secundario); font-size: var(--text-detalle); font-weight: 500; }
+.rm-mini { display: none; flex: none; width: 58px; }
+.rm-mini .rp-tela { width: 100%; }
+.rm-prenda[data-densa] .rm-mini { display: block; }
+.rm-acc { display: inline-flex; flex: none; align-items: center; align-self: flex-start; gap: 2px; margin-inline-start: auto; }
+.rm-acc .btn-cayla { min-height: 36px; padding-inline: 12px; border-color: transparent; background: none; box-shadow: none; color: var(--color-secundario); font-size: var(--text-detalle); }
+@media (hover: hover) {
+  .rm-acc .btn-cayla:hover { background: var(--pozo-fondo); color: var(--color-tinta); }
+}
+
+/* Lo que se desplaza: los avisos, la foto y el tablero. */
+.rm-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 26px 22px; }
+.rm-avisos { display: grid; gap: 10px; margin-bottom: 14px; }
+.rm-avisos:empty { display: none; }
+/* La foto cede antes que el tablero: una talla de menos de 76 px pierde su «+», y con él «+1, +6, +12» no sirve de nada. */
+.rm-cuantas { display: grid; grid-template-columns: minmax(110px, clamp(180px, 26.5cqw, 270px)) minmax(calc(194px + var(--rm-n, 0) * 76px), 1fr); align-items: start; gap: 28px; }
+.rm-prenda[data-densa] .rm-cuantas { grid-template-columns: minmax(0, 1fr); }
+.rm-foto { position: sticky; top: 0; }
+.rm-foto .rp-tela { border-radius: var(--radius-campo); }
+.rm-prenda[data-densa] .rm-foto { display: none; }
+.rm-foto-boton { position: relative; display: block; width: 100%; border-radius: var(--radius-campo); }
+
+/* Cuántas van: la cifra que se lee de lejos, y cuánto suma cada toque. */
+.rm-total { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 14px; }
+.rm-total > strong { min-width: 1.1ch; font-family: var(--font-serif); font-size: 52px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; line-height: 0.85; }
+.rm-total > p { color: var(--color-secundario); font-size: var(--text-sm); }
+.rm-prenda .segmento-cayla { height: auto; margin-inline-start: auto; padding: 4px; border: 0; }
+.rm-prenda .segmento-cayla > .cmp-ind-gota { top: 4px; bottom: 4px; box-shadow: var(--gota-luz); }
+.rm-prenda .segmento-cayla__opcion { min-height: 36px; padding: 0 14px; color: var(--color-secundario); font-size: var(--text-detalle); font-variant-numeric: tabular-nums; font-weight: 550; letter-spacing: 0; text-transform: none; }
+.rm-prenda .segmento-cayla__opcion[aria-checked="true"] { color: var(--color-tinta); }
+/* «−1» sirve donde no cabe el «−» de cada talla: muchas tallas, o el celular. */
+.rm-prenda:not([data-densa]) .rm-total .segmento-cayla__opcion:first-child { display: none; }
+
+/* ---------- El tablero: una fila por color, una columna por talla ---------- */
+.rm-tablero { --rm-talla: max(44px, min(76px, (100% - 194px) / var(--rm-n))); display: grid; grid-template-columns: minmax(138px, 150px) repeat(var(--rm-n), minmax(var(--rm-talla), 1fr)) 52px; overflow: clip; border: 1px solid var(--color-borde-control); border-radius: var(--radius-campo); background: var(--rm-tab); }
+.rm-prenda[data-densa] .rm-tablero { grid-template-columns: minmax(118px, 170px) repeat(var(--rm-n), minmax(var(--rm-talla), 1fr)) 56px; }
+.rm-th { position: sticky; top: -6px; z-index: 3; display: flex; align-items: center; justify-content: center; height: 42px; background: var(--rm-tab); font-size: var(--text-sm); font-weight: 600; }
+.rm-th-total { color: var(--color-tenue); font-size: var(--text-xs); font-weight: 500; }
+.rm-fila { display: contents; }
+.rm-fila > * { border-top: 1px solid var(--hilo-fila); }
+.rm-rh { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 5px 4px 5px 8px; }
+.rm-rh .rp-tela { flex: none; width: 42px; border-radius: var(--radius-sm); }
+.rm-rh b { min-width: 0; font-size: var(--text-detalle); font-weight: 600; line-height: 1.2; hyphens: manual; overflow-wrap: break-word; }
+.rm-ft { display: grid; place-items: center; color: var(--color-secundario); font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Quitar una talla o un color: aparece al pasar por su cabeza (con el dedo, siempre a la vista). */
+.rm-fuera { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; color: var(--color-tenue); opacity: 0; transition: opacity var(--t-cambio) var(--ease-cayla); }
+.rm-th .rm-fuera { position: absolute; top: 9px; right: 2px; }
+.rm-rh .rm-fuera { position: absolute; top: 50%; right: 3px; background: var(--rm-tab); translate: 0 -50%; }
+.rm-fuera:focus-visible { opacity: 1; }
+@media (hover: hover) {
+  .rm-th:hover .rm-fuera, .rm-rh:hover .rm-fuera { opacity: 1; }
+  .rm-fuera:hover { color: var(--color-tinta); }
+}
+
+/* Una talla: el número se escribe y a los lados se quita o se suma. El «+» no se mueve de sitio, así se puede tocar seguido. */
+.rm-celda { position: relative; container: rm-celda / inline-size; min-height: 62px; border-left: 1px solid var(--hilo-fila); }
+.rm-celda::before { content: ""; position: absolute; inset: 5px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--pozo-fondo) 75%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-borde-control) 55%, transparent); transition: background-color var(--t-resp) var(--ease-cayla); }
+.rm-celda[data-n]::before { background: var(--color-tinta); box-shadow: var(--ahumado-luz); }
+.rm-celda[data-no-hay]::before { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-borde-control) 28%, transparent); }
+.rm-ce { position: absolute; inset: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; padding: 0 6px; }
+.rm-ce > button { position: relative; display: grid; place-items: center; color: var(--color-tenue); font-size: var(--text-detalle); font-weight: 600; }
+.rm-ce svg { width: 26px; height: 26px; padding: 6px; border-radius: 999px; }
+.rm-ce .rm-menos { visibility: hidden; }
+.rm-celda[data-n] .rm-menos { visibility: visible; }
+.rm-celda[data-n] .rm-ce > button { color: var(--color-crema); }
+.rm-celda[data-n] .rm-ce svg { background: color-mix(in srgb, var(--color-crema) 16%, transparent); }
+.rm-num { position: relative; display: grid; align-content: center; min-width: 0; cursor: text; }
+.rm-num input { width: 100%; height: 38px; min-width: 0; border: 0; border-radius: var(--radius-sm); outline: 0; background: none; color: var(--color-tinta); caret-color: var(--color-rojo); font-size: var(--text-xl); font-variant-numeric: tabular-nums; font-weight: 600; text-align: center; scroll-margin: 64px 0 28px; }
+.rm-num input::placeholder { color: var(--color-tenue); font-weight: 500; }
+.rm-num input:focus::placeholder { color: transparent; }
+.rm-celda[data-n] .rm-num input { color: var(--color-crema); }
+.rm-num input:focus, .rm-celda[data-n] .rm-num input:focus { background: var(--color-papel); box-shadow: 0 0 0 2px var(--color-papel), 0 0 0 4px var(--color-tinta); color: var(--color-tinta); }
+.rm-celda[data-n] .rm-num input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-crema) 70%, transparent); }
+/* Con colores forzados la sombra no se pinta: el foco va en un borde de verdad. */
+@media (forced-colors: active) { .rm-num input:focus { outline: var(--foco-ancho) solid var(--foco-color); } }
+.rm-tl { display: none; }
+@media (hover: hover) {
+  .rm-ce > button:hover svg { background: color-mix(in srgb, var(--color-tinta) 10%, transparent); color: var(--color-tinta); }
+  .rm-celda[data-n] .rm-ce > button:hover svg { background: color-mix(in srgb, var(--color-crema) 34%, transparent); color: var(--color-crema); }
+  .rm-num:hover input:not(:focus) { background: color-mix(in srgb, var(--color-tinta) 6%, transparent); }
+  .rm-celda[data-n] .rm-num:hover input:not(:focus) { background: color-mix(in srgb, var(--color-crema) 14%, transparent); }
+}
+@container rm-celda (max-width: 95px) {
+  .rm-ce { grid-template-columns: minmax(0, 1fr) 34px; padding: 0 6px 0 8px; }
+  .rm-ce .rm-menos { display: none; }
+}
+@container rm-celda (max-width: 71px) {
+  .rm-ce { grid-template-columns: minmax(0, 1fr); padding: 0 6px; }
+  .rm-ce .rm-mas { display: none; }
+}
+/* La que la prenda no tiene: tocarla la crea. */
+.rm-celda-crear { position: absolute; inset: 5px; display: grid; place-items: center; border-radius: var(--radius-lg); color: var(--color-tenue); font-size: var(--text-sm); }
+@media (hover: hover) {
+  .rm-celda-crear:hover { background: var(--pozo-fondo); color: var(--color-tinta); }
+}
+/* Las dañadas de esa talla, en su esquina. */
+.rm-rot { position: absolute; top: 1px; right: 2px; min-width: 21px; padding: 4px 5px; border-radius: 999px; background: var(--color-rojo-profundo); box-shadow: 0 0 0 2px var(--color-papel); color: var(--color-papel); font-size: var(--text-xs); font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1; text-align: center; pointer-events: none; }
+
+/* Marcando las dañadas: la talla deja de ser una caja y se toca entera. */
+.rm-danar { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; color: var(--color-tinta); font-size: var(--text-xl); font-variant-numeric: tabular-nums; font-weight: 600; }
+.rm-tablero[data-danadas] .rm-celda[data-n]::before { border: 1.5px solid var(--color-rojo-profundo); background: none; box-shadow: none; }
+.rm-tablero[data-danadas] .rm-celda[data-d]::before { background: var(--color-rojo-profundo); }
+.rm-tablero[data-danadas] .rm-celda[data-d] .rm-danar { color: var(--color-papel); }
+.rm-tablero[data-danadas] .rm-celda[data-d] .rm-rot { background: var(--color-papel); color: var(--color-rojo-profundo); }
+.rm-tablero[data-danadas] .rm-celda:not([data-n]) { opacity: 0.35; }
+.rm-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rm-llenar { width: 64px; height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.rm-nota { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -6px 0 12px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rm-nota .btn-enlace { font-size: var(--text-detalle); }
+
+/* Bajo el tablero: los colores que no salieron, y lo que se le hace a la tabla. */
+.rm-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.rm-herr .btn-cayla { min-height: 40px; padding-inline: 14px; font-size: var(--text-detalle); }
+.rm-herr .btn-cayla[aria-pressed="true"] { border-color: var(--color-rojo-profundo); color: var(--color-rojo-profundo); }
+.rm-otros { display: flex; align-items: center; gap: 8px; }
+/* Un botón nunca se encoge por debajo de lo que dice: si no cabe, la fila salta («+ Color, 2 má», Felipe 2026-12-29). `pnpm textos:cortados` lo vigila. */
+.rm-prenda .btn-cayla, .rm-cab .btn-cayla { flex-shrink: 0; }
+.rm-otro { flex: none; border-radius: var(--radius-sm); transition: translate var(--t-cambio) var(--ease-cayla); }
+.rm-otro .rp-tela { width: 34px; border-radius: var(--radius-sm); opacity: 0.78; transition: opacity var(--t-cambio) var(--ease-cayla); }
+.rm-deshacer { display: grid; place-items: center; width: 36px; height: 40px; border-radius: 999px; color: var(--color-secundario); }
+.rm-deshacer:disabled { opacity: 0.35; }
+.rm-herr-d { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+@media (hover: hover) {
+  .rm-otro:hover { translate: 0 -2px; }
+  .rm-otro:hover .rp-tela { opacity: 1; }
+}
+
+/* ---------- El pie: el costo, el precio y el botón ---------- */
+.rm-pie { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding: 14px 22px; border-top: 1px solid var(--hilo-fila); background: color-mix(in srgb, var(--color-vidrio) 30%, transparent); }
+.rm-entero { flex: 1 0 100%; min-width: 0; }
+.rm-raro { display: flex; align-items: center; gap: 10px 16px; padding: 10px 16px; border: 1px solid var(--color-avance-medio); border-radius: var(--radius-campo); }
+.rm-raro b { display: block; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.rm-raro small { color: var(--color-tenue); font-size: var(--text-detalle); }
+.rm-raro > span { flex: 1; min-width: 0; }
+.rm-raro .btn-cayla { flex: none; min-height: 40px; }
+.rm-dinero { display: flex; flex: 1; align-items: flex-start; gap: 20px; min-width: 0; padding-left: 14px; }
+.rm-campo { flex: 0 1 206px; min-width: 0; }
+.rm-campo.rm-costo { flex-basis: 266px; }
+.rm-campo.hilo-luz::before { left: -14px; width: 3px; }
+.rm-campo-titulo { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: var(--text-detalle); font-weight: 600; line-height: 1.5; }
+.rm-caja { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--color-borde-control); border-radius: var(--radius-campo); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); cursor: text; }
+.rm-caja:focus-within { border-color: var(--color-tinta); background: color-mix(in srgb, var(--color-vidrio) 60%, transparent); }
+.rm-caja > span { color: var(--color-tenue); font-size: var(--text-detalle); }
+.rm-caja > input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--color-tinta); font-size: var(--text-lg); font-variant-numeric: tabular-nums; font-weight: 600; }
+.rm-igual { position: relative; flex: none; min-height: 32px; margin-right: -8px; padding: 0 12px; border-radius: 999px; background: var(--gota-fondo-encima); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-borde-control) 60%, transparent), var(--gota-luz); color: var(--color-tinta); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.rm-igual::after { content: ""; position: absolute; inset: -6px; }
+.rm-ult { display: block; margin-top: 6px; color: var(--color-secundario); font-size: var(--text-xs); line-height: 18px; }
+.rm-ult .btn-enlace { min-height: 0; font-size: var(--text-xs); }
+/* Con costos o precios distintos la caja dice de cuánto a cuánto y abre su hoja. */
+.rm-elige { width: 100%; cursor: pointer; text-align: start; }
+.rm-elige > b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 400; line-height: 1.2; }
+.rm-elige > svg { color: var(--color-tenue); }
+@media (hover: hover) { .rm-elige:hover { border-color: var(--color-tinta); } }
+/* Dos líneas a la altura de las cajas: 27 px es el título con su aire. */
+.rm-distinto.btn-cayla { flex: none; align-self: flex-start; min-height: 44px; margin-top: 27px; padding-inline: 12px; color: var(--color-secundario); font-size: var(--text-xs); line-height: 1.2; text-align: start; }
+.rm-pie-d { display: grid; justify-items: end; gap: 4px; margin-inline-start: auto; }
+.rm-etiquetas { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: var(--text-detalle); font-weight: 500; }
+.rm-etiquetas svg { display: none; }
+.rm-etiquetas-texto { white-space: nowrap; }
+.rm-llevar.btn-cayla { min-width: 192px; min-height: 52px; font-size: var(--text-sm); }
+/* Le falta algo: se ve en reposo, pero se toca (lleva a lo que falta). */
+:is(.rm-llevar, .rd-guardar).btn-cayla[data-falta] { background: color-mix(in srgb, var(--color-tinta) 66%, var(--color-papel)); box-shadow: none; } /* 66 %: la letra crema dice qué falta y pasa 4,5:1 en los dos temas */
+.rm-revisar { display: grid; gap: 6px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rm-caja[data-mal] { border-color: var(--color-rojo); }
+
+/* ---------- «Distinto por color o talla»: una fila por color, o por talla ---------- */
+.rd-seg { display: flex; width: 100%; height: 44px; }
+.rd-seg > button { flex: 1; justify-content: center; font-size: var(--text-detalle); font-weight: 550; letter-spacing: 0; text-transform: none; }
+.rd-filas { display: grid; gap: 8px; }
+.rd-filas > .hilo-luz::before { left: -12px; width: 3px; }
+.rd-fila { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 190px) minmax(0, 190px); align-items: center; gap: 12px; }
+.rd-cab { align-items: start; font-size: var(--text-detalle); line-height: 1.5; }
+.rd-cab b { display: block; font-weight: 600; }
+.rd-cab small { display: block; color: var(--color-tenue); font-size: var(--text-xs); }
+.rd-cab .btn-enlace { margin-top: 6px; font-size: var(--text-detalle); }
+.rd-que { display: flex; align-items: center; gap: 10px; min-width: 0; }
+:root[data-tema="oscuro"] .rd-que > .rounded-full { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-tinta) 34%, transparent); } /* contraste: no aplica — el filo de una muestra de color, no es texto */
+.rd-que b { min-width: 0; font-weight: 550; line-height: 1.25; hyphens: manual; overflow-wrap: break-word; }
+.rd-titulo { margin-bottom: 8px; font-size: var(--text-detalle); font-weight: 600; }
+@media (max-width: 639px) {
+  .rd-fila { grid-template-columns: minmax(0, 1fr) 108px 108px; gap: 8px; }
+  .rd-que { gap: 8px; font-size: var(--text-detalle); }
+  .rd-fila .rm-caja { gap: 5px; padding: 0 8px; }
+  .rd-fila .rm-caja > input { font-size: var(--text-sm); }
+  .rd-cab .btn-enlace { min-height: 44px; }
+}
+
+/* ---------- La cabecera del envío: cuál es, cuánto va y quién cuenta ---------- */
+.rm-cab { display: grid; grid-template-columns: 44px minmax(220px, 280px) minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; }
+.rm-cab-tit { min-width: 0; }
+.rm-cab-tit h1 { overflow: hidden; font-family: var(--font-serif); font-size: 26px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.rm-cab-datos { display: flex; flex-wrap: wrap; gap: 0 14px; height: 1.5em; margin-top: 2px; overflow: hidden; line-height: 1.5; color: var(--color-tenue); font-size: var(--text-detalle); white-space: nowrap; }
+.rm-avance { display: grid; gap: 8px; max-width: 640px; min-width: 0; padding-left: 18px; }
+.rm-avance-cifra { display: flex; align-items: center; gap: 7px; min-height: 26px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rm-avance-cifra b { color: var(--color-tinta); font-size: var(--text-xl); font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1; }
+.rm-avance-cifra > :last-child:not(b) { margin-inline-start: auto; }
+/* Lo que la red no dejó guardar, en el lugar de la cifra: la cabecera no cambia de alto y la tabla no se corre bajo el dedo. */
+.rm-avance-mal { color: var(--color-rojo-profundo); font-weight: 500; }
+/* Pegado a su frase y no a la derecha: ahí va «Faltan 12», y al volver la red uno reemplaza al otro bajo el dedo (llevaba a otra prenda). */
+.rm-avance-mal.rm-avance-cifra > .btn-enlace { margin-inline-start: 0; }
+.rm-cab-der { display: flex; align-items: center; gap: 8px; }
+.rm-cab-der > button { min-width: 44px; min-height: 44px; }
+.rm-cab-der .btn-cayla { min-height: 44px; padding-inline: 18px; font-size: var(--text-detalle); }
+.rm-falta { position: relative; border-radius: 999px; }
+.rm-falta::after { content: ""; position: absolute; inset: -9px -6px; }
+/* Quién recibe: su foto y su nombre en una píldora; en angosto, solo la foto. */
+.rm-quien { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; min-width: 0; max-width: 210px; padding: 0 16px 0 5px; border: 1px solid var(--color-borde-control); border-radius: 999px; background: var(--gota-fondo); box-shadow: var(--gota-luz); color: var(--color-tinta); font-size: var(--text-detalle); font-weight: 500; white-space: nowrap; }
+.rm-quien-cara { display: grid; flex: none; width: 32px; height: 32px; place-items: center; }
+.rm-quien-nombre { overflow: hidden; text-overflow: ellipsis; }
+
+/* Donde el costo y el precio ya no caben enteros con él al lado, se entra por el «⋯» de la prenda. */
+@container rc-conteo (max-width: 1200px) { .rm-distinto.btn-cayla { display: none; } }
+@container rc-conteo (max-width: 1098px) {
+  .rm-cab { grid-template-columns: 44px minmax(180px, 216px) minmax(0, 1fr) auto; }
+  .rm-cab-mes { display: none; }
+  .rm-quien { padding: 0 5px; }
+  .rm-quien-nombre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rm-cuantas { gap: 20px; }
+  .rm-dinero { gap: 18px; }
+  .rm-campo, .rm-campo.rm-costo { flex-basis: 204px; }
+  .rm-ancho { display: none; }
+  /* El nombre del color entero: «Mostaza» no cabía al lado de una foto de 42. */
+  .rm-rh { gap: 8px; }
+  .rm-rh .rp-tela { width: 36px; }
+}
+/* Con cuatro tallas la foto ya no cabe al lado: pasa a su miniatura, junto al nombre. */
+@container rc-conteo (max-width: 1000px) {
+  .rm-prenda[data-tallas="4"] .rm-cuantas { grid-template-columns: minmax(0, 1fr); }
+  .rm-prenda[data-tallas="4"] .rm-foto { display: none; }
+  .rm-prenda[data-tallas="4"] .rm-mini { display: block; }
+}
+@container rc-conteo (max-width: 938px) {
+  .rm-avance-que { display: none; }
+  .rm-tit { padding: 16px 10px 10px 18px; }
+  .rm-quees h2 { font-size: 28px; }
+  .rm-cuerpo { padding: 4px 18px 18px; }
+  .rm-cuantas { grid-template-columns: minmax(0, 1fr); }
+  .rm-foto { display: none; }
+  .rm-mini { display: block; }
+  .rm-pie { flex-wrap: nowrap; gap: 12px 16px; }
+  .rm-pie:has(.rm-entero) { flex-wrap: wrap; }
+  .rm-dinero { gap: 14px; padding-left: 12px; }
+  .rm-campo.hilo-luz::before { left: -10px; }
+  .rm-llevar.btn-cayla { min-width: 176px; }
+}
+
+/* Los dos campos con su «Queda igual» ya no caben junto al botón: van en su propia línea. */
+@container rc-conteo (min-width: 760px) and (max-width: 870px) {
+  .rm-pie { flex-wrap: wrap; }
+  .rm-dinero { flex: 1 0 100%; }
+  .rm-campo, .rm-campo.rm-costo { flex: 1 1 0; }
+  .rm-pie-d { display: flex; align-items: center; gap: 16px; }
+}
+
+/* ---------- El celular: una tarjeta por color, y el pie siempre a la vista ---------- */
+@container rc-conteo (max-width: 759px) {
+  .rc-placa:has(.rm-prenda) { overflow: clip; }
+  .rm-tit { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 14px 8px 10px 14px; }
+  .rm-mini { grid-row: 1 / span 2; }
+  .rm-quees { display: contents; }
+  .rm-quees h2 { font-size: 24px; }
+  .rm-ligas { grid-column: 2 / -1; gap: 0 14px; }
+  .rm-estado { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rm-acc { grid-row: 1; grid-column: 3; }
+  .rm-acc .rm-acc-nota { display: none; }
+  .rm-ligas .btn-enlace { min-height: 44px; }
+  .rm-mini { width: 60px; }
+  .rm-acc { gap: 0; }
+  .rm-acc .btn-cayla { min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .rm-acc-texto { display: none; }
+  .rm-cuerpo { overflow: visible; padding: 4px 14px 18px; }
+  .rm-total { margin-bottom: 10px; }
+  .rm-total > strong { font-size: 46px; }
+  .rm-prenda .segmento-cayla__opcion { min-height: 44px; padding: 0 12px; }
+  .rm-prenda:not([data-densa]) .rm-total .segmento-cayla__opcion:first-child { display: inline-flex; }
+  .rm-tablero, .rm-prenda[data-densa] .rm-tablero { grid-template-columns: minmax(0, 1fr); overflow: visible; border: 0; border-radius: 0; background: none; }
+  .rm-esquina, .rm-th, .rm-ft { display: none; }
+  .rm-fila { display: grid; grid-template-columns: repeat(var(--rm-col), minmax(0, 1fr)); gap: 6px; padding: 4px 0 12px; }
+  .rm-fila + .rm-fila { border-top: 1px solid var(--hilo-fila); }
+  .rm-fila > * { border-top: 0; }
+  .rm-rh { grid-column: 1 / -1; padding: 5px 0; }
+  .rm-rh .rm-fuera { position: static; margin-inline-start: auto; background: none; translate: none; }
+  .rm-fuera { width: 44px; height: 44px; opacity: 1; }
+  .rm-celda { min-height: 60px; border: 1px solid var(--color-borde-control); border-radius: var(--radius-lg); background: var(--gota-fondo); }
+  .rm-celda[data-n] { border-color: transparent; }
+  .rm-celda::before { inset: 0; }
+  .rm-celda:not([data-n])::before { background: none; box-shadow: none; }
+  .rm-ce { grid-template-columns: minmax(0, 1fr) 44px; padding: 0; }
+  .rm-ce .rm-menos { display: none; }
+  .rm-ce .rm-mas { display: grid; }
+  .rm-tl { position: relative; z-index: 1; display: block; padding: 6px 0 0 8px; color: var(--color-tenue); font-size: var(--text-xs); font-weight: 600; line-height: 17px; pointer-events: none; }
+  .rm-celda[data-n] .rm-tl { color: color-mix(in srgb, var(--color-crema) 74%, transparent); }
+  .rm-num { align-content: end; padding: 0 0 6px 5px; }
+  /* El margen: con «Siguiente» del teclado, la casilla que sigue queda sobre el pie y bajo la cabecera, no detrás. */
+  .rm-num input { height: 32px; scroll-margin-block: 140px 200px; font-size: var(--text-xl); }
+  /* La letra de la talla va justo encima: el anillo se pega a la casilla para no pisarla. */
+  .rm-celda:not([data-n]) .rm-num input:focus { box-shadow: 0 0 0 1.5px var(--color-tinta); }
+  .rm-danar + .rm-tl { position: absolute; top: 0; left: 0; }
+  .rm-celda-crear { inset: 0; }
+  .rm-celda-crear + .rm-tl { position: absolute; top: 0; left: 0; }
+  .rm-rot { top: 2px; right: 2px; box-shadow: none; }
+  .rm-tablero[data-danadas] .rm-celda[data-n] .rm-tl { color: var(--color-tenue); }
+  .rm-tablero[data-danadas] .rm-celda[data-d] .rm-tl { color: var(--color-papel); }
+  .rm-dice > .segmento-cayla { flex: 1; margin: 0; }
+  .rm-dice > .segmento-cayla > .segmento-cayla__opcion { flex: 1; }
+  .rm-herr .btn-cayla { min-height: 44px; }
+  .rm-otros-mas { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rm-otro .rp-tela { width: 36px; }
+  .rm-herr-d { margin: 0; }
+  .rm-pie { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 10px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
+  .rm-dinero { flex: 1 0 100%; gap: 16px; padding-left: 10px; }
+  .rm-campo, .rm-campo.rm-costo { flex: 1 1 0; }
+  .rm-caja { padding: 0 10px; }
+  .rm-igual { margin-right: -4px; padding: 0 10px; }
+  .rm-raro { flex-wrap: wrap; }
+  .rm-raro b { font-size: var(--text-detalle); }
+  .rm-pie-d { display: flex; flex: 1 0 100%; align-items: center; gap: 12px; margin: 0; }
+  .rm-etiquetas { min-height: 44px; }
+  .rm-etiquetas svg { display: block; }
+  .rm-etiquetas-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-sigue] > .rm-de-venta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rm-deshacer { width: 44px; height: 44px; }
+  .rm-llevar.btn-cayla { flex: 1; min-width: 0; }
+  .rm-cab { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 10px; }
+  .rm-cab-tit h1 { font-size: var(--text-xl); }
+  .rm-cab-der > .btn-cayla { display: none; }
+  .rm-avance { grid-row: 2; grid-column: 1 / -1; max-width: none; padding: 0 4px; gap: 6px; }
+}
+@media (pointer: coarse) {
+  .rm-fuera { opacity: 1; }
+}

@@ -14,6 +14,7 @@
 // Las cantidades se escriben como texto, igual que en el alta de producto: vacío es cero; solo enteros de 0 a 9999 (`leerCantidad`). El costo
 // se lee con la costumbre del ERP (punto decimal, coma de miles; «12,50» sin punto es doce cincuenta: `leerNumero`).
 
+import type { UsoReciente } from "./recepcion-campo-lista-reglas";
 import { claveCelda, claveReferencia, construirCeldas, leerCantidad, tituloReferencia, type ColorAlta } from "./alta-producto";
 import type { ImagenesMuestra, TemporadasCatalogo, ValorVocabulario } from "./catalogo-v2";
 import type { EtiquetaAlta } from "./alta-producto-datos";
@@ -1624,6 +1625,8 @@ export type CatalogoParaRecibir = {
   vinculos: { marcaId: string; proveedorId: string }[];
   /** Lo que piden las piezas de Nuevo producto; `null` si no se pudo leer: la hoja se queda con lo de la categoría. */
   vocabulario: VocabularioParaRecibir | null;
+  /** Lo que se registró hace poco, para poner arriba lo que más llega (ADR-0781). Sin el dato, las listas van por nombre. */
+  uso?: UsoReciente;
 };
 
 /** Todo el vocabulario aprobado, sus imágenes y los nombres que ya usa cada categoría: lo mismo que lee Nuevo producto para sus piezas. */

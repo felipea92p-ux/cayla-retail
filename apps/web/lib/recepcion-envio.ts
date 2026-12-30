@@ -1,4 +1,5 @@
 import "server-only";
+import { SIN_USO, usoReciente } from "@/lib/recepcion-campo-lista-reglas";
 import { createClient } from "@/lib/supabase/server";
 import { consultaEtiquetasAlta, etiquetasAltaDe, getNombresPorCategoria } from "@/lib/alta-producto-datos";
 import { getImagenesMuestra, getTemporadasCatalogo } from "@/lib/catalogo-v2";
@@ -6,6 +7,7 @@ import { hoyLima } from "@/lib/fechas-lima";
 import { RPC_DETALLE_ENVIO } from "@/lib/ordenes-compra-reglas";
 import { compararTallas } from "@/lib/tallas";
 import { leerComprasPagadas, type CompraPagada } from "@/lib/compras-pagadas-reglas";
+import { leerPortada, RPC_PORTADA_DE_RECIBIR, type EnvioEnPortada } from "@/lib/portada-de-recibir-reglas";
 import { leerEnviosAMedias, RPC_ENVIOS_A_MEDIAS, type EnvioAMedias } from "@/lib/recepcion-salida-reglas";
 import { BUCKET_FOTOS_GASTO_VIAJE } from "@/lib/rendicion-reglas";
 import {
@@ -77,6 +79,20 @@ export async function getComprasPagadasHacia(ubicacionId: string): Promise<Compr
   return leerComprasPagadas(r.data);
 }
 
+/**
+ * Lo que la portada sabe de cada envío de la sede: cuánto falta, si solo falta cerrarlo y sus fotos (ADR-0781). SECUNDARIA: `null` si la base
+ * todavía no tiene la función o la lectura falla, y la portada se arma como antes, sin fotos (principio 9).
+ */
+export async function getPortadaDeRecibir(ubicacionId: string): Promise<Record<string, EnvioEnPortada> | null> {
+  const { data, error } = await rpc(RPC_PORTADA_DE_RECIBIR, { p_ubicacion_id: ubicacionId }).catch((e: unknown) => ({ data: null, error: { message: String(e) } }));
+  if (error) {
+    if (!faltaLaFuncion(error)) console.error(`${RPC_PORTADA_DE_RECIBIR}: ${error.message}`);
+    return null;
+  }
+  // Una respuesta que no es una lista no dice «no hay envíos»: se arma como antes.
+  return Array.isArray(data) ? leerPortada(data) : null;
+}
+
 type TallaEmbebida = { id: string; valor: string; activo: boolean };
 type FilaCategoria = {
   id: string;
@@ -128,11 +144,13 @@ async function getVocabularioParaRecibir(): Promise<VocabularioParaRecibir | nul
   }
 }
 
+const VARIANTES_RECIENTES = 1000;
+
 /** Lee el vocabulario: si algo falla, `null` (la pantalla sigue: «Ya la tengo» funciona; «Es nueva» y lo que no estaba en la guía lo dicen). */
 export async function getCatalogoParaRecibir(): Promise<CatalogoParaRecibir | null> {
   try {
     const supabase = await createClient();
-    const [categorias, colores, familias, tejidos, patrones, marcas, vinculos, vocabulario] = await Promise.all([
+    const [categorias, colores, familias, tejidos, patrones, marcas, vinculos, recientes, vocabulario] = await Promise.all([
       supabase
         .from("categorias")
         .select("id, nombre, prefijo, familia, categoria_tallas ( habitual, talla:tallas ( id, valor, activo ) )")
@@ -144,6 +162,12 @@ export async function getCatalogoParaRecibir(): Promise<CatalogoParaRecibir | nu
       supabase.from("categoria_patrones").select("categoria_id, valor:patrones!inner ( id, nombre )").eq("patrones.activo", true),
       supabase.from("marcas").select("id, nombre").eq("activo", true).order("nombre"),
       supabase.from("marca_proveedores").select("marca_id, proveedor_id"),
+      // Las últimas mil variantes creadas (lo que PostgREST entrega por consulta): alcanza para saber qué color, categoría y marca llegan más.
+      supabase
+        .from("variantes")
+        .select("producto_id, color_codigo, producto:productos!inner ( categoria_id, marca_id )")
+        .order("created_at", { ascending: false })
+        .limit(VARIANTES_RECIENTES),
       getVocabularioParaRecibir(),
     ]);
     const error = categorias.error ?? colores.error ?? familias.error ?? tejidos.error ?? patrones.error ?? marcas.error;
@@ -195,6 +219,10 @@ export async function getCatalogoParaRecibir(): Promise<CatalogoParaRecibir | nu
       // Un adorno del orden de las marcas: si no se pudo leer, la lista sale igual, por nombre.
       vinculos: vinculos.error ? [] : (vinculos.data ?? []).map((v) => ({ marcaId: v.marca_id, proveedorId: v.proveedor_id })),
       vocabulario,
+      // Otro adorno del orden: sin el dato, las listas van por nombre.
+      uso: recientes.error
+        ? SIN_USO
+        : usoReciente((recientes.data ?? []).map((v) => ({ productoId: v.producto_id, colorCodigo: v.color_codigo, categoriaId: uno(v.producto)?.categoria_id ?? null, marcaId: uno(v.producto)?.marca_id ?? null }))),
     };
   } catch (e) {
     unstable_rethrow(e);

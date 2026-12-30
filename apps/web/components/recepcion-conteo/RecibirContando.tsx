@@ -1,18 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
+import { Ban, Truck } from "lucide-react";
 import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
-import { anotarCostoParaElCierre, costoAnotadoDePrenda, estabaEnCerrar, recordarEnCerrar } from "@/lib/recepcion-cierre-borrador";
+import { anotarCostoParaElCierre, costoAnotadoDePrenda } from "@/lib/recepcion-cierre-borrador";
 import { claveResponsableRecepcion } from "@/lib/responsable-conteo";
 import { useResponsable } from "@/lib/useResponsable";
 import type { BorradorTallas, ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
-import { TEXTO_COMPRASTE_Y_LO_RECIBES, TEXTO_LA_RECIBE_OTRA, TEXTO_LO_RECIBIO_QUIEN_COMPRO, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion, type ResultadoApertura } from "@/lib/recepcion-envio-reglas";
+import { TEXTO_COMPRASTE_Y_LO_RECIBES, TEXTO_LA_RECIBE_OTRA, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion, type ResultadoApertura } from "@/lib/recepcion-envio-reglas";
 import {
+  totalSeparado,
   argsAnotarCosto,
   argsGuardarConteo,
   claveDe,
@@ -24,15 +26,15 @@ import {
   contadasParaGuardar,
   insigniaDelEnvio,
   lineasParaContar,
-  paraDespues,
+  SEPARADO_VACIO,
   textoPisaste,
   type ClaveLinea,
-  type DecisionCierre,
   type ConteoDeLinea,
   type ConteosDelEnvio,
   type LineaParaContar,
   type Separado,
   mensajeAlGuardar,
+  mensajeDelConteo,
   argsMoverModelo,
 } from "@/lib/recepcion-conteo-reglas";
 import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos, moverModeloAlContar } from "@/lib/recepcion-conteo-acciones";
@@ -42,6 +44,7 @@ import { navegacionSinEspera } from "@/components/ui/Espera";
 import { subirFotoPapel } from "@/lib/papel-de-compra-acciones";
 import { EmpezarARecibir } from "@/components/recepcion-envio/EmpezarARecibir";
 import { LoQueTrae, origenDelEnvio } from "@/components/recepcion-envio/PiezasEnvio";
+import { diaLima } from "@/lib/fechas-lima";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { MenuAcciones } from "@/components/ui/MenuAcciones";
 import { Volver } from "@/components/ui/Volver";
@@ -50,12 +53,13 @@ import { ContarEnvio } from "./ContarEnvio";
 import { useFotosDelConteo } from "./useFotosDelConteo";
 import { CancelarRecepcion } from "./CancelarRecepcion";
 import { CorregirProveedor } from "./CorregirProveedor";
-import { CerrarEnvioBajoDemanda } from "./hojas-bajo-demanda";
+import { CerrarElEnvioBajoDemanda } from "./hojas-bajo-demanda";
 import { EnvioCerrado } from "./EnvioCerrado";
-import { PapelesDeLaCompra } from "./PapelesDeLaCompra";
+import { BotonDeLosPapeles } from "./PapelesDeLaCompra";
 import { Trayecto } from "@/components/recepcion-envio/Trayecto";
 import { etapaDelEnvio } from "@/lib/trayecto-envio-reglas";
-import { conAltas, conMarca, conProveedor, SIN_ALTAS, type AltasDeLaVisita } from "@/lib/recepcion-altas-reglas";
+import type { ColorAlta } from "@/lib/alta-producto";
+import { conAltas, conColor, conMarca, conOfrecido, conProveedor, SIN_ALTAS, type AltasDeLaVisita, type OfrecidoEnCategoria } from "@/lib/recepcion-altas-reglas";
 import type { ProveedorDeLaLista } from "./ProveedorNuevoRecepcion";
 import type { MarcaRegistrada } from "./MarcaNuevaRecepcion";
 
@@ -73,8 +77,6 @@ export type EstadoGuardado = "guardando" | "guardado" | "error";
 
 const ESPERA_GUARDAR_MS = 700;
 
-type Paso = 1 | 2 | 3;
-const sinCambios = () => () => {};
 /** Una copia del registro sin esa clave (lo guardado deja de ser borrador o error). */
 function sinClave<T>(r: Readonly<Record<string, T>>, clave: string): Record<string, T> {
   const copia = { ...r };
@@ -112,12 +114,11 @@ export function RecibirContando({
   /** Un envío sin aviso (Felipe 2026-10-14): los proveedores para elegir al cerrar y para una marca nueva (ADR-0635). */
   proveedoresParaElegir?: readonly ProveedorDeLaLista[];
   /** Los papeles de lo comprado desde el celular, con su foto (ADR-0480): se cuenta mirándolos. */
-  papeles?: ComponentProps<typeof PapelesDeLaCompra>["papeles"];
+  papeles?: ComponentProps<typeof BotonDeLosPapeles>["papeles"];
 }) {
   const router = useRouter();
   // Se recuerda por envío: en una terminal se vaciaba tras cada guardado, y contar modelo por modelo volvía a pedirlo a cada toque.
   const responsable = useResponsable(undefined, { recordarEn: claveResponsableRecepcion(detalle.id) });
-  // Las fotos tomadas al contar viven aquí y no en el contador, que se desmonta en «Revisar y cerrar» (Felipe 2026-12-07).
   const fotosDelConteo = useFotosDelConteo(detalle.id);
   const [apertura, setApertura] = useState<ResultadoApertura | null>(null);
   const [cancelando, setCancelando] = useState(false);
@@ -133,16 +134,7 @@ export function RecibirContando({
   const [costosAnotados, setCostosAnotados] = useState<Readonly<Record<string, CostosAnotados>>>({});
   const [guardados, setGuardados] = useState<Record<string, EstadoGuardado>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
-  // Se recargó la página estando en Cerrar: se vuelve ahí (solo el navegador lo sabe: en el primer dibujo manda lo de siempre).
-  const seguiaEnCerrar = useSyncExternalStore(sinCambios, () => estabaEnCerrar(detalle.id), () => false);
-  const [pasoElegido, setPaso] = useState<Paso | null>(null);
-  const paso: Paso = pasoElegido ?? (seguiaEnCerrar ? 3 : detalle.estado === "en_camino" ? 1 : 2);
-  // «Contarla», desde Cerrar: la línea a la que se vuelve, y lo que ya se había decidido, para no perderlo al ir y volver.
-  const [volverA, setVolverA] = useState<ClaveLinea | null>(null);
-  const [decisionesCierre, setDecisionesCierre] = useState<Readonly<Record<string, DecisionCierre>> | null>(null);
-  // Lo que se estaba contando: Contar se desmonta al ir a Cerrar, y al volver sigue ahí.
-  const [focoAlVolver, setFocoAlVolver] = useState<string | null>(null);
-  // De cada modelo: «solo la cantidad» o «tallas y colores ahora», y lo escrito en su tabla. Aquí y no en Contar: ir a Cerrar y volver no lo borra.
+  // De cada modelo: «solo la cantidad» o «tallas y colores ahora», y lo escrito en su tabla.
   const [modos, setModos] = useState<Readonly<Record<string, ModoDeTallas>>>({});
   const [tablas, setTablas] = useState<Readonly<Record<string, BorradorTallas>>>({});
   // Las prendas que ya se buscaron (con sus tallas y colores): la hoja de tallas las necesita.
@@ -155,6 +147,8 @@ export function RecibirContando({
   const catalogoVivo = useMemo(() => conAltas(catalogo, altas), [catalogo, altas]);
   const proveedoresVivos = useMemo(() => [...proveedoresParaElegir, ...altas.proveedores.filter((a) => !proveedoresParaElegir.some((p) => p.id === a.id))], [proveedoresParaElegir, altas.proveedores]);
   const sumarProveedor = useCallback((p: ProveedorDeLaLista) => setAltas((a) => conProveedor(a, p)), []);
+  const sumarColor = useCallback((c: ColorAlta) => setAltas((a) => conColor(a, c)), []);
+  const sumarOfrecido = useCallback((o: OfrecidoEnCategoria) => setAltas((a) => conOfrecido(a, o)), []);
   const sumarMarca = useCallback((r: MarcaRegistrada) => setAltas((a) => conMarca(a, r)), []);
 
   // Lo recordado cubre lo que guardó ESTA pestaña. Lo que cambió otra persona mientras tanto (y el estado del envío) llega pidiendo la página de nuevo
@@ -172,6 +166,11 @@ export function RecibirContando({
 
   const base = releidos ?? conteosDeLaBase;
   const conteos: ConteosDelEnvio | null = useMemo(() => conLoMasNuevo(base, locales), [base, locales]);
+  // Lo último que se supo de la base, sin lo que se está escribiendo: contra eso se dice qué se pisó si otra persona contó a la vez.
+  const conocidos = useRef(conteos);
+  useEffect(() => {
+    conocidos.current = conteos;
+  }, [conteos]);
 
   const estadoBase = base?.estado ?? detalle.estado;
   const estado = detalle.estado === "en_camino" && apertura ? "abierto" : estadoBase;
@@ -216,19 +215,27 @@ export function RecibirContando({
   }, [detalle, conteos, borradores, costosAnotados]);
   const cifras = cifrasDelEnvio(lineas);
 
-  /** Guarda una línea en la base con lo último que se escribió. */
+  /** Guarda una línea en la base con lo último que se escribió. Con `alFallar`, el motivo lo dice quien llama. */
   const guardar = useCallback(
-    async (linea: LineaParaContar, b: Borrador, nuevo?: { proveedorId: string | null; categoriaId: string; marcaId: string | null }): Promise<ConteoDeLinea | null> => {
+    async (linea: LineaParaContar, b: Borrador, nuevo?: { proveedorId: string | null; categoriaId: string; marcaId: string | null }, alFallar?: (motivo: string) => void): Promise<ConteoDeLinea | null> => {
       const { contadas, subio } = contadasParaGuardar(b.contadas, b.separado, linea.conteo?.enStock ?? 0);
       setGuardados((g) => ({ ...g, [linea.clave]: "guardando" }));
+      const vistas = conocidos.current?.conteos.find((c) => claveDe(c) === linea.clave)?.separado ?? SEPARADO_VACIO;
       const { guardado, error } = await guardarConteo(
         argsGuardarConteo({ despachoId: detalle.id, linea, contadas, separado: b.separado, nuevo }),
         responsable.firma(),
       );
       responsable.despues(error);
       if (error || !guardado) {
+        const motivo = (alFallar ? mensajeAlGuardar(error, "guardar lo contado") : mensajeDelConteo(error)).replace("«Responsable»", "«Quién cuenta»");
+        // Quien lo dice en su propio lugar (la hoja que cierra) no deja la línea marcada como sin guardar: no hay nada escrito que reintentar.
+        if (alFallar) {
+          setGuardados((g) => sinClave(g, linea.clave));
+          alFallar(motivo);
+          return null;
+        }
         setGuardados((g) => ({ ...g, [linea.clave]: "error" }));
-        setErrores((e) => ({ ...e, [linea.clave]: mensajeAlGuardar(error, "guardar lo contado").replace("«Responsable»", "«Quién cuenta»") }));
+        setErrores((e) => ({ ...e, [linea.clave]: motivo }));
         return null;
       }
       const clave = claveDe(guardado.conteo);
@@ -245,7 +252,7 @@ export function RecibirContando({
         if (ahora && ahora !== b) return bs;
         return sinClave(bs, linea.clave);
       });
-      if (guardado.pisaste) avisar.aviso(textoPisaste(guardado.pisaste, guardado.conteo.contadas));
+      if (guardado.pisaste) avisar.aviso(textoPisaste(guardado.pisaste, guardado.conteo, vistas));
       if (subio) avisar.aviso(`Separaste más de lo que contaste: el conteo pasó a ${contadas}`);
       return guardado.conteo;
     },
@@ -384,15 +391,6 @@ export function RecibirContando({
     [detalle.id, responsable, router],
   );
 
-  // Entre Contar y Cerrar cambia la VISTA: Cerrar es largo y Contar llena la ventana. Sin esto, al volver se veía una pantalla vacía hasta subir (prueba ciega, 2026-11-02).
-  const pasoVisto = useRef(paso);
-  useLayoutEffect(() => {
-    if (pasoVisto.current === paso) return;
-    pasoVisto.current = paso;
-    soltarPaginaEstable();
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [paso]);
-
   // Cerrar cambia la VISTA (de contar a «cerrado»): se suelta <PaginaEstable> (ADR-0185) y la vista va arriba.
   const [recienCerrado, setRecienCerrado] = useState(false);
   useLayoutEffect(() => {
@@ -415,12 +413,11 @@ export function RecibirContando({
   // siendo de quien ve el dinero de Compras.
   const poneCosto = true;
   const accionesDelEnvio = [
-    ...(sePuedeCorregirProveedor ? [{ clave: "proveedor", etiqueta: "Corregir el proveedor", onSelect: () => setCorrigiendo(true) }] : []),
-    ...(sePuedeCancelar ? [{ clave: "cancelar", etiqueta: "Cancelar recepción", peligro: true, onSelect: () => setCancelando(true) }] : []),
+    ...(sePuedeCorregirProveedor ? [{ clave: "proveedor", etiqueta: "Corregir el proveedor", icono: <Truck aria-hidden className="h-4 w-4" />, onSelect: () => setCorrigiendo(true) }] : []),
+    ...(sePuedeCancelar ? [{ clave: "cancelar", etiqueta: "Anular el envío", icono: <Ban aria-hidden className="h-4 w-4" />, peligro: true, onSelect: () => setCancelando(true) }] : []),
   ];
-  // Al contar, las fotos van en el resumen; al cerrar y ya cerrado, en la cabecera.
-  const contando = estado === "abierto" && paso !== 3;
-  const conPapelArriba = conPapel && !contando;
+  // En la mesa, las fotos van en el «⋯» del envío; en camino, en la cabecera.
+  const contando = estado === "abierto";
   // La frase de la maqueta, la misma en los tres pasos.
   const frase =
     estado === "anulado"
@@ -429,29 +426,39 @@ export function RecibirContando({
         ? `${origen}. Se recibe en ${detalle.sede?.nombre ?? "su sede"}.`
         : "Abre un fardo y cuenta cuántas llegaron de cada modelo. Elige la categoría en la lista y toca el modelo que tienes en la mano.";
   // La cabecera de la maqueta A: el nombre del módulo, la frase y, a la derecha, en qué está el envío. Lo que se lleva contado va en el resumen.
-  const pendientesDelEnvio = estado === "cerrado" ? paraDespues(lineas).length : 0;
-  const insignia = insigniaDelEnvio(estado, pendientesDelEnvio);
+  const insignia = insigniaDelEnvio(estado, 0);
   // El Trayecto (rediseño «B», Felipe 2026-10-29) reemplaza al chip de estado; un envío anulado no tiene camino y sigue con su chip.
-  const etapaDelCamino = etapaDelEnvio(estado, { pendientes: pendientesDelEnvio, contadas: estado === "abierto" ? cifras.contadas : undefined, dijeron: cifras.dijeron });
-  // Al contar, «148 de 8,412» ya lo dice el resumen de la derecha (Felipe 2026-11-03). El camino sigue llenándose con su color.
+  const etapaDelCamino = etapaDelEnvio(estado, { pendientes: 0, contadas: undefined, dijeron: cifras.dijeron });
   const etapa = etapaDelCamino && contando ? { ...etapaDelCamino, detalle: null } : etapaDelCamino;
+
+  // Mientras se recibe y ya cerrado, la cabecera es la del envío (`CabeceraDeLaMesa`, ADR-0781), en una sola fila: la del módulo, su frase y el trayecto le quitaban a
+  // las tallas un tercio de la pantalla. En camino, anulado o de otra sede sigue la de siempre.
+  const enLaMesa = (contando || estado === "cerrado") && !otraSede && !noLoRecibe;
+  // ADR-0752: solo lo que habrá que elegir al cerrar. Lo que la base ya sabe de quién es, y lo sin marca (lo completa Compras), no se avisa. Va en la línea del número,
+  // que no cambia de alto: como franja aparte, aparecía al primer «+» y bajaba la tabla bajo el dedo (prueba ciega, 2026-12-30).
+  const faltaProveedor = contando && sinAviso && deQuienLlego(lineas, {}, base?.sugeridos).some((f) => f.marca && !f.proveedor);
+  const cabecera = {
+    fecha: detalle.abiertoEn ? diaLima(detalle.abiertoEn) : null,
+    datos: [detalle.numero, ...(faltaProveedor ? ["Sin proveedor"] : origen.split(" · "))].filter(Boolean),
+    acciones: accionesDelEnvio,
+  };
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina sede={sedeActual.etiqueta} titulo="Recibir mercadería"
+      {!enLaMesa && <EncabezadoPagina sede={sedeActual.etiqueta} titulo="Recibir mercadería"
         subtitulo={frase}
         detalle={detalle.numero}
         volver={<Volver href="/recibir" a="Recibir mercadería" />}
       >
         {/* En la fila del título, para no gastar una fila propia (Felipe 2026-11-02): en qué va el envío, con sus cinco paradas, y las fotos si no están en el resumen. */}
         <div
-          className={`anim-sube flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-3 sm:justify-end ${etapa ? (conPapelArriba ? "grow basis-[29.5rem]" : "grow basis-[20rem] sm:max-w-[28rem]") : ""}`}
+          className={`anim-sube flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-3 sm:justify-end ${etapa ? (conPapel ? "grow basis-[29.5rem]" : "grow basis-[20rem] sm:max-w-[28rem]") : ""}`}
           style={{ "--i": 1 } as React.CSSProperties}
         >
-          {conPapelArriba && <PapelesDeLaCompra papeles={papeles} alSubirFoto={subirFotoDelPapel} />}
+          {conPapel && <BotonDeLosPapeles papeles={papeles} alSubirFoto={subirFotoDelPapel} />}
           {etapa ? (
             // Con el botón al lado, el Trayecto toma lo que quede: bajo 22 rem sus nombres se tocan en la última etapa.
-            <div className={conPapelArriba ? "min-w-[min(20rem,100%)] max-w-[28rem] flex-1" : accionesDelEnvio.length > 0 ? "min-w-[min(18rem,100%)] flex-1" : "w-full"}>
+            <div className={conPapel ? "min-w-[min(20rem,100%)] max-w-[28rem] flex-1" : accionesDelEnvio.length > 0 ? "min-w-[min(18rem,100%)] flex-1" : "w-full"}>
               <div className="rc-tray-cabecera">
                 <Trayecto etapa={etapa} />
               </div>
@@ -462,7 +469,7 @@ export function RecibirContando({
           {/* Cancelar es raro y no se deshace: va a la derecha de la cabecera, como un «⋯» (no un «Más» suelto bajo el título), y su lista se abre bajo el botón. */}
           {accionesDelEnvio.length > 0 && <MenuAcciones etiqueta="Más acciones de este envío" guia="recepcion.cancelar" redondo items={accionesDelEnvio} />}
         </div>
-      </EncabezadoPagina>
+      </EncabezadoPagina>}
 
       {estado === "anulado" && (
         <Aviso tono="atencion" titulo="Este envío se anuló: ya no llega">
@@ -491,16 +498,11 @@ export function RecibirContando({
         </>
       )}
 
-      {/* ADR-0517: un Admin sí recibe lo que él mismo compró. Antes de contar se le avisa; ya cerrado, lo ve cualquiera que mire el envío.
+      {/* ADR-0517: un Admin sí recibe lo que él mismo compró. Antes de contar se le avisa; ya cerrado, lo dice el envío (`EnvioCerrado`).
           Mientras cuenta (ADR-0699, Felipe 2026-11-24) no ocupa una franja: va detrás del «?» de la chapa «Admin · queda a tu nombre». */}
       {estado === "en_camino" && !otraSede && !noLoRecibe && detalle.comproQuienMira && (
         <Aviso tono="info" titulo={TEXTO_COMPRASTE_Y_LO_RECIBES}>
           Al cerrar el conteo queda anotado que lo recibió quien hizo la compra, y quien revise las compras lo verá.
-        </Aviso>
-      )}
-      {estado === "cerrado" && detalle.recibioQuienCompro && (
-        <Aviso tono="atencion" titulo={TEXTO_LO_RECIBIO_QUIEN_COMPRO}>
-          La misma persona hizo la compra y cerró el conteo (un Admin puede recibir lo que él mismo compró), así que nadie más contó esta mercadería.
         </Aviso>
       )}
 
@@ -512,26 +514,23 @@ export function RecibirContando({
           porCategoria
           onAbierto={(r) => {
             setApertura(r ?? { despachoId: detalle.id, numero: detalle.numero, estado: "abierto", version: null });
-            setPaso(2);
             router.refresh();
           }}
         />
       )}
 
-      {estado === "abierto" && !otraSede && !noLoRecibe && paso !== 3 && (
+      {enLaMesa && contando && (
         <ContarEnvio
-          onCancelarRecepcion={sePuedeCancelar ? () => setCancelando(true) : undefined}
           veDinero={poneCosto}
           soloSede={soloSede}
           veExistencias={veExistencias}
           esperandoGuardar={enVuelo}
           onSalida={releer}
+          cabecera={cabecera}
           detalle={detalle}
           lineas={lineas}
           conteos={conteos}
           sinAviso={sinAviso}
-          // ADR-0752: solo lo que habrá que elegir al cerrar. Lo que la base ya sabe de quién es, y lo sin marca (lo completa Compras), no se avisa.
-          proveedorPorConfirmar={sinAviso && deQuienLlego(lineas, {}, base?.sugeridos).some((f) => f.marca && !f.proveedor)}
           reabierto={reabierto}
           catalogo={catalogoVivo}
           responsable={responsable}
@@ -544,6 +543,8 @@ export function RecibirContando({
           proveedoresDirectorio={proveedoresVivos}
           onProveedorNuevo={sumarProveedor}
           onMarcaNueva={sumarMarca}
+          onColorNuevo={sumarColor}
+          onOfrecido={sumarOfrecido}
           onCostoDePrenda={(claveLinea, productoId, costoTexto) => void anotarCostoDePrenda(claveLinea, productoId, costoTexto)}
           costoAnotado={(claveLinea, productoId) => costoAnotadoDePrenda(detalle.id, base?.cierres.length ?? 0, claveLinea, productoId)}
           fotosDelConteo={fotosDelConteo}
@@ -558,60 +559,46 @@ export function RecibirContando({
           onAgregar={async (nuevo) => {
             const linea: LineaParaContar = { clave: "extra:0", linea: null, conteo: null, categoria: null, marca: null, proveedor: null, dijeron: null };
             const { separado, ...donde } = nuevo;
-            const c = await guardar(linea, { contadas: 0, separado: separado ?? { prendas: [], nuevas: [] } }, donde);
+            const c = await guardar(linea, { contadas: separado ? totalSeparado(separado) : 0, separado: separado ?? { prendas: [], nuevas: [] } }, donde);
             return c ? claveDe(c) : null;
           }}
-          onCerrar={() => {
-            recordarEnCerrar(detalle.id, true);
-            setPaso(3);
-          }}
-          lineaInicial={volverA}
-          focoPrevio={focoAlVolver}
-          onFoco={setFocoAlVolver}
-        />
-      )}
-
-      {estado === "abierto" && !otraSede && !noLoRecibe && paso === 3 && (
-        <CerrarEnvioBajoDemanda
-          // Sin internet al pasar a Cerrar (ADR-0674): avisa y se vuelve a Contar, con lo contado intacto.
-          alFallar={() => {
-            recordarEnCerrar(detalle.id, false);
-            setPaso(2);
-          }}
-          sugeridos={base?.sugeridos}
-          detalle={detalle}
-          version={version}
-          lineas={lineas}
-          sinAviso={sinAviso}
-          reabierto={reabierto}
-          generacion={base?.cierres.length ?? 0}
-          sede={sedeActual.etiqueta}
-          responsable={responsable}
-          veDinero={poneCosto}
-          soloSede={soloSede}
-          proveedores={proveedoresVivos}
-          onProveedorNuevo={sumarProveedor}
-          esperandoGuardar={enVuelo}
-          onVolver={(clave, decisiones) => {
-            setVolverA(clave ?? null);
-            setDecisionesCierre(decisiones);
-            recordarEnCerrar(detalle.id, false);
-            setPaso(2);
-          }}
-          decisionesPrevias={decisionesCierre}
-          sinGuardar={lineasConError.length}
-          onReintentarGuardado={() => reintentar.current()}
-          onConteoCambiado={() => void releer()}
-          onCerrado={() => {
-            recordarEnCerrar(detalle.id, false);
-            setRecienCerrado(true);
-            void avisoSalida.retirarYa().then(() => releer());
-          }}
+          cierre={(p) => (
+            <CerrarElEnvioBajoDemanda
+              {...p}
+              alFallar={p.onClose}
+              detalle={detalle}
+              version={version}
+              lineas={lineas}
+              sinAviso={sinAviso}
+              reabierto={reabierto}
+              generacion={base?.cierres.length ?? 0}
+              responsable={responsable}
+              sugeridos={base?.sugeridos}
+              proveedores={proveedoresVivos}
+              onProveedorNuevo={sumarProveedor}
+              esperandoGuardar={enVuelo}
+              sinGuardar={lineasConError.length}
+              onReintentar={() => reintentar.current()}
+              ponerEnCero={async (l) => {
+                let motivo: string | null = null;
+                const conteo = await guardar(l, { contadas: 0, separado: { prendas: [], nuevas: [] } }, undefined, (m) => (motivo = m));
+                return { conteo, motivo };
+              }}
+              onConteoCambiado={() => void releer()}
+              onCerrado={() => {
+                setRecienCerrado(true);
+                void avisoSalida.retirarYa().then(() => releer());
+              }}
+            />
+          )}
         />
       )}
 
       {estado === "cerrado" && (
         <EnvioCerrado
+          cabecera={cabecera}
+          papeles={conPapel ? papeles : []}
+          alSubirFoto={subirFotoDelPapel}
           recienCerrado={recienCerrado}
           detalle={detalle}
           lineas={lineas}
@@ -625,11 +612,7 @@ export function RecibirContando({
           sinAviso={sinAviso}
           onPrendaVista={recordarPrenda}
           onCambio={() => void releer()}
-          onReabierto={() => {
-            recordarEnCerrar(detalle.id, false);
-            setPaso(2);
-            void releer();
-          }}
+          onReabierto={() => void releer()}
         />
       )}
 

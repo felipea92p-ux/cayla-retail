@@ -22,5 +22,5 @@ export function HojaPrendaBajoDemanda(props: ComponentProps<typeof HojaPrenda>) 
 }
 HojaPrendaBajoDemanda.precargar = HojaPrendaDiferida.precargar;
 
-/** El paso «Cerrar» (65 KB). Si no se puede abrir, la pantalla vuelve a Contar (`alFallar`). */
-export const CerrarEnvioBajoDemanda = hojaBajoDemanda(() => import("./CerrarEnvio").then((m) => m.CerrarEnvio), "el cierre del envío");
+/** «¿La caja quedó vacía?». Si no se puede abrir, se cierra como con su × y lo contado sigue intacto. */
+export const CerrarElEnvioBajoDemanda = hojaBajoDemanda(() => import("./CerrarElEnvio").then((m) => m.CerrarElEnvio), "el cierre del envío");

@@ -1,37 +1,34 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { ArrowDownToLine, CircleHelp, FileText, History, MessageSquarePlus, Tag } from "lucide-react";
 import { usePrendasCreadas } from "@/components/recepcion-envio/usePrendasCreadas";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type Dispatch, type SetStateAction } from "react";
-import { PackageOpen } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
-import { Ayuda } from "@/components/Ayuda";
-import { Boton } from "@/components/ui/campos";
-import { Vacio } from "@/components/ui/Vacio";
-import { useGuiaCampos, type GuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { DestinoHoja } from "@/components/recepcion-envio/HojaPrenda";
 import { usePrecargarEnReposo } from "@/components/HojaBajoDemanda";
-import { CerrarEnvioBajoDemanda, HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
+import { CerrarElEnvioBajoDemanda, HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
 import { CorregirSalida, LlevarAlStock, SalidaHecha } from "./LlevarAlStock";
 import { leerSalidasDelEnvio } from "@/lib/recepcion-conteo-acciones";
 import { loQueSale, ultimaSalidaDe, urlEtiquetasDeLaTanda, type LineaDeSalida, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import { avisoDeLaTanda, destinoDeLaCorreccion, escritoAlVolver, fraseDeLaTabla, paradaQueRecibio, seGuardaAlVolver, sinVolverAlStock, soloSeMueve, tablaQueVuelve, type FotoDeParada, type QueQuedoMal } from "@/lib/recepcion-correccion-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
-import { prefiereQuieto } from "@/lib/movimiento-cliente";
-import { buscarPrendasParaRecibir } from "@/lib/recepcion-envio-acciones";
-import { leerFotosPrincipales } from "@/lib/fotos-principales";
+import { buscarPrendasParaRecibir, prepararPrendaAlRecibir } from "@/lib/recepcion-envio-acciones";
+import { combinacionesNuevas, SIN_USO, type CombinacionNueva } from "@/lib/recepcion-campo-lista-reglas";
+import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
+import type { ColorAlta } from "@/lib/alta-producto";
 import { leerObservacionesDelEnvio } from "@/lib/recepcion-conteo-acciones";
 import { deLasLineas, type ObservacionDeEnvio } from "@/lib/observaciones-envio-reglas";
-import { sumasDe, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
+import { buenasDeRecibidos, despuesDeRecibirEnvio, mensajeDeLaRecepcion, sumasDe, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
 import {
-  cambiarNuevasSinDescribir,
-  describirNuevas,
+  conteoDeVariantes,
   detallarPrenda,
   lineasALaVista,
-  nuevasSinDescribir,
+  pasarAOtraPrenda,
   ponerTallas,
-  prendaCreadaDeNueva,
+  repartoEnOtraPrenda,
   resumenDelCierre,
   sumarPrenda,
   textoResumenDelCierre,
@@ -50,6 +47,7 @@ import {
   quitarModelo,
   renombrarModelo,
   agregarPrendaEnCero,
+  cambiarCantidadNuevaDescrita,
   marcaDeLinea,
   contadasDe,
   costoDePrendaEnLinea,
@@ -68,78 +66,91 @@ import {
   type Reparto,
 } from "@/lib/recepcion-grupos-reglas";
 import {
-  camposDelConteoPorModelo,
   cantidadDeModelo,
   categoriasDelEnvio,
   categoriasDelFiltro,
-  categoriasEnOrden,
   cifrasDelResumen,
   nombreDeParada,
   tipoDeParada,
-  claveDeCategoria,
   claveDeNombre,
   sePuedeQuitarCategoria,
   claveDeParada,
   conMiles,
-  esToqueRepetido,
   focoTrasElFiltro,
   grupoDeLaClave,
-  hayFiltro,
   idCampoParada,
-  faltaAparteDeContar,
-  primeroPorContar,
   lineasDeLaParada,
   costoDeLaParada,
-  destinoDelEnter,
   opcionesDelFiltro,
   paradaContada,
   paradaEnFoco,
+  porLlevarAlStock,
   paradasDelGrupo,
   siguientePendiente,
-  siguienteFaltanTallas,
-  faltanTallas,
+  repartirElegida,
+  repartirOtraPrenda,
   repartirModeloCon,
   repartirOtroCambio,
+  nombrePorDefecto,
+  marcaSugeridaDelModelo,
   SIN_FILTRO,
   type CategoriaDelEnvio,
   type FiltroDelConteo,
-  type OrdenDelConteo,
   type ParadaDelConteo,
-  modelosDelGrupo,
-  categoriasConLoQueYaEntro,
   yaEnStockDelEnvio,
   lineasParaCorregir,
   claveTrasCorregir,
 } from "@/lib/recepcion-modelos-reglas";
-import { abreAlElegir } from "@/lib/recepcion-dial-reglas";
-import { borradorDeTallas, botonPrincipal, estadoDeLaTarjeta, marcasDeLaTabla, mismasVariantes, modoDeTallas, modosAlCambiar, tablaConLoMarcado, tablaParaElNumero, tallasListas, tocaRepartir, type BorradorTallas, type MarcasDeLaTabla, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
+import { abreAlElegir } from "@/lib/recepcion-numero-reglas";
+import { filasDistintas, puedeSerDistinto, type Distinto, type ModoDistinto } from "@/lib/recepcion-distinto-reglas";
+import { borradorDeTallas, marcasDeLaTabla, modoDeTallas, modosAlCambiar, sinLoQueEntro, tablaConLoMarcado, tablaParaElNumero, tallasListas, type BorradorTallas, type MarcasDeLaTabla, type ModoDeTallas } from "@/lib/recepcion-tallas-reglas";
 import { EditarModelo, type CambioDelModelo } from "./EditarModelo";
 import { CorregirCategoriaModelo } from "./CorregirCategoriaModelo";
 import { QuitarModelo } from "./QuitarModelo";
-import { YaExisteLaPrenda } from "./YaExisteLaPrenda";
-import { NuevoModelo, type ModeloPedido } from "./NuevoModelo";
 import type { ProveedorDeLaLista } from "./ProveedorNuevoRecepcion";
 import type { MarcaRegistrada } from "./MarcaNuevaRecepcion";
 import { ElegirQuienCuenta } from "./ElegirQuienCuenta";
-import { ListaDelEnvio } from "./CategoriasAcordeon";
-import { AnotarObservacion, ObservacionesAnotadas } from "./ObservacionesDeLinea";
+import { ObservacionesAnotadas, HojaObservacion } from "./ObservacionesDeLinea";
 import { PapelesDeLaCompra } from "./PapelesDeLaCompra";
-import { HojaTallas } from "./HojaTallas";
-import { PlacaDelModelo } from "./PlacaDelModelo";
+import { ComoSeCuenta } from "./ComoSeCuenta";
 import { FotoPorQr } from "./FotoPorQr";
-import { estadoDeLaFoto, fotoParaCrear, vistaDeLaFoto } from "@/lib/recepcion-foto-reglas";
+import { vistaDeLaFoto } from "@/lib/recepcion-foto-reglas";
 import type { FotosDelConteo } from "./useFotosDelConteo";
-import { navegacionDelPaso, pasosDelModelo, type ClavePaso } from "@/lib/recepcion-pasos-reglas";
-import { PrendasDeLaPlaca } from "./PrendasDeLaPlaca";
 import type { Borrador, EstadoGuardado } from "./RecibirContando";
-import { AvanceDelEnvio } from "./AvanceDelEnvio";
-import { BotonCerrarConteo } from "./BotonCerrarConteo";
-import { HojaRepartir } from "./HojaRepartir";
-import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
-import { HojaDeLaLista, IslaDelEnvio } from "./ListaEnElCelular";
-import { PieDeLaLista, sinTurno } from "./PieDeLaLista";
-import { TallasDeLaPlaca } from "./TallasDeLaPlaca";
-import { TarjetaDeTallas } from "./TarjetaDeTallas";
+import type { AntesDeLaHoja } from "./CerrarElEnvio";
+import { TodoEnElStock } from "./mesa/TodoEnElStock";
+import { historialDelEnvio, prendasParaEtiquetar } from "@/lib/recepcion-cerrado-reglas";
+import { claveEnElStock, conQueSeAbre, enElStockQueSeVe, opcionesDeLaLista, ordenDeFabrica, quienLaCuenta, repartirLaLista, type OrdenDeLaLista } from "@/lib/recepcion-lista-reglas";
+import { sinTurno, tituloDicho } from "@/lib/recepcion-mesa-reglas";
+import { antesDeCerrar, cifrasDeLaCaja } from "@/lib/recepcion-cierre-reglas";
+import { hoyLima } from "@/lib/fechas-lima";
+import { diaLargo } from "@/lib/ingresos-reglas";
+import { Boton } from "@/components/ui/campos";
+import type { OfrecidoEnCategoria } from "@/lib/recepcion-altas-reglas";
+import { QuienRecibe } from "./mesa/QuienRecibe";
+import { useAltoDeLaMesa } from "./mesa/useAltoDeLaMesa";
+import { usePedirFotos } from "./usePedirFotos";
+import { CabeceraDeLaMesa, type CaraDeLaMesa } from "./mesa/CabeceraDeLaMesa";
+import { ElegirEtiquetas } from "./mesa/ElegirEtiquetas";
+import { HistorialDelEnvio } from "./mesa/HistorialDelEnvio";
+import { EnElStock } from "./mesa/EnElStock";
+import { ListaDeLaMesa, type EnElStockDeLaMesa } from "./mesa/ListaDeLaMesa";
+import { MenuDeLaPrenda } from "./mesa/MenuDeLaPrenda";
+import { PrendaEnLaMano } from "./mesa/PrendaEnLaMano";
+import { PrendaNueva } from "./mesa/PrendaNueva";
+import { CualEs, type FalloAlElegir } from "./mesa/CualEs";
+import { MenuPorDecir } from "./mesa/MenuPorDecir";
+import { SinDecirCual } from "./mesa/SinDecirCual";
+import { preguntaDeCualEs, proveedorDeLaMarca, SIN_MARCA as SIN_MARCA_ELEGIDA } from "@/lib/recepcion-cual-es-reglas";
+import { empezarNueva, retomarNueva, type LaNueva } from "@/lib/recepcion-prenda-nueva-reglas";
+import { prendaDeLaCategoria } from "@/lib/sugerencias-alta-producto";
+import { usePreciosDeVenta } from "./usePreciosDeVenta";
+import { contadasAlRepartir } from "@/lib/recepcion-mesa-reglas";
+import { AVISO_ETIQUETAS, FRASE_ES_OTRA } from "@/lib/recepcion-correccion-reglas";
+import { modeloSeQuita } from "@/lib/recepcion-modelos-reglas";
+import { primerNombre } from "@/lib/recepcion-conteo-reglas";
+import { LoQueAnotoCompras } from "./LoQueAnotoCompras";
+import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
 
 // Contar (ADR-0393; modelo por modelo desde el 2026-11-02, ADR-0604; en dos mitades desde el 2026-11-11, ADR-0645). A la izquierda, lo del envío: cómo va todo, el buscador con sus filtros
 // en un botón, las categorías, cada una una sola vez y con sus modelos adentro, y abajo quién cuenta y el único «Revisar y cerrar». A la derecha, UNO a la vez: cuántas llegaron de ese modelo
@@ -149,17 +160,13 @@ import { TarjetaDeTallas } from "./TarjetaDeTallas";
 // Por dentro la base sigue guardando una fila por línea de la compra: `lib/recepcion-modelos-reglas.ts` dice en qué línea cae cada modelo y `lib/recepcion-grupos-reglas.ts` reparte. Lo que no
 // tiene modelo (un envío sin aviso, una compra que no anotó qué prendas eran) se cuenta como un total y después se identifica.
 
-const ID_CAMPO_QUIEN = "rc-quien-cuenta";
 
 /** Con mouse y teclado, un modelo sin contar llega con su número listo para escribir. Con el dedo no: abriría el teclado encima del contador antes de verlo. */
 const conMouse = (): boolean => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
 
 type Hoja =
-  // «Cambiar de prenda»: la hoja de tallas, donde se elige otra. Sin `prenda` abre en «¿Qué prenda es?» (al corregir una que era otra).
-  | { tipo: "tallas"; grupo: string; original: PrendaSeparada; prenda: PrendaRecepcion | null; parada: string; vieneDeCorregir?: boolean }
-  // `tabla`: la abrió la tabla de la placa para crear lo que la prenda no tiene, y vuelve a ella.
-  // `enTabla`: lo que la tabla mostraba al abrirla; la hoja arranca con eso marcado y la tabla muestra después lo que quedó marcado.
-  | { tipo: "prenda"; grupo: string; original: PrendaSeparada; modo: "nueva" | "agregar"; prenda: PrendaRecepcion | null; parada: string; tabla: boolean; pedidas?: DestinoHoja["pedidas"]; enTabla?: MarcasDeLaTabla }
+  // Las tallas, los colores y las fotos de la prenda. `enTabla`: lo que el tablero mostraba al abrirla; arranca con eso marcado y el tablero muestra después lo que quedó marcado.
+  | { tipo: "prenda"; grupo: string; prenda: PrendaRecepcion; parada: string; enTabla: MarcasDeLaTabla }
   // «Crear ahora» de una nueva ya descrita: la hoja de la prenda, sin una prenda de partida (la descripción es el nombre que se ofrece).
   // `imprimir`: se llegó con «Llevar e imprimir»: la hoja manda las etiquetas apenas estén listas.
   | { tipo: "salida-hecha"; resultado: ResultadoDeSalida; nombre: string; imprimir?: boolean }
@@ -167,13 +174,10 @@ type Hoja =
   | { tipo: "corregir-salida"; salida: SalidaDelEnvio; antes: FotoDeParada[] }
   // Vuelve de «Corregir» por el precio o el costo: directo a la confirmación, sin pasar por la tabla. `costosAntes`: lo que cada línea proponía antes de deshacer.
   | { tipo: "llevar-corregido"; parada: string; costosAntes: ReadonlyMap<ClaveLinea, number | null> }
-  | { tipo: "crear"; grupo: string; nueva: { cantidad: number; descripcion: string; porDefecto: boolean; nota: string | null }; parada: string }
-  // Antes de crear: lo contado como nuevo puede ser una prenda que ya existe.
-  | { tipo: "existe"; grupo: string; nueva: { cantidad: number; descripcion: string; porDefecto: boolean; nota: string | null }; parada: string }
-  // «Tallas y colores»: la tabla de un modelo, en su hoja (ADR-0645). `danadas`: se abrió desde «Llegó dañada». `correccion`: vuelve de «Corregir».
-  | { tipo: "repartir"; parada: string; danadas?: boolean; correccion?: { que: QueQuedoMal; lineas: LineaDeSalida[] } }
-  // «¿Qué llegó?» o, con su categoría, el «+»: otro modelo para contar aparte.
-  | { tipo: "modelo"; categoria: string | null }
+  // «Contar sin decir cuál»: qué son y cuántas; en una fila que ya existe, solo cuántas.
+  | { tipo: "sin-cual"; parada: string | null; categoriaId: string }
+  // «Elegir etiquetas» de una que ya entró.
+  | { tipo: "etiquetas"; prenda: string }
   | { tipo: "editar"; parada: string }
   // La categoría y la marca de un modelo «por crear» de la compra, mal anotadas (Felipe 2026-11-12).
   | { tipo: "corregir"; parada: string }
@@ -181,32 +185,21 @@ type Hoja =
   | { tipo: "quitar-categoria"; categoria: string }
   | null;
 
-/** La mesa llena la ventana: dónde empieza depende de lo que tenga encima (la cabecera, un aviso). Lo mide, y lo vuelve a medir si cambia algo de eso. */
-function useAltoDeLaMesa() {
-  const mesa = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = mesa.current;
-    if (!el) return;
-    const medir = () => el.style.setProperty("--rc-mesa-arriba", `${el.getBoundingClientRect().top + window.scrollY}px`);
-    medir();
-    const obs = new ResizeObserver(medir);
-    if (el.parentElement) obs.observe(el.parentElement);
-    window.addEventListener("resize", medir);
-    void document.fonts?.ready.then(medir);
-    return () => {
-      obs.disconnect();
-      window.removeEventListener("resize", medir);
-    };
-  }, []);
-  return mesa;
-}
+/** «¿Cuál es?» y «Prenda nueva» (ADR-0781), en el lugar de la prenda: de una fila de la lista (`parada`; si ya decía qué prenda es, para cambiarla) o de algo más que salió de la caja (`null`). */
+type PorDecir = { cara: "buscar" | "nueva"; parada: string | null; categoriaId: string };
+/** Lo que se le crea a la caja sin fila todavía: su borrador y su foto viven bajo esta llave. */
+const SIN_FILA = "::nueva";
+/** Lo que se suma a la lista: la prenda del catálogo o, si no se sabe cuál es, su nombre. */
+type ModeloPedido = { categoriaId: string; proveedorId: string | null; marcaId: string | null; nombre: string; nota: string | null; prenda: PrendaRecepcion | null; porDefecto: boolean; cantidad?: number };
+
+type LoQueSabeLaMesa = { cual: string; antes: AntesDeLaHoja | null; onIr: () => void; fotoDe: (productoId: string) => string | null; onClose: () => void };
+const LaHojaQueCierra = ({ dibujar, ...p }: LoQueSabeLaMesa & { dibujar: (p: LoQueSabeLaMesa) => ReactNode }) => dibujar(p);
 
 export function ContarEnvio({
   detalle,
   lineas,
   conteos,
   sinAviso,
-  proveedorPorConfirmar = false,
   reabierto,
   catalogo,
   responsable,
@@ -220,34 +213,31 @@ export function ContarEnvio({
   veExistencias,
   esperandoGuardar,
   onSalida,
+  cabecera,
   onPrendaVista,
   proveedoresDirectorio = [],
   onProveedorNuevo,
   onMarcaNueva,
+  onColorNuevo,
+  onOfrecido,
   onCostoDePrenda,
   costoAnotado,
   fotosDelConteo,
   onEscribir,
   sinGuardar = 0,
   onReintentar,
-  onCancelarRecepcion,
   modos,
   onModos: setModos,
   tablas,
   onTablas: setTablas,
   onAgregar,
   onMover,
-  onCerrar,
-  lineaInicial = null,
-  focoPrevio = null,
-  onFoco,
+  cierre,
 }: {
   detalle: DetalleEnvio;
   lineas: readonly LineaParaContar[];
   conteos: ConteosDelEnvio | null;
   sinAviso: boolean;
-  /** Llegó sin aviso y sin saber de quién (Felipe 2026-10-14): se cuenta igual; el proveedor se elige al cerrar. */
-  proveedorPorConfirmar?: boolean;
   reabierto: boolean;
   catalogo: CatalogoParaRecibir | null;
   responsable: ControlResponsable;
@@ -266,6 +256,8 @@ export function ContarEnvio({
   /** Algo salió al stock o se corrigió: se vuelve a leer lo contado y la página. */
   /** Algo entró o salió del stock: se vuelve a leer. Responde `false` si no se pudo. */
   onSalida: () => Promise<boolean>;
+  /** Qué envío es: el día que llegó, su número y de quién, y lo que se le puede hacer («⋯»). */
+  cabecera: { fecha: string | null; datos: readonly string[]; acciones: ItemMenu[] };
   /** Recuerda una prenda ya leída (con sus tallas y colores), para no volver a buscarla. */
   onPrendaVista: (p: PrendaRecepcion) => void;
   /** Sin aviso: todo el directorio, para decir quién trae una marca nueva (ADR-0635). */
@@ -273,6 +265,10 @@ export function ContarEnvio({
   /** Se creó un proveedor o una marca en esta visita: la pantalla los suma a sus listas. */
   onProveedorNuevo?: (p: ProveedorDeLaLista) => void;
   onMarcaNueva?: (r: MarcaRegistrada) => void;
+  /** Un color o una mezcla creados al contar: entran al catálogo de la visita. */
+  onColorNuevo: (c: ColorAlta) => void;
+  /** Una categoría empezó a ofrecer una talla, un tejido o un patrón que no usaba. */
+  onOfrecido: (o: OfrecidoEnCategoria) => void;
   /** ADR-0641 act. 2026-11-11: el costo escrito al crear una prenda (en su hoja), para que el cierre lo traiga puesto. */
   onCostoDePrenda?: (claveLinea: string, productoId: string, costoTexto: string) => void;
   /** Lo anotado con `onCostoDePrenda`, para que «Llevar al stock ahora» también lo traiga puesto (Felipe 2026-12-07). */
@@ -284,8 +280,6 @@ export function ContarEnvio({
   sinGuardar?: number;
   /** Vuelve a mandar lo que no se pudo guardar. */
   onReintentar: () => void;
-  /** Sin aviso y sin nada en el stock: el envío se puede cancelar. */
-  onCancelarRecepcion?: () => void;
   /** De cada modelo: «solo la cantidad» o «tallas y colores ahora», y lo escrito en su tabla (viven en la pantalla: ir a Cerrar y volver no los borra). */
   modos: Readonly<Record<string, ModoDeTallas>>;
   onModos: Dispatch<SetStateAction<Readonly<Record<string, ModoDeTallas>>>>;
@@ -294,90 +288,74 @@ export function ContarEnvio({
   onAgregar: (nuevo: { proveedorId: string | null; categoriaId: string; marcaId: string | null; separado?: Separado }) => Promise<ClaveLinea | null>;
   /** «Editar» con otra categoría o marca: la base pasa el modelo de línea en una transacción. Devuelve el error, o la línea adonde llegó. */
   onMover: (m: { linea: LineaParaContar; nombre: string; nombreNuevo: string; nota: string | null; categoriaId: string; marcaId: string | null }) => Promise<{ error: string | null; destino: ClaveLinea | null }>;
-  onCerrar: () => void;
-  /** Se llega desde Cerrar a contar una línea que faltó. */
-  lineaInicial?: ClaveLinea | null;
-  /** Lo que se estaba contando antes de ir a Cerrar: al volver, ahí sigue (la prueba ciega volvía al primer modelo). */
-  focoPrevio?: string | null;
-  onFoco?: (clave: string | null) => void;
+  /** «¿La caja quedó vacía?», la hoja que cierra el envío: la dibuja quien sabe cerrarlo, con lo que solo sabe la mesa. */
+  cierre: (p: LoQueSabeLaMesa) => ReactNode;
 }) {
+  const router = useRouter();
   // Lo agregado en esta visita se ve aunque todavía esté en 0 (lo de fuera de la guía en 0 es «lo quitado»).
   const [agregados, setAgregados] = useState<ReadonlySet<string>>(new Set());
-  // Se cuenta UNA cosa a la vez: `foco` es la llave de su parada (un modelo, o el total de un grupo sin modelos). Arranca en la primera sin contar.
-  const [foco, setFoco] = useState<string | null>(() => {
-    const inicio = categoriasDelEnvio(agruparLineas(lineasALaVista(lineas, new Set(), null))).flatMap((c) => c.paradas);
-    const deLaLinea = lineaInicial ? inicio.filter((p) => lineasDeLaParada(p).some((l) => l.clave === lineaInicial)) : [];
-    return (deLaLinea.find((p) => !paradaContada(p)) ?? deLaLinea[0] ?? paradaEnFoco(inicio, focoPrevio))?.clave ?? null;
-  });
+  // Se cuenta UNA cosa a la vez: `foco` es la llave de su parada (un modelo, o el total de un grupo sin modelos). Arranca donde diga `conQueSeAbre`.
+  const [foco, setFoco] = useState<string | null>(() => conQueSeAbre(categoriasDelEnvio(agruparLineas(lineasALaVista(lineas, new Set(), null))))?.clave ?? null);
+  /** La última que se llevó al stock, si no quedaba otra por contar ni por llevar: con la lista vacía, el panel dice «Todo está en el stock». */
+  const [ultimaLlevada, setUltimaLlevada] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroDelConteo>(SIN_FILTRO);
-  const [orden, setOrden] = useState<OrdenDelConteo>(null);
-  // Las categorías que la persona abrió o plegó a mano, que no cambian lo que se cuenta. Al pasar a contar otra cosa, la de antes y la de ahora vuelven a lo suyo; al filtrar, todas.
-  const [alternadas, setAlternadas] = useState<ReadonlySet<string>>(new Set());
+  /** El orden de la lista que la persona eligió; sin elegir, el de fábrica (`ordenDeFabrica`). */
+  const [ordenElegido, setOrden] = useState<OrdenDeLaLista | null>(null);
+  /** En el celular el envío tiene dos caras: la prenda que se cuenta y lo registrado (ADR-0781). En la computadora se ven las dos. */
+  const [cara, setCara] = useState<CaraDeLaMesa>("contar");
+  /** La prenda de «En el stock» que se está mirando (`claveEnElStock`), en el lugar de la que se cuenta. */
+  const [viendo, setViendo] = useState<string | null>(null);
+  /** «¿Cuál es?» de algo más, o «Prenda nueva». Sin esto se ve lo elegido en la lista. */
+  const [otra, setOtra] = useState<PorDecir | null>(null);
+  /** Lo escrito de cada prenda nueva: tocar otra fila y volver lo encuentra igual. */
+  const [borradores] = useState(() => new Map<string, LaNueva>());
+  /** Pasó a la línea de su marca: cuando la lista la traiga ahí, esa fila es esta prenda. */
+  const [porElegir, setPorElegir] = useState<{ clave: string; prenda: PrendaRecepcion } | null>(null);
+  /** La categoría que acaba de recibir una prenda: su fila se ilumina una vez. */
+  const [recien, setRecien] = useState<string | null>(null);
   // Lo que llega con su número listo para escribir: viene de apretar Enter en lo anterior, de elegir en la lista algo sin contar o de agregarlo desde su hoja. Cada pedido lleva su
   // propio número (`vez`): pedir otra vez el mismo modelo es un pedido nuevo, y el Dial lo vuelve a abrir aunque se haya cerrado (`esPedidoNuevo`).
   const [escribirEn, setEscribirEn] = useState<{ clave: string; vez: number } | null>(null);
   const pedidosDeAbrir = useRef(0);
   const pedirAbrir = (clave: string) => ({ clave, vez: ++pedidosDeAbrir.current });
-  // El paso que la persona mira en cada modelo (ADR-0699 act. 2026-12-07): `null` (o sin fila) abre lo que toca.
-  const [pasosElegidos, setPasosElegidos] = useState<Readonly<Record<string, ClavePaso>>>({});
-  const elegirPaso = (p: ParadaDelConteo, paso: ClavePaso | null) =>
-    setPasosElegidos((e) => {
-      if ((e[p.clave] ?? null) === paso) return e;
-      const { [p.clave]: _sale, ...resto } = e;
-      return paso ? { ...resto, [p.clave]: paso } : resto;
-    });
   const [fotos, setFotos] = useState<ReadonlyMap<string, string | null>>(() => new Map());
   // La foto que se toma al contar vive en la pantalla del envío (`useFotosDelConteo`), no aquí: este contador se desmonta al pasar a «Revisar y
   // cerrar», y la foto se perdía al volver para crear la prenda (Felipe 2026-12-07).
-  const { tomadas, vistasTomadas, cargandoFoto, puedeIA, tomarFoto, recibirDelCelular, cambiarSinFondo, quitarFotoTomada, moverFoto, ponerFoto, iaEnCamino, yaEsDeLaPrenda } = fotosDelConteo;
+  const { tomadas, vistasTomadas, puedeIA, tomarFoto, recibirDelCelular, cambiarSinFondo, quitarFotoTomada, moverFoto, yaEsDeLaPrenda } = fotosDelConteo;
   // «Con el celular» (ADR-0699, 2c): el modelo cuyo QR está a la vista.
   const [fotoQr, setFotoQr] = useState<{ clave: string; nombre: string; prefijo: string | null } | null>(null);
-  const filaSeguir = useRef<HTMLDivElement>(null);
-  const ultimoPaso = useRef(Number.NEGATIVE_INFINITY);
   const mesa = useAltoDeLaMesa();
 
   const visibles = lineasALaVista(lineas, agregados, foco?.startsWith("extra:") ? (grupoDeLaClave(foco) as ClaveLinea) : null);
   const grupos = agruparLineas(visibles);
   // Lo último de cada grupo, para un «Deshacer» que llega cuando ya cambió algo más.
   const gruposVivos = useRef(grupos);
+  const tablasVivas = useRef(tablas);
   // Todas las líneas, también las que no se ven: lo quitado que se queda en 0 sale de los grupos, y «Deshacer» tiene que poder volver a escribirlo.
   const lineasVivas = useRef(lineas);
   useLayoutEffect(() => {
     gruposVivos.current = grupos;
+    tablasVivas.current = tablas;
     lineasVivas.current = lineas;
   });
   // La guía, «Pasar a cerrar» y el resumen miran todo el envío; el filtro solo decide qué se ve a la izquierda.
-  const todas = categoriasEnOrden(categoriasDelEnvio(grupos), orden);
+  const todas = categoriasDelEnvio(grupos);
   const paradasDelEnvio = todas.flatMap((c) => c.paradas);
   // Lo que se cuenta es lo que se eligió, esté o no en la lista: si el filtro lo sacara mientras se le suma, el contador se iría bajo el dedo.
   const parada = paradaEnFoco(paradasDelEnvio, foco);
-  const categoriaEnFoco = parada ? claveDeCategoria(parada.grupo) : null;
   const claveEnFoco = parada?.clave ?? null;
-  useEffect(() => onFoco?.(claveEnFoco), [claveEnFoco, onFoco]);
-  const [focoVisto, setFocoVisto] = useState({ parada: parada?.clave ?? null, categoria: categoriaEnFoco });
-  if (focoVisto.parada !== (parada?.clave ?? null)) {
-    setFocoVisto({ parada: parada?.clave ?? null, categoria: categoriaEnFoco });
-    setAlternadas((a) => new Set([...a].filter((k) => k !== focoVisto.categoria && k !== categoriaEnFoco)));
-  }
   // El modo de cada modelo viene contestado por lo que es (ADR-0645): lo del catálogo se reparte ahora; lo nuevo sin crear, después. Lo que la persona eligió manda.
   const modoDe = (p: ParadaDelConteo): ModoDeTallas => modoDeTallas(modos[p.clave], !!p.modelo?.conTallas, !!p.modelo?.productoId);
   const enAhora = new Set(paradasDelEnvio.filter((p) => p.modelo && modoDe(p) === "ahora").map((p) => p.clave));
-  const categoriasDelConteo = categoriasEnOrden(categoriasDelFiltro(grupos, filtro, parada?.clave ?? null, enAhora), orden);
+  const categoriasDelConteo = categoriasDelFiltro(grupos, filtro, parada?.clave ?? null, enAhora);
   const paradas = categoriasDelConteo.flatMap((c) => c.paradas);
-  // El pie del contador dice siempre cuál es el próximo sin contar del envío (sin «Siguiente», es lo único que lleva a otro modelo desde ahí).
+  // Lo próximo sin contar del envío: adonde se pasa al terminar con lo de ahora.
   const faltaContar = parada ? siguientePendiente(paradasDelEnvio, parada.clave) : null;
   const opciones = opcionesDelFiltro(grupos, filtro);
   const cifras = cifrasDelResumen(todas, enAhora);
   // En una terminal hay que elegir quién cuenta antes de guardar: es lo primero que falta, y se elige ahí mismo.
   const faltaQuien = responsable.estado === "falta";
-  const guiaBase = useGuiaCampos(
-    [...(faltaQuien ? [{ id: ID_CAMPO_QUIEN, nombre: "Quién cuenta", requerido: true, hecho: false, pendiente: "Elige quién está contando." }] : []), ...camposDelConteoPorModelo(todas)],
-    { enModal: false },
-  );
   const [hoja, setHoja] = useState<Hoja>(null);
-  // Cómo pregunta «Agregar talla o color» antes de perder sus fotos sin guardar, cuando vive dentro de la hoja de repartir (la × es de esa hoja).
-  const guardiaDeAgregar = useRef<((hacer: () => void) => void) | null>(null);
-  // La última tanda que entró al stock en esta visita: queda arriba del contador, con «Corregir» e «Imprimir etiquetas».
   // La última tanda que entró al stock: el aviso de esquina que sale al cerrar su hoja la usa para «Corregir». No se dibuja.
   const [tandaReciente, setTandaReciente] = useState<{ resultado: ResultadoDeSalida; nombre: string; productoId: string; variantes: readonly VarianteSeparada[] } | null>(null);
   // Se corrigió una tanda: cuando la relectura traiga lo que volvió, la pantalla queda donde estaba.
@@ -387,21 +365,13 @@ export function ContarEnvio({
   const moverSinCambiar = (productoId: string | undefined) => !!salioDelStock?.soloMover && salioDelStock.productoId === productoId;
   // Se corrigió y la relectura falló: la lista queda vieja (la prenda desaparece de ella) y hay que decirlo, o se vuelve a contar.
   const [sinLeer, setSinLeer] = useState(false);
-  // La hoja de la prenda y el paso «Cerrar» bajan cuando la pantalla queda libre (ADR-0674): contar no los espera, y abren al instante.
+  // La hoja de la prenda y la que cierra bajan cuando la pantalla queda libre (ADR-0674): contar no los espera, y abren al instante.
   usePrecargarEnReposo(HojaPrendaBajoDemanda);
-  usePrecargarEnReposo(CerrarEnvioBajoDemanda);
+  usePrecargarEnReposo(CerrarElEnvioBajoDemanda);
   // «Igual que la anterior» (tarea 7 de Recibir): lo último que se agregó y se creó en este envío, para ofrecerlo de un toque en el siguiente.
-  // La marca vive mientras la pantalla está abierta. Las prendas creadas salen de la base (innovar `recibir-crear-prenda#1`): las del conteo
+  // Las prendas creadas salen de la base (innovar `recibir-crear-prenda#1`): las del conteo
   // creadas desde que se abrió el envío, así la ficha sobrevive a recargar; lo que se crea aquí se suma sin esperar a releer.
-  const [marcaAnterior, setMarcaAnterior] = useState<{ id: string; nombre: string } | null>(null);
   const creadas = usePrendasCreadas([...new Set(grupos.flatMap((g) => g.separado.prendas.map((p) => p.productoId)))].sort(), detalle.abiertoEn);
-  // En el celular la lista vive en una hoja que se abre desde la isla de abajo. Al abrirse otra hoja (agregar un modelo, quitar), esta se cierra.
-  const [listaEnHoja, setListaEnHoja] = useState(false);
-  const [hojaVista, setHojaVista] = useState<Hoja>(null);
-  if (hojaVista !== hoja) {
-    setHojaVista(hoja);
-    if (hoja) setListaEnHoja(false);
-  }
   // Agregar un modelo (o ir a uno desde esa hoja) también deja su número listo para escribir (tarea 4 de las 30 de Recibir, 2026-11-14). Con la hoja abierta el cursor es suyo, y al
   // cerrarse la hoja lo devuelve a donde estaba en un `setTimeout(0)`: el número se abre en otro, puesto después de ese. Abierto antes, perdería el cursor al instante y se cerraría solo.
   const [escribirAlCerrar, setEscribirAlCerrar] = useState<string | null>(null);
@@ -422,74 +392,90 @@ export function ContarEnvio({
       vivo = false;
     };
   }, [detalle.id]);
+  // La mesa (ADR-0781). El precio y el costo escritos viven aquí: pasar a otra prenda y volver los encuentra como quedaron.
+  const preciosDeVenta = usePreciosDeVenta();
+  const [costosEscritos, setCostosEscritos] = useState<Record<string, string>>({});
+  /** «Distinto por color o talla» de cada prenda, hasta que sale entera; y de cuál está abierta la hoja. */
+  const [distintos, setDistintos] = useState<Record<string, Distinto>>({});
+  const [hojaDistinto, setHojaDistinto] = useState<string | null>(null);
+  /** La tanda que se quedó sin respuesta, por parada: si entró, su parte sale del tablero (`sinLoQueEntro`). */
+  const [enDuda, setEnDuda] = useState<Record<string, readonly { varianteId: string; cantidad: number }[]>>({});
+  /** «Etiquetas»: se queda como la persona lo dejó mientras recibe este envío. */
+  const [etiquetasAlLlevar, setEtiquetasAlLlevar] = useState(true);
+  const [llenarTodas, setLlenarTodas] = useState(0);
+  /** Lo que se abre desde el «⋯» del envío. */
+  const [abierto, setAbierto] = useState<"papeles" | "como" | "nota" | "etiquetas" | "historial" | null>(null);
+  /** «¿La caja quedó vacía?», abierta. */
+  const [cerrando, setCerrando] = useState(false);
+  const [notaDe, setNotaDe] = useState<string | null>(null);
+  const [verCompra, setVerCompra] = useState<string | null>(null);
+  /** Volvió de «Corregir» y hay que mover sus tallas: la frase que dice qué. */
+  const [corregido, setCorregido] = useState<{ parada: string; frase: string } | null>(null);
   const [errorHoja, setErrorHoja] = useState<string | null>(null);
   const grupo = parada?.grupo ?? null;
   const lineasDeEsto = parada ? lineasDeLaParada(parada) : [];
-  const plegada = !!categoriaEnFoco && alternadas.has(categoriaEnFoco);
 
-  // «Falta: Vestido Antonella» desde otra categoría (o escondido por el filtro, o con la categoría plegada): primero se abre esa categoría y recién después se lleva hasta él.
-  const guia: GuiaCampos = {
-    ...guiaBase,
-    ir: (id) => {
-      const destino = paradasDelEnvio.find((p) => idCampoParada(p) === id) ?? paradasDelEnvio.find((p) => idCampoIdentificar(p.grupo.clave) === id);
-      const despuesDeAbrir = () => requestAnimationFrame(() => requestAnimationFrame(() => guiaBase.ir(id)));
-      setAlternadas(new Set());
-      if (destino && !paradas.some((p) => p.clave === destino.clave)) setFiltro(SIN_FILTRO);
-      if (!destino || destino.grupo.clave === grupo?.clave) {
-        if (destino && destino.modelo && idCampoParada(destino) === id) setFoco(destino.clave);
-        if (plegada || (destino && !paradas.some((p) => p.clave === destino.clave))) return void despuesDeAbrir();
-        return guiaBase.ir(id);
-      }
-      setFoco(destino.clave);
-      despuesDeAbrir();
-    },
-  };
   const faltanIdentificar = gruposSinIdentificar(grupos);
   const proveedores = conteos?.proveedores ?? [];
+  const marcasDelEnvio = [...new Set(grupos.flatMap((g) => (g.principal.marca ? [g.principal.marca.id] : [])))];
   // Sin aviso, sin nada contado no hay recepción (la base tampoco la cierra): se cuenta o se cancela.
   const nadaContado = sinAviso && visibles.length > 0 && visibles.every((l) => contadasDe(l) === 0);
   const puedeCerrar = visibles.length > 0 && faltanIdentificar.length === 0 && !nadaContado;
-  // Lo que frena el cierre, todo a la vez: el botón apagado lo dice (`BotonCerrarConteo`).
-  const motivosNoCierra = [
-    ...(visibles.length === 0 ? ["Agrega lo que llegó"] : []),
-    ...(faltanIdentificar.length > 0 ? [`Identifica las prendas de ${faltanIdentificar.map((g) => g.principal.categoria?.nombre ?? "una categoría").join(", ")}`] : []),
-    ...(nadaContado ? ["Cuenta lo que llegó, o cancela la recepción"] : []),
-  ];
 
   function elegir(p: ParadaDelConteo, escribir = false) {
-    const suya = claveDeCategoria(p.grupo);
-    setAlternadas((a) => new Set([...a].filter((k) => k !== suya)));
+    setViendo(null);
+    setOtra(null);
+    setCara("contar");
     setErrorHoja(null);
+    setUltimaLlevada(null);
     setEscribirEn(escribir ? pedirAbrir(p.clave) : null);
     setFoco(p.clave);
     // Se fue a contar otra cosa: lo que se corrigió ya no se abre solo.
     setPorRestaurar(null);
   }
 
-  /** Elegir en la lista de la pantalla. Apiladas (una pantalla angosta), el contador queda bajo la lista: la vista baja hasta él, o el toque parecería no hacer nada. */
+  /** Elegir en la lista. En el celular pasa a «Contar» con lo elegido arriba, aunque la lista se haya bajado. */
   function elegirEnLaLista(p: ParadaDelConteo, escribir = false) {
     // Lo que todavía no se contó llega con su número listo para escribir (tarea 4 de las 30 de Recibir, 2026-11-14): sin aviso todo se escribe a mano, y era un clic más por modelo.
     // Lo ya contado no: se eligió para mirarlo o repartirlo. Vale también para el que ya está en el contador: su número se vuelve a abrir.
     elegir(p, abreAlElegir({ pidio: escribir, contada: paradaContada(p), conMouse: conMouse() }));
+    alInicioDeLaCara();
+  }
+
+  /** En el celular se baja con la página: al cambiar de cara, lo nuevo se ve desde su comienzo. */
+  function alInicioDeLaCara() {
     requestAnimationFrame(() => {
-      const placa = mesa.current?.querySelector<HTMLElement>(".rc-placa");
-      if (placa && placa.getBoundingClientRect().top > window.innerHeight / 2) placa.scrollIntoView({ block: "start", behavior: prefiereQuieto() ? "auto" : "smooth" });
+      if (mesa.current && mesa.current.getBoundingClientRect().top < 0) window.scrollTo({ top: 0 });
     });
   }
 
-  /** Los enlaces del pie del contador: «Falta contar: …» y «Faltan tallas: …». */
-  function pasarA(p: ParadaDelConteo | null, ahora: number) {
-    if (!p || esToqueRepetido(ultimoPaso.current, ahora)) return;
-    ultimoPaso.current = ahora;
-    elegir(p);
+  /** «¿Qué más hay en la caja?»: algo que no está en la lista. Con su categoría, si se pidió desde ella. */
+  function buscarOtra(categoria: string | null) {
+    setOtra({ cara: "buscar", parada: null, categoriaId: todas.find((c) => c.clave === categoria)?.categoria?.id ?? "" });
+    setViendo(null);
+    // Con todo en el stock no queda nada en la mano: volver sin elegir nada muestra «Todo está en el stock» y no la última prenda.
+    if (ultimaLlevada) {
+      setUltimaLlevada(null);
+      setFoco(null);
+    }
+    setErrorHoja(null);
+    setCara("contar");
+    setPorRestaurar(null);
+    alInicioDeLaCara();
+  }
+
+  function verLoQueEntro(clave: string) {
+    setViendo(clave);
+    setOtra(null);
+    setCara("contar");
+    alInicioDeLaCara();
   }
 
   /** Cambió el filtro: si lo que se cuenta ya no se ve, se pasa a lo primero sin contar de lo que se ve. Escribir en el buscador no cuenta: el contador cambiaba solo mientras se tecleaba (prueba ciega, 2026-11-02). */
   function cambiarFiltro(f: FiltroDelConteo) {
     setFiltro(f);
-    setAlternadas(new Set());
-    if (f.texto !== filtro.texto) return;
-    const nuevo = focoTrasElFiltro(categoriasEnOrden(categoriasDelFiltro(grupos, f, null, enAhora), orden), parada?.clave ?? null);
+    if (f.texto !== filtro.texto || (f.estado === filtro.estado && f.tipo === filtro.tipo && f.marcaId === filtro.marcaId && f.proveedorId === filtro.proveedorId)) return;
+    const nuevo = focoTrasElFiltro(categoriasDelFiltro(grupos, f, null, enAhora), parada?.clave ?? null);
     if (nuevo !== (parada?.clave ?? null)) {
       setFoco(nuevo);
       setEscribirEn(null);
@@ -503,8 +489,17 @@ export function ContarEnvio({
     for (const c of r.cambios) onEscribir(c.linea, { contadas: c.contadas, separado: c.separado });
   }
 
-  // El aviso ámbar de la fila y del contador usa la misma regla que el filtro «Faltan tallas» y el pie. Una fila lleva UN solo aviso (`EstadoModelo`): si le toca otro, el modelo está igual en el filtro y en el pie.
-  const conFaltanTallas = (p: ParadaDelConteo): boolean => faltanTallas(p, enAhora);
+  /** Esa fila, como está ahora: lo que se decide tras una espera no se escribe sobre lo que había al empezar. */
+  const filaDeAhora = (clave: string): ParadaDelConteo | undefined => {
+    const g = gruposVivos.current.find((x) => x.clave === grupoDeLaClave(clave));
+    return g && paradasDelGrupo(g).find((x) => x.clave === clave);
+  };
+
+  /** El costo escrito al crear una prenda, por producto, hasta que la lista la traiga. */
+  const costosPorAnotar = useRef(new Map<string, string>());
+  // El pedido de «Color», «Tallas» o una casilla «—» que está en camino.
+  const pedidoDeCrear = useRef<{ clave: string; token: string } | null>(null);
+
   const coloresOrden = (catalogo?.colores ?? []).map((c) => c.codigo);
   const tallasDeLaCategoria = (g: GrupoDeLineas) => catalogo?.categorias.find((c) => c.id === g.principal.categoria?.id)?.tallas ?? [];
   const prendaSeparada = (p: ParadaDelConteo): PrendaSeparada | undefined => (p.modelo?.productoId ? p.grupo.separado.prendas.find((x) => x.productoId === p.modelo?.productoId) : undefined);
@@ -561,43 +556,50 @@ export function ContarEnvio({
     aplicar(repartirOtroCambio(g, s));
   }
 
-  /** Lo escrito en la tabla de un modelo: se guarda recién cuando reparte justo lo contado. Si lo guardado ya no es lo que se ve, se suelta: la pantalla nunca contradice a la base. */
-  function cambiarTabla(clave: string, prenda: PrendaRecepcion, tabla: BorradorTallas) {
-    const g = gruposVivos.current.find((x) => x.clave === grupoDeLaClave(clave));
-    const sep = g?.separado.prendas.find((x) => x.productoId === prenda.productoId);
-    const cuadra = !!sep && tallasListas(tabla.conteo, prenda, sep.cantidad);
-    setTablas((t) => ({ ...t, [clave]: { ...tabla, porRevisar: false, sinGuardar: !cuadra && sumasDe(tabla.conteo, prenda).contado > 0 } }));
-    if (!g || !sep) return;
-    if (cuadra) {
-      const vs = variantesDeConteo(tabla.conteo, prenda);
-      if (!mismasVariantes(vs, sep.variantes)) escribirSeparado(g, ponerTallas(g.separado, prenda.productoId, prenda, vs));
-    } else if (sep.variantes) {
-      escribirSeparado(g, detallarPrenda(g.separado, prenda.productoId, []));
-    }
+  /**
+   * Lo que quedó en el tablero de una prenda (ADR-0781). Contar ES repartir: lo contado pasa a ser lo que suman las tallas (`contadasAlRepartir`) y se guarda con
+   * ellas en una sola escritura. Se mira el grupo y la tabla DE AHORA, no los de este dibujo: un «Deshacer» del aviso llega segundos después.
+   */
+  function contarEnTablero(claveParada: string, prenda: PrendaRecepcion, tabla: BorradorTallas) {
+    const actual = filaDeAhora(claveParada);
+    if (!actual?.modelo) return;
+    const g = actual.grupo;
+    const sep = prendaSeparada(actual);
+    const suma = sumasDe(tabla.conteo, prenda).contado;
+    const previa = tablasVivas.current[claveParada];
+    const sumaAntes = previa ? sumasDe(previa.conteo, prenda).contado : (sep?.variantes ?? []).reduce((a, v) => a + v.cantidad, 0);
+    const cantidad = contadasAlRepartir({ contadas: sep?.cantidad ?? 0, sumaAntes, suma, soloMover: moverSinCambiar(prenda.productoId) });
+    const lista = cantidad > 0 && tallasListas(tabla.conteo, prenda, cantidad);
+    const conNumero = cantidadDeModelo(g.separado, actual.modelo, actual.modelo.enStock + cantidad);
+    const separado = lista
+      ? ponerTallas(conNumero, prenda.productoId, prenda, variantesDeConteo(tabla.conteo, prenda))
+      : sep?.variantes
+        ? detallarPrenda(conNumero, prenda.productoId, [])
+        : conNumero;
+    aplicar(repartirModeloCon(g, actual.modelo, separado));
+    setTablas((t) => ({ ...t, [claveParada]: { ...tabla, porRevisar: false, sinGuardar: !lista && suma > 0 } }));
   }
 
-  /** «Para después» o «repartir ahora» (se abre la hoja de tallas). Una nueva primero se crea. Dejar para después lo que ya tenía tallas las suelta, y el aviso ofrece deshacerlo. */
-  function elegirModo(p: ParadaDelConteo, modo: ModoDeTallas) {
+  /** «Dejar para después». Sin decir cuál es, entra al almacén contada y queda en «Por terminar». Lo que ya tenía tallas las suelta. El aviso ofrece deshacerlo. */
+  function dejarParaDespues(p: ParadaDelConteo) {
     const m = p.modelo;
-    if (!m) return;
-    // Hacer el paso suelta lo elegido: al cerrar la hoja se abre lo que toca (Crear y Tallas avanzan solas al hacerse, Felipe 2026-12-07).
-    elegirPaso(p, null);
-    if (modo === "ahora" && !m.productoId) {
-      setHoja({ tipo: "existe", grupo: p.grupo.clave, nueva: { cantidad: m.contadas, descripcion: m.nombre, porDefecto: m.porDefecto, nota: m.nota }, parada: p.clave });
-      return;
-    }
+    const alSiguiente = () => {
+      const siguiente = siguientePendiente(paradasDelEnvio, p.clave);
+      if (siguiente) elegirEnLaLista(siguiente);
+      else buscarOtra(null);
+    };
+    // Lo contado sin nombre ya está en «Por terminar»: solo se pasa a lo que sigue.
+    if (!m) return alSiguiente();
     const sep = prendaSeparada(p);
-    setModos((ms) => ({ ...ms, [p.clave]: modo }));
-    // Una prenda nueva dejada para después (ADR-0699): entra al almacén contada y queda en «Por terminar»; se dice, y se deshace de un toque.
-    if (modo === "despues" && !m.productoId) {
+    setModos((ms) => ({ ...ms, [p.clave]: "despues" }));
+    if (!m.productoId) {
       avisar.exito("Queda para después", {
-        detalle: `${m.nombre} entra al almacén contada. Se vende cuando la crees.`,
+        detalle: `${m.nombre} no entra al stock hasta que la crees.`,
         accion: { texto: "Deshacer", onClick: () => setModos((ms) => ({ ...ms, [p.clave]: "ahora" })) },
       });
-      return;
+      return alSiguiente();
     }
-    if (modo === "ahora") setHoja({ tipo: "repartir", parada: p.clave });
-    if (modo === "despues" && sep?.variantes) {
+    if (sep?.variantes) {
       const antes = sep.variantes;
       const productoId = sep.productoId;
       escribirSeparado(p.grupo, detallarPrenda(p.grupo.separado, productoId, []));
@@ -607,7 +609,7 @@ export function ContarEnvio({
         return copia;
       });
       avisar.exito("Tallas y colores para después", {
-        detalle: `${m.nombre} entra al almacén, sin sus tallas.`,
+        detalle: `${m.nombre} no entra al stock hasta tener sus tallas.`,
         accion: {
           texto: "Deshacer",
           onClick: () => {
@@ -677,8 +679,14 @@ export function ContarEnvio({
   async function crearModelo(m: ModeloPedido): Promise<string | null> {
     const { categoriaId } = m;
     const llave = m.prenda ? m.prenda.productoId : claveDeNombre(m.nombre);
-    const conModelo = (s: Separado): Separado =>
-      m.prenda ? agregarPrendaEnCero(s, { productoId: m.prenda.productoId, nombre: m.prenda.nombre, codigo: m.prenda.codigo }) : agregarModeloEnCero(s, { nombre: m.nombre, nota: m.nota, porDefecto: m.porDefecto });
+    const conModelo = (s: Separado): Separado => {
+      if (m.prenda) {
+        const con = agregarPrendaEnCero(s, { productoId: m.prenda.productoId, nombre: m.prenda.nombre, codigo: m.prenda.codigo });
+        return m.cantidad ? sumarPrenda(con, m.prenda, m.cantidad) : con;
+      }
+      const con = agregarModeloEnCero(s, { nombre: m.nombre, nota: m.nota, porDefecto: m.porDefecto });
+      return m.cantidad ? cambiarCantidadNuevaDescrita(con, m.nombre, m.cantidad) : con;
+    };
     if (m.prenda) onPrendaVista(m.prenda);
     const destino = alAgregarALaLista(grupos, { proveedorId: m.proveedorId, categoriaId, marcaId: m.marcaId });
     if (destino.tipo === "dentro") {
@@ -694,8 +702,7 @@ export function ContarEnvio({
     }
     setFiltro(SIN_FILTRO);
     setErrorHoja(null);
-    const marca = m.marcaId ? catalogo?.marcas.find((x) => x.id === m.marcaId) : null;
-    if (marca) setMarcaAnterior({ id: marca.id, nombre: marca.nombre });
+    setOtra(null);
     return null;
   }
 
@@ -704,9 +711,11 @@ export function ContarEnvio({
    * categoría y marca solo se renombra. Si no, la base lo pasa con lo contado a la línea de esa categoría y esa marca en UNA transacción
    * (`mover_modelo_al_contar`): con dos guardados sueltos, /chaos lo perdió con un corte de red y lo contó dos veces al reintentar.
    */
-  async function guardarEdicion(p: ParadaDelConteo, cambio: CambioDelModelo): Promise<string | null> {
+  const guardarEdicion = async (p: ParadaDelConteo, cambio: CambioDelModelo): Promise<string | null> => (await moverModelo(p, cambio)).error;
+
+  async function moverModelo(p: ParadaDelConteo, cambio: CambioDelModelo): Promise<{ error: string | null; clave: string }> {
     const { grupo: g, modelo: m } = p;
-    if (!m) return null;
+    if (!m) return { error: null, clave: p.clave };
     const llave = claveDeNombre(cambio.nombre);
     const mismaLinea = cambio.categoriaId === (g.principal.categoria?.id ?? "") && cambio.marcaId === (g.principal.marca?.id ?? null);
     if (mismaLinea) {
@@ -714,16 +723,16 @@ export function ContarEnvio({
       // La llave de la parada sale del nombre: la foto tomada se va con el modelo a su llave nueva.
       moverFoto(p.clave, claveDeParada(g, llave));
       setFoco(claveDeParada(g, llave));
-      return null;
+      return { error: null, clave: claveDeParada(g, llave) };
     }
     // La línea donde está anotado (un grupo puede juntar varias).
     const linea = g.lineas.find((l) => l.conteo?.separado.nuevas.some((n) => claveDeNombre(n.descripcion ?? "") === claveDeNombre(m.nombre)));
-    if (!linea) return "No se encontró la línea de este modelo: recarga la pantalla.";
+    if (!linea) return { error: "No se encontró la línea de este modelo: recarga la pantalla.", clave: p.clave };
     const proveedorId = g.principal.proveedor?.id ?? null;
     // Adónde llega se mira antes de mover: después, la lista ya lo tiene en su lugar nuevo.
     const destinoEnLaLista = alAgregarALaLista(grupos, { proveedorId, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
     const { error, destino } = await onMover({ linea, nombre: m.nombre, nombreNuevo: cambio.nombre, nota: cambio.nota, categoriaId: cambio.categoriaId, marcaId: cambio.marcaId });
-    if (error || !destino) return error ?? "No se pudo pasar el modelo. Revisa la conexión y vuelve a intentar.";
+    if (error || !destino) return { error: error ?? "No se pudo pasar el modelo. Revisa la conexión y vuelve a intentar.", clave: p.clave };
     const claveNueva = destinoEnLaLista.tipo === "dentro" ? claveDeParada(destinoEnLaLista.grupo, llave) : `${destino}::${llave}`;
     // Lo agregado a mano se ve aunque quede en 0; la línea que se quedó sin nada deja de verse, como al quitar su último modelo.
     setAgregados((a) => {
@@ -732,7 +741,7 @@ export function ContarEnvio({
     });
     moverFoto(p.clave, claveNueva);
     setFoco(claveNueva);
-    return null;
+    return { error: null, clave: claveNueva };
   }
 
   async function leerPrenda(g: GrupoDeLineas, productoId: string, nombre: string | null): Promise<PrendaRecepcion | null> {
@@ -746,39 +755,185 @@ export function ContarEnvio({
     return hallada;
   }
 
-  /** «Cambiar de prenda»: se abre la hoja de tallas, donde se elige otra. */
-  async function cambiarDePrenda(p: ParadaDelConteo, s: PrendaSeparada) {
+  /** «Es otra prenda»: «¿Cuál es?» en su lugar. Nada cambia hasta elegir la que sí es. */
+  function cambiarDePrenda(p: ParadaDelConteo) {
+    setOtra({ cara: "buscar", parada: p.clave, categoriaId: p.grupo.principal.categoria?.id ?? "" });
     setErrorHoja(null);
-    const completa = await leerPrenda(p.grupo, s.productoId, s.nombre);
-    if (!completa) {
-      setErrorHoja(`No se pudieron leer las tallas y colores de ${s.nombre ?? "esa prenda"}. Recarga la pantalla y vuelve a intentar.`);
-      return;
+    alInicioDeLaCara();
+  }
+
+  /** Esa fila es esta prenda: lo contado pasa a ella y se sigue con su tablero, en la misma pantalla. Se guarda ya. */
+  function prendaDeLaFila(p: ParadaDelConteo, prenda: PrendaRecepcion) {
+    const era = p.modelo?.productoId ? { productoId: p.modelo.productoId, nombre: p.modelo.nombre, codigo: p.modelo.codigo, variantes: prendas.get(p.modelo.productoId)?.variantes ?? [] } : null;
+    onPrendaVista(prenda);
+    aplicar(era ? repartirOtraPrenda(p.grupo, era, prenda) : repartirElegida(p.grupo, p.modelo, prenda));
+    // Si la anotó Compras, la fila sigue siendo la misma aunque la prenda se llame distinto (Felipe 2026-11-11). Si la agregó quien cuenta, su llave pasa del nombre a la prenda:
+    // la mesa la sigue, y la foto tomada se va con ella (2026-12-07).
+    const nuevaClave = p.modelo?.anotada && !era ? p.clave : claveDeParada(p.grupo, prenda.productoId);
+    // Su foto ya es de la prenda: deja de guardarse en el aparato (antes de moverla, para que no se guarde con la llave nueva).
+    yaEsDeLaPrenda(p.clave);
+    yaEsDeLaPrenda(nuevaClave);
+    moverFoto(p.clave, nuevaClave);
+    borradores.delete(p.clave);
+    if (era) {
+      // El tablero de la que no era ya no vale, y el de la que sí es se arma con lo que se le sumó.
+      const reparto = repartoEnOtraPrenda(p.grupo.separado, era, prenda);
+      const guardado = pasarAOtraPrenda(p.grupo.separado, era, prenda).prendas.find((x) => x.productoId === prenda.productoId)?.variantes;
+      setTablas((t) => ({
+        ...Object.fromEntries(Object.entries(t).filter(([k]) => k !== p.clave && k !== nuevaClave)),
+        ...(reparto.length > 0 && !guardado ? { [nuevaClave]: { ...tablaQueVuelve(prenda, coloresOrden, tallasDeLaCategoria(p.grupo), reparto), sinGuardar: true } } : {}),
+      }));
+      setCorregido((c) => (c?.parada === p.clave ? null : c));
     }
-    setHoja({ tipo: "tallas", grupo: p.grupo.clave, original: s, prenda: completa, parada: p.clave });
+    setFoco(nuevaClave);
+    setOtra(null);
+    setErrorHoja(null);
+    setModos((ms) => ({ ...ms, [nuevaClave]: "ahora" }));
+    if (conMouse()) setEscribirAlCerrar(nuevaClave);
   }
 
   /**
-   * La prenda de «Crear ahora» ya existe (recién creada, o «Usar esa prenda»): esas nuevas dejan de estar «por crear» y pasan a ser la prenda, sin tallas todavía, y se sigue con su tabla, en la
-   * misma pantalla. Se guarda ya: si la tabla se deja para después, la fila queda como cualquier otra sin tallas.
+   * «Es esta», elegida del catálogo o recién creada. Va a su fila, o a la lista si es algo más de la caja. Una línea es de UNA categoría y UNA marca: lo que agregó quien cuenta
+   * pasa a la de la prenda; lo que anotó Compras no se cambia solo.
    */
-  function prendaDeLaNueva(g: GrupoDeLineas, claveParada: string, descripcion: string, prenda: PrendaRecepcion) {
-    onPrendaVista(prenda);
-    escribirSeparado(g, prendaCreadaDeNueva(g.separado, descripcion, prenda));
-    // Si la anotó Compras, la fila sigue siendo la misma aunque se cree con otro nombre (toma el de la prenda, Felipe 2026-11-11). Si la agregó
-    // quien cuenta, ahora es la fila de la prenda (su llave pasa del nombre a la prenda, aunque se llame igual): el contador la sigue, y la foto
-    // tomada se va con ella (antes quedaba en la llave del nombre y la fila volvía a su ícono; 2026-12-07).
-    const misma = !!parada?.modelo?.anotada;
-    const nuevaClave = misma ? claveParada : claveDeParada(g, prenda.productoId);
-    // Su foto ya se subió con la prenda: deja de guardarse en el aparato (antes de moverla, para que no se guarde con la llave nueva).
-    yaEsDeLaPrenda(claveParada);
-    yaEsDeLaPrenda(nuevaClave);
-    if (nuevaClave !== claveParada) {
-      setFoco(nuevaClave);
-      moverFoto(claveParada, nuevaClave);
+  async function esEsta(clave: string | null, prenda: PrendaRecepcion, de: { categoriaId: string; marcaId: string | null; proveedorId?: string | null; juntar?: boolean }): Promise<FalloAlElegir> {
+    const p = clave === null ? null : (filaDeAhora(clave) ?? null);
+    if (p && p.modelo?.productoId === prenda.productoId) {
+      setOtra(null);
+      return null;
     }
-    setModos((ms) => ({ ...ms, [nuevaClave]: "ahora" }));
-    // Recién creada, se sigue con sus tallas: se abre su hoja.
-    setHoja({ tipo: "repartir", parada: nuevaClave });
+    // Ya está en la lista con lo suyo contado: juntarlas no se puede separar después, así que se pregunta.
+    const yaContadas = p ? paradasDelEnvio.filter((x) => x.modelo?.productoId === prenda.productoId).reduce((n, x) => n + (prendaSeparada(x)?.cantidad ?? 0), 0) : 0;
+    const estas = p?.modelo ? p.modelo.contadas - p.modelo.enStock : p ? sinIdentificarDelGrupo(p.grupo) : 0;
+    if (yaContadas > 0 && estas > 0 && !de.juntar) {
+      return {
+        texto: `Ya hay ${conMiles(yaContadas)} de ${prenda.nombre} en la lista. ¿Le sumas ${estas === 1 ? "esta" : `estas ${conMiles(estas)}`}?`,
+        opciones: [{ texto: `Sí, ${yaContadas + estas === 1 ? "es 1" : `son ${conMiles(yaContadas + estas)}`}`, hacer: () => esEsta(clave, prenda, { ...de, juntar: true }) }],
+      };
+    }
+    const enElGrupo = !!p && (p.grupo.principal.categoria?.id ?? "") === de.categoriaId && (p.grupo.principal.marca?.id ?? null) === de.marcaId;
+    if (p && enElGrupo) {
+      prendaDeLaFila(p, prenda);
+      return null;
+    }
+    const aparte = async (): Promise<FalloAlElegir> => {
+      const ya = paradasDelEnvio.find((x) => x.modelo?.productoId === prenda.productoId);
+      if (ya) {
+        elegirEnLaLista(ya, true);
+        return null;
+      }
+      const proveedorId = de.proveedorId !== undefined ? de.proveedorId : proveedorDeLaMarca(de.marcaId, proveedores, catalogo?.vinculos ?? [], sinAviso);
+      if (proveedorId === "preguntar") {
+        return { texto: `¿De qué proveedor es ${prenda.nombre}?`, opciones: proveedores.map((x) => ({ texto: x.nombre, hacer: () => esEsta(null, prenda, { ...de, proveedorId: x.id }) })) };
+      }
+      return crearModelo({ categoriaId: de.categoriaId, marcaId: de.marcaId, proveedorId, nombre: prenda.nombre, nota: null, prenda, porDefecto: false });
+    };
+    if (!p) return aparte();
+    if (p.modelo?.productoId) {
+      // Era de otra categoría o de otra marca: primero llega a la suya con lo contado y recién sale de esta. Si algo falla, no se pierde nada. La que avisó Compras queda en 0.
+      const deLaMarca = proveedorDeLaMarca(de.marcaId, proveedores, catalogo?.vinculos ?? [], sinAviso);
+      const m = p.modelo;
+      const suGrupo = p.grupo.clave;
+      const fallo = await crearModelo({ categoriaId: de.categoriaId, marcaId: de.marcaId, proveedorId: deLaMarca === "preguntar" ? (p.grupo.principal.proveedor?.id ?? null) : deLaMarca, nombre: prenda.nombre, nota: null, prenda, porDefecto: false, cantidad: prendaSeparada(p)?.cantidad ?? 0 });
+      if (fallo) return fallo;
+      const g = gruposVivos.current.find((x) => x.clave === suGrupo);
+      if (g) escribirSeparado(g, quitarModelo(g.separado, m));
+      setCorregido((c) => (c?.parada === p.clave ? null : c));
+      return null;
+    }
+    if (p.modelo && !p.modelo.anotada && p.modelo.enStock === 0) {
+      const { error, clave: llego } = await moverModelo(p, { nombre: prenda.nombre, nota: p.modelo.nota, categoriaId: de.categoriaId, marcaId: de.marcaId });
+      if (error) return error;
+      setPorElegir({ clave: llego, prenda });
+      return null;
+    }
+    const suCategoria = p.grupo.principal.categoria;
+    const otraCategoria = suCategoria?.id !== de.categoriaId;
+    const dice = (c: string | null | undefined, m: string | null) => (otraCategoria ? (c ?? "otra categoría") : (m ?? "ninguna marca"));
+    const marcaDeLaPrenda = de.marcaId ? (catalogo?.marcas.find((x) => x.id === de.marcaId)?.nombre ?? prenda.marca?.nombre ?? null) : null;
+    const suya = dice(catalogo?.categorias.find((c) => c.id === de.categoriaId)?.nombre, marcaDeLaPrenda);
+    const anotada = dice(suCategoria?.nombre, p.grupo.principal.marca?.nombre ?? null);
+    return {
+      texto: `${prenda.nombre} es de ${suya}. Esta fila está anotada como ${anotada}.`,
+      opciones: [
+        ...(catalogo && lineasParaCorregir(p) ? [{ texto: "Corregir la fila", hacer: async () => (setHoja({ tipo: "corregir", parada: p.clave }), null) }] : []),
+        { texto: "Contarla aparte", hacer: () => esEsta(null, prenda, de) },
+      ],
+    };
+  }
+
+  /** «Es nueva»: su página, con lo que ya se sabe de ella, o con lo que se dejó a medio llenar. */
+  function abrirNueva(p: ParadaDelConteo | null, desde: { categoriaId: string; nombre: string }) {
+    const clave = p?.clave ?? SIN_FILA;
+    // Si se está cambiando de prenda, tampoco tiene que ser de la categoría de la fila.
+    const categoriaId = p && !p.modelo?.productoId ? (p.grupo.principal.categoria?.id ?? "") : desde.categoriaId;
+    const categoria = catalogo?.categorias.find((c) => c.id === categoriaId) ?? null;
+    const previa = borradores.get(clave);
+    const enLista = todas.find((c) => c.categoria?.id === categoriaId);
+    const marcaId = p ? (p.grupo.principal.marca?.id ?? SIN_MARCA_ELEGIDA) : (enLista ? marcaSugeridaDelModelo(enLista) : "") || (marcasDelEnvio.length === 1 ? marcasDelEnvio[0] : "");
+    // Si se está cambiando de prenda, el nombre que tenía es justo el que no era.
+    const escrito = desde.nombre.trim() || (p?.modelo && !p.modelo.porDefecto && !p.modelo.productoId ? p.modelo.nombre : null);
+    borradores.set(clave, previa ? retomarNueva(previa, { categoria, escrito: desde.nombre }) : empezarNueva({ token: crypto.randomUUID(), categoria, marcaId, escrito, nota: p?.modelo?.nota ?? null }));
+    setOtra({ cara: "nueva", parada: p?.clave ?? null, categoriaId });
+    setErrorHoja(null);
+    alInicioDeLaCara();
+  }
+
+  /** Quedó creada: va a su fila y, si se escribió su costo, el envío lo recuerda para llevarla. */
+  async function creadaEn(clave: string | null, prenda: PrendaRecepcion, de: { categoriaId: string; marcaId: string | null; proveedorId: string | null; costo: string | null }): Promise<FalloAlElegir> {
+    const { costo } = de;
+    if (costo) costosPorAnotar.current.set(prenda.productoId, costo);
+    const fallo = await esEsta(clave, prenda, de);
+    if (fallo) return fallo;
+    if (clave === null) {
+      yaEsDeLaPrenda(SIN_FILA);
+      quitarFotoTomada(SIN_FILA);
+      borradores.delete(SIN_FILA);
+    }
+    return null;
+  }
+
+  /** «Contar sin decir cuál»: la fila queda contada con el nombre de su categoría, por terminar. */
+  async function contarSinDecir(clave: string | null, x: { categoriaId: string; proveedorId: string | null; cantidad: number }): Promise<string | null> {
+    if (clave !== null) {
+      const p = filaDeAhora(clave);
+      if (!p) return "Esa fila ya no está en la lista.";
+      escribirEnParada(p, x.cantidad);
+      return null;
+    }
+    const categoria = catalogo?.categorias.find((c) => c.id === x.categoriaId);
+    if (!categoria) return "Elige qué son.";
+    const nombre = nombrePorDefecto(prendaDeLaCategoria(categoria), todas.find((c) => c.categoria?.id === categoria.id) ?? null);
+    const error = await crearModelo({ categoriaId: categoria.id, marcaId: null, proveedorId: x.proveedorId, nombre, nota: null, prenda: null, porDefecto: true, cantidad: x.cantidad });
+    if (error) return error;
+    setEscribirAlCerrar(null);
+    buscarOtra(null);
+    avisar.exito(`${conMiles(x.cantidad)} de ${categoria.nombre} por terminar`, {
+      accion: {
+        texto: "Deshacer",
+        onClick: () => {
+          const p = gruposVivos.current.flatMap(paradasDelGrupo).find((y) => y.modelo && !y.modelo.productoId && y.modelo.nombre === nombre && y.grupo.principal.categoria?.id === categoria.id);
+          if (p?.modelo) escribirSeparado(p.grupo, quitarModelo(p.grupo.separado, p.modelo));
+        },
+      },
+    });
+    return null;
+  }
+
+  /** Lo contado sin decir de qué modelo, fuera. El aviso lo devuelve. */
+  function quitarSueltas(p: ParadaDelConteo) {
+    const antes = p.grupo.lineas;
+    const n = sinIdentificarDelGrupo(p.grupo);
+    aplicar(repartirTotal(p.grupo, minimoDelGrupo(p.grupo)));
+    avisar.exito(`Quitaste ${conMiles(n)} sin identificar`, {
+      accion: {
+        texto: "Deshacer",
+        onClick: () => {
+          for (const l of antes) onEscribir(lineasVivas.current.find((x) => x.clave === l.clave) ?? l, { contadas: l.conteo?.contadas ?? 0, separado: l.conteo?.separado ?? SEPARADO_VACIO });
+          setFoco(p.clave);
+        },
+      },
+    });
   }
 
   /**
@@ -791,11 +946,11 @@ export function ContarEnvio({
     const tabla = tablas[claveParada] ?? borradorDeTallas(antes ?? prenda, coloresOrden, tallasDeLaCategoria(g), guardadas);
     if (eran && marcas) {
       const r = tablaConLoMarcado(tabla, prenda, eran, marcas);
-      cambiarTabla(claveParada, prenda, r.tabla);
+      contarEnTablero(claveParada, prenda, r.tabla);
       if (r.perdidas > 0) {
         avisar.exito("Quitaste tallas o colores de la tabla", {
-          detalle: `${conMiles(r.perdidas)} ${r.perdidas === 1 ? "prenda" : "prendas"} por repartir otra vez.`,
-          accion: { texto: "Deshacer", onClick: () => cambiarTabla(claveParada, prenda, tabla) },
+          detalle: `Tenían ${conMiles(r.perdidas)}.`,
+          accion: { texto: "Deshacer", onClick: () => contarEnTablero(claveParada, prenda, tabla) },
         });
       }
     } else {
@@ -803,49 +958,71 @@ export function ContarEnvio({
       const nuevas = (de: "tallaId" | "colorCodigo") => [...ejes(prenda.variantes, de)].filter((x) => !ejes(antes?.variantes ?? [], de).has(x));
       setTablas((t) => ({ ...t, [claveParada]: { ...tabla, tallas: [...new Set([...tabla.tallas, ...nuevas("tallaId")])], colores: [...new Set([...tabla.colores, ...nuevas("colorCodigo")])] } }));
     }
-    setHoja({ tipo: "repartir", parada: claveParada });
+    setHoja(null);
   }
 
-  const categoriaDelModelo = hoja?.tipo === "modelo" && hoja.categoria ? (todas.find((c) => c.clave === hoja.categoria) ?? null) : null;
+  /** Le suma a la prenda las combinaciones que llegaron y no tenía. El mismo pedido lleva el mismo token: un reintento no la duplica. */
+  async function sumarCombinaciones(p: ParadaDelConteo, prenda: PrendaRecepcion, variantes: CombinacionNueva[]): Promise<{ prenda: PrendaRecepcion; error: string | null }> {
+    if (variantes.length === 0) return { prenda, error: null };
+    const linea = lineaDeLaPrenda(p.grupo, { productoId: prenda.productoId }) ?? p.grupo.principal;
+    const destino = destinoDe(detalle, linea, "agregar", prenda, proveedores.length, sinAviso);
+    const clave = JSON.stringify([prenda.productoId, variantes]);
+    if (pedidoDeCrear.current?.clave !== clave) pedidoDeCrear.current = { clave, token: crypto.randomUUID() };
+    const { prenda: con, error } = await prepararPrendaAlRecibir(
+      {
+        p_despacho_id: destino.despachoId,
+        p_despacho_item_id: destino.despachoItemId,
+        p_categoria_id: destino.despachoItemId ? null : destino.categoriaId,
+        p_marca_id: destino.despachoItemId ? null : destino.marcaId,
+        p_producto_id: prenda.productoId,
+        p_referencia: null,
+        p_variantes: variantes,
+        p_precio: null,
+        p_descripcion: null,
+        p_tejido_id: null,
+        p_patron_id: null,
+        p_confirmo_distinto: false,
+        p_token: pedidoDeCrear.current.token,
+        p_proveedor_id: destino.despachoItemId ? null : destino.proveedorId,
+      },
+      responsable.firma(),
+      prenda,
+    );
+    if (error) {
+      responsable.despues(error);
+      return { prenda, error: esFalloDeRed(error) ? "No llegó la señal. Vuelve a intentarlo: no se duplica." : (mensajeDeLaRecepcion(error) ?? traducirError(error, "sumar las tallas o colores")) };
+    }
+    pedidoDeCrear.current = null;
+    return con ? { prenda: con, error: null } : { prenda, error: "Se guardó, pero la pantalla no pudo leerlo. Vuelve a entrar al envío." };
+  }
+
+  /** Lo que quedó marcado en «Color» o en «Tallas»: se crea lo que la prenda no tenía y la tabla muestra justo eso. */
+  async function aplicarMarcas(p: ParadaDelConteo, marcas: Partial<MarcasDeLaTabla>): Promise<string | null> {
+    if (!prendaDeLaParada || !tablaDeLaParada) return null;
+    const eran = marcasDeLaTabla(tablaDeLaParada);
+    const son = { ...eran, ...marcas };
+    // La talla única y el «sin color» no se marcan: siguen como estaban.
+    const conSinEje = (visibles: readonly string[], marcadas: readonly string[]) => [...visibles.filter((k) => k === ""), ...marcadas];
+    const faltan = combinacionesNuevas(prendaDeLaParada, { tallas: conSinEje(tablaDeLaParada.tallas, son.tallaIds), colores: conSinEje(tablaDeLaParada.colores, son.colorCodigos) });
+    const r = await sumarCombinaciones(p, prendaDeLaParada, faltan);
+    if (r.error === null) volverATabla(p.clave, p.grupo, prendaDeLaParada, r.prenda, eran, son);
+    return r.error;
+  }
+
   const paradaAEditar = hoja?.tipo === "editar" ? (paradasDelEnvio.find((p) => p.clave === hoja.parada) ?? null) : null;
   const paradaACorregir = hoja?.tipo === "corregir" ? (paradasDelEnvio.find((p) => p.clave === hoja.parada) ?? null) : null;
   const lineasACorregir = paradaACorregir ? lineasParaCorregir(paradaACorregir) : null;
+  const paradaSinCual = hoja?.tipo === "sin-cual" ? (paradasDelEnvio.find((p) => p.clave === hoja.parada) ?? null) : null;
   const paradaAQuitar = hoja?.tipo === "quitar" ? (paradasDelEnvio.find((p) => p.clave === hoja.parada) ?? null) : null;
   const categoriaAQuitar = hoja?.tipo === "quitar-categoria" ? (todas.find((c) => c.clave === hoja.categoria) ?? null) : null;
   const grupoDeHoja = hoja && "grupo" in hoja ? (grupos.find((g) => g.clave === hoja.grupo) ?? null) : null;
-  // «¿Esta prenda ya existe?»: lo que la galería necesita para poner arriba lo más parecido (Felipe 2026-11-14). El costo y el precio del modelo, si
-  // la compra los dijo; las prendas que ya están en la lista de su categoría.
-  const paradaExiste = hoja?.tipo === "existe" ? (paradasDelEnvio.find((p) => p.clave === hoja.parada) ?? null) : null;
-  const costoExiste = paradaExiste ? costoDeLaParada(paradaExiste) : null;
-  const precioExiste = paradaExiste ? (lineasDeLaParada(paradaExiste).find((l) => l.linea?.precioVentaSugerido != null)?.linea?.precioVentaSugerido ?? null) : null;
-  const enLaListaExiste = new Set(
-    (todas.find((c) => c.categoria?.id === grupoDeHoja?.principal.categoria?.id)?.paradas ?? []).flatMap((p) => (p.modelo?.productoId ? [p.modelo.productoId] : [])),
-  );
   // Vino en la guía sin decir qué modelos: lo que sigue es agregarlos.
   const sinModelos = todas.find((c) => c.paradas.length === 0 && !c.hayConteo) ?? null;
   // La prenda de la hoja se guarda en la línea de la compra que la anotó (de ahí salen su precio sugerido y su costo).
-  const lineaDeHoja =
-    grupoDeHoja && hoja && "grupo" in hoja
-      ? lineaDeLaPrenda(grupoDeHoja, hoja.tipo === "crear" || hoja.tipo === "existe" ? { descripcion: hoja.nueva.descripcion } : { productoId: hoja.original.productoId })
-      : null;
-  // «Agregar talla o color» desde la tabla: se dibuja dentro de la hoja de repartir, no como otra hoja.
-  const agregandoEnTabla = hoja?.tipo === "prenda" && hoja.tabla ? hoja : null;
-  const paradaDeRepartir = hoja?.tipo === "repartir" ? hoja.parada : (agregandoEnTabla?.parada ?? null);
-  // Vuelve de «Corregir»: la bajada de la hoja dice qué mover. Mientras se agrega una talla o un color debajo, la hoja es la de la prenda y no lo dice.
-  const correccionDeRepartir = hoja?.tipo === "repartir" ? hoja.correccion : undefined;
-  // Al terminar de agregar, la hoja vuelve a ser la tabla: es otra vista, no un bloque que se acortó (ADR-0185). Sin soltar la reserva, quedaba aire bajo la tabla.
-  const seAgregaba = useRef(false);
-  useLayoutEffect(() => {
-    if (seAgregaba.current && !agregandoEnTabla) soltarPaginaEstable();
-    seAgregaba.current = !!agregandoEnTabla;
-  }, [agregandoEnTabla]);
+  const lineaDeHoja = grupoDeHoja && hoja?.tipo === "prenda" ? lineaDeLaPrenda(grupoDeHoja, { productoId: hoja.prenda.productoId }) : null;
   const categoriaDeHoja = grupoDeHoja?.principal.categoria ? (catalogo?.categorias.find((c) => c.id === grupoDeHoja.principal.categoria?.id) ?? null) : null;
 
-  // «Revisar y cerrar» pasa a ser el botón principal recién cuando ya no queda nada por contar: hasta ahí lo principal es «Listo, siguiente».
   const todoContado = cifras.estados["por-contar"] === 0 && puedeCerrar;
-  // La segunda pasada (tarea 10 de las 30 de Recibir, 2026-11-14): con todo contado, el pie del contador lleva al siguiente modelo del filtro «Faltan tallas». Con un filtro o una
-  // búsqueda puestos, solo entre lo que la lista muestra. Es una sugerencia: no frena el cierre.
-  const faltanTallasEn = todoContado && parada ? siguienteFaltanTallas(paradasDelEnvio, parada.clave, enAhora, hayFiltro(filtro) ? paradas : null) : null;
   const faltaFotoDeFactura = papeles.some((p) => !p.fotoRuta);
   const sepDeLaParada = parada ? prendaSeparada(parada) : undefined;
   const prendaDeLaParada = parada?.modelo?.productoId ? (prendas.get(parada.modelo.productoId) ?? null) : null;
@@ -854,8 +1031,12 @@ export function ContarEnvio({
   const porCrear = !!parada?.modelo && !parada.modelo.productoId && parada.modelo.enStock === 0;
   const fotoDeLaParada = parada ? ((parada.modelo?.productoId ? (fotos.get(parada.modelo.productoId) ?? prendaDeLaParada?.fotoUrl ?? null) : null) ?? vistaDeLaFoto(tomadas.get(parada.clave))) : null;
   // La tabla del modelo que se cuenta: lo escrito en esta visita o, si no, lo guardado. Sin la prenda leída todavía, lo guardado dice cuánto va.
-  const tablaDeLaParada = parada && grupo && prendaDeLaParada && sepDeLaParada ? (tablas[parada.clave] ?? borradorDeTallas(prendaDeLaParada, coloresOrden, tallasDeLaCategoria(grupo), sepDeLaParada.variantes)) : null;
-  const repartidas = tablaDeLaParada && prendaDeLaParada ? sumasDe(tablaDeLaParada.conteo, prendaDeLaParada).contado : (sepDeLaParada?.variantes ?? []).reduce((a, v) => a + v.cantidad, 0);
+  const tablaDeLaParada = (() => {
+    if (!parada || !grupo || !prendaDeLaParada) return null;
+    const tabla = tablas[parada.clave] ?? borradorDeTallas(prendaDeLaParada, coloresOrden, tallasDeLaCategoria(grupo), sepDeLaParada?.variantes ?? null);
+    const tanda = enDuda[parada.clave];
+    return tanda ? sinLoQueEntro(tabla, variantesDeConteo(tabla.conteo, prendaDeLaParada), tanda, sepDeLaParada?.cantidad ?? 0) : tabla;
+  })();
   // Lo que se puede llevar al stock ya, sin cerrar el envío: lo repartido en la tabla (aunque sea una parte) o, si la tabla no se abrió en esta visita, lo guardado.
   const paraLlevar = (() => {
     if (!parada?.modelo || !grupo || !sepDeLaParada) return null;
@@ -870,107 +1051,63 @@ export function ContarEnvio({
     const unidades = guardadas.reduce((a, v) => a + v.cantidad, 0);
     return unidades > 0 ? { linea, unidades, variantes: guardadas } : null;
   })();
-  /** «Llevar al stock ahora», donde haga falta: en la tarjeta (sin frase), al pie de la hoja de tallas y, al corregir el precio o el costo, solo su confirmación (`corregido`). Con todo repartido es el botón principal; con una parte, acompaña. */
-  const botonLlevar = (donde: "tarjeta" | "hoja" | "corregido") => {
-    if (!paraLlevar || !parada?.modelo || !sepDeLaParada) return null;
-    const clave = parada.clave;
-    const nombre = parada.modelo.nombre;
-    const { productoId } = sepDeLaParada;
-    const todo = paraLlevar.unidades === sepDeLaParada.cantidad;
-    return (
-      <LlevarAlStock
-        key={`${donde}:${clave}`}
-        despachoId={detalle.id}
-        unidades={paraLlevar.unidades}
-        nombre={nombre}
-        sede={detalle.sede?.nombre ?? "esta sede"}
-        sedeId={detalle.sede?.id ?? null}
-        linea={paraLlevar.linea}
-        productoId={sepDeLaParada.productoId}
-        variantes={paraLlevar.variantes}
-        colores={catalogo?.colores ?? []}
-        creadaAqui={creadas.creadaAqui(sepDeLaParada.productoId)}
-        soloSede={soloSede}
-        responsable={responsable}
-        esperandoGuardar={esperandoGuardar}
-        noSeGuardo={sinGuardar > 0}
-        peso={todo ? "primario" : "fantasma"}
-        parcial={!todo}
-        conFrase={donde === "hoja"}
-        costoAnotado={() => costoAnotado?.(paraLlevar.linea.clave, sepDeLaParada.productoId) ?? null}
-        foto={fotoDeLaParada}
-        sinBoton={donde === "corregido"}
-        abrirAlMontar={donde === "corregido"}
-        vienDeCorregir={donde === "corregido"}
-        costoAntes={donde === "corregido" && hoja?.tipo === "llevar-corregido" ? hoja.costosAntes.get(paraLlevar.linea.clave) : undefined}
-        onCerrar={donde === "corregido" ? () => setHoja(null) : undefined}
-        onConteoCambiado={onSalida}
-        onHecho={(r, imprimir) => {
-          setTablas((t) => {
-            const { [clave]: _sale, ...resto } = t;
-            return resto;
-          });
-          setTandaReciente({ resultado: r, nombre, productoId, variantes: paraLlevar.variantes });
-          setSalioDelStock((s) => (s?.productoId === productoId ? null : s));
-          setHoja({ tipo: "salida-hecha", resultado: r, nombre, imprimir });
-          void leerSalidasDelEnvio(detalle.id).then(setSalidas);
-          onSalida();
-        }}
-      />
-    );
-  };
-  const tarjeta = parada?.modelo ? estadoDeLaTarjeta({ contadas: parada.modelo.contadas, enStock: parada.modelo.enStock, enCatalogo: !!parada.modelo.productoId, modo: modoDe(parada), repartidas, porRevisar: !!tablaDeLaParada?.porRevisar }) : null;
-  // Un solo botón negro a la vez (cambio 2 de /formidable): el de la tarjeta si al modelo le toca algo, «Revisar y cerrar» con todo contado, o «Listo, siguiente».
-  const nuevaParaDespues = !!parada && modos[parada.clave] === "despues";
-  // Los pasos que le quedan a este modelo para salir a la venta, arriba de la placa (ADR-0699). `pasosElegidos`: el paso que la persona mira en cada
-  // modelo (act. 2026-12-07). Contar lo deja en «Cuántas» hasta «Siguiente» (Felipe: «hago clic una vez y me hace ir al siguiente paso, no debe ser
-  // así»); la flecha de volver lleva al de antes. Vive en la pantalla: elegir otro modelo y volver lo encuentra donde quedó; al recargar, se abre lo que toca.
-  const pasoElegido = parada ? (pasosElegidos[parada.clave] ?? null) : null;
-  const pasosDeLaParada =
-    parada?.modelo && tarjeta
-      ? pasosDelModelo(
-          {
-            hayConteo: parada.modelo.contado,
-            contadas: parada.modelo.contadas,
-            enStock: parada.modelo.enStock,
-            esNuevo: tipoDeParada(parada) === "nuevo",
-            enCatalogo: !!parada.modelo.productoId,
-            tarjeta,
-            repartidas,
-          },
-          pasoElegido,
-        )
-      : null;
-  const pasoAbierto = pasosDeLaParada?.find((x) => x.estado === "abierto")?.clave ?? null;
-  const navegacion = pasosDeLaParada ? navegacionDelPaso(pasosDeLaParada) : null;
-  // De vuelta en Tallas ya repartidas: la tarjeta no ofrece llevar (eso es el paso de después); su «Siguiente» vuelve a él.
-  const tallasDeVuelta = pasoAbierto === "tallas" && !!navegacion?.siguiente;
-  // Un solo botón negro a la vez (cambio 2 de /formidable). Con «Cuántas» abierto y algo contado, el negro es su «Siguiente»: «Revisar y cerrar» espera.
-  const principal = pasoAbierto === "cuantas" && parada?.modelo?.contado ? "siguiente" : botonPrincipal({ tarjeta, hayParaLlevar: !!paraLlevar, hayConteo: parada?.modelo ? parada.modelo.contado : true, todoContado, nuevaParaDespues });
-  // La foto tomada pasa a «Crear la prenda» con su versión sin fondo, o con el pedido a la IA si todavía viene en camino (no se paga otro).
-  const fotosDeLaParada = (clave: string) => {
-    const f = tomadas.get(clave);
-    return fotoParaCrear(f, f ? iaEnCamino(f.archivo) : null);
-  };
-  // «Cambiar» en la fila de un paso hecho: lo contado vuelve a abrir su número; las tallas, su hoja.
-  const cambiarPaso = (p: ParadaDelConteo, clave: ClavePaso) => {
-    if (clave === "cuantas" && p.modelo) {
-      elegirPaso(p, "cuantas");
-      setEscribirEn(pedirAbrir(p.clave));
-    } else if (clave === "tallas") elegirModo(p, "ahora");
-  };
-  /**
-   * «Siguiente»: sin nada contado, abre el número para escribirlo (lo que falta); con algo, suelta lo elegido y se abre lo que toca. `respondio`: lo llama
-   * una respuesta de un toque («Llegaron las N», «No llegó nada») en el mismo clic que guarda el número, cuando este dibujo todavía no lo ve contado.
-   */
-  const siguientePaso = (p: ParadaDelConteo, respondio = false) => {
-    if (!respondio && pasoAbierto === "cuantas" && !p.modelo?.contado) {
-      setEscribirEn(pedirAbrir(p.clave));
-      return;
+  // «Distinto por color o talla»: solo si llegó en más de un color o de una talla, o si ya se puso.
+  const distintoDeLaParada = (() => {
+    const productoId = parada?.modelo?.productoId;
+    if (!parada || !productoId || !prendaDeLaParada || !tablaDeLaParada) return null;
+    const filasPor = (modo: ModoDistinto) =>
+      filasDistintas(modo, prendaDeLaParada.variantes, paraLlevar?.variantes ?? [], tablaDeLaParada, (codigo) => catalogo?.colores.find((c) => c.codigo === codigo)?.hex ?? null);
+    const filas = { color: filasPor("color"), talla: filasPor("talla") };
+    const valor = distintos[productoId] ?? null;
+    if (!valor && !puedeSerDistinto(filas.color, filas.talla)) return null;
+    return {
+      valor,
+      filas,
+      abierta: hojaDistinto === parada.clave,
+      onAbierta: (si: boolean) => setHojaDistinto(si ? parada.clave : null),
+      onPoner: (d: Distinto | null) =>
+        setDistintos((ds) => {
+          const copia = { ...ds };
+          if (d) copia[productoId] = d;
+          else delete copia[productoId];
+          return copia;
+        }),
+    };
+  })();
+  /** La prenda que se cuenta aquí, con lo recibido que había: si entra al stock sin pasar por `llevada`, la llevó otra persona. */
+  const enLaMano = useRef<{ clave: string; nombre: string; productoId: string; recibidos: number } | null>(null);
+  /** Ya entró al stock: la prenda suelta su tablero, se ofrece «Corregir» y, con «Etiquetas» prendido, se imprimen. */
+  const llevada = (clave: string, nombre: string, productoId: string, variantes: readonly VarianteSeparada[], r: ResultadoDeSalida, imprimir: boolean) => {
+    enLaMano.current = null;
+    setTablas((t) => {
+      const copia = { ...t };
+      delete copia[clave];
+      return copia;
+    });
+    const tanda = { resultado: r, nombre, productoId, variantes };
+    setTandaReciente(tanda);
+    setSalioDelStock((s) => (s?.productoId === productoId ? null : s));
+    setCorregido((c) => (c?.parada === clave ? null : c));
+    setEnDuda((d) => ({ ...d, [clave]: [] }));
+    if (imprimir && r.lineas.length > 0) setHoja({ tipo: "salida-hecha", resultado: r, nombre, imprimir: true });
+    else {
+      setHoja(null);
+      avisarTanda(r.salidaId, tanda);
     }
-    elegirPaso(p, null);
+    void leerSalidasDelEnvio(detalle.id).then(setSalidas);
+    // Su categoría se ilumina cuando la relectura ya la trae a «En el stock».
+    setRecien(paradasDelEnvio.find((p) => p.clave === clave)?.grupo.principal.categoria?.nombre ?? null);
+    void onSalida().finally(() => window.setTimeout(() => setRecien(null), 1600));
   };
-
+  // Lo que está en la mano: una prenda para contar, o algo que todavía no se dice qué es (una fila de la lista, o algo más de la caja).
+  const algoMas = otra?.parada === null || !parada;
+  const enMano = algoMas ? null : parada;
+  // «Es otra prenda»: la fila ya decía cuál es y se está eligiendo la que sí es.
+  const cambiando = !!enMano?.modelo?.productoId && otra?.parada === enMano.clave;
+  const enLaMesa = !!enMano?.modelo?.productoId && !cambiando;
+  const creando = otra?.cara === "nueva" && !enLaMesa && (otra.parada === null || otra.parada === parada?.clave);
+  // «Cerrar envío» se pone negro recién cuando ya no queda nada por contar, por decir ni por llevar.
+  const quedaEnMano = enMano?.modelo ? (enLaMesa ? enMano.modelo.contadas !== enMano.modelo.enStock : modos[enMano.clave] !== "despues") : creando;
   // Lo que salió de este envío, para ofrecer «Corregir». Se relee cuando cambia lo recibido.
   const nRecibidos = detalle.recibidos?.length ?? 0;
   const [salidas, setSalidas] = useState<SalidaDelEnvio[]>([]);
@@ -1005,6 +1142,9 @@ export function ContarEnvio({
   // Sin aviso de esquina: la relectura lo retiraba a medio leer. Lo que se abre (la tabla, la confirmación o «¿Qué prenda es?») dice qué pasó.
   const corregida = (salida: SalidaDelEnvio, antes: FotoDeParada[], que: QueQuedoMal) => {
     setHoja(null);
+    setViendo(null);
+    setOtra(null);
+    setCara("contar");
     // Antes de releer: lo que cada línea proponía de costo, para decir después cuál soltó la base.
     const costosAntes = new Map(lineas.map((l) => [l.clave, costoDePrendaEnLinea(l, salida.productoId)]));
     soltarTanda(salida);
@@ -1030,9 +1170,10 @@ export function ContarEnvio({
       setModos((ms) => ({ ...ms, [p.clave]: "ahora" }));
       const destino = destinoDeLaCorreccion(que, foto.cantidad > 0);
       if (destino === "prenda") {
-        const sep = prendaSeparada(p);
         setPorRestaurar(null);
-        if (sep && !hoja) setHoja({ tipo: "tallas", grupo: p.grupo.clave, original: sep, prenda: null, parada: p.clave, vieneDeCorregir: true });
+        if (hoja) return;
+        cambiarDePrenda(p);
+        setCorregido({ parada: p.clave, frase: FRASE_ES_OTRA });
         return;
       }
       // Sin sus tallas leídas no hay tabla que escribir: se leen y esto corre otra vez.
@@ -1046,11 +1187,12 @@ export function ContarEnvio({
       }
       setPorRestaurar(null);
       const tabla = tablaQueVuelve(prenda, coloresOrden, tallasDeLaCategoria(p.grupo), escritoAlVolver(que, foto.variantes, salida.lineas));
-      if (seGuardaAlVolver(que)) cambiarTabla(p.clave, prenda, tabla);
+      if (seGuardaAlVolver(que)) contarEnTablero(p.clave, prenda, tabla);
       else setTablas((t) => ({ ...t, [p.clave]: { ...tabla, porRevisar: true } }));
       // Con otra hoja abierta (se fue a hacer otra cosa) no se le abre nada encima.
       if (hoja) return;
-      setHoja(destino === "precio" ? { tipo: "llevar-corregido", parada: p.clave, costosAntes } : { tipo: "repartir", parada: p.clave, correccion: { que, lineas: salida.lineas } });
+      if (destino === "precio") setHoja({ tipo: "llevar-corregido", parada: p.clave, costosAntes });
+      else setCorregido({ parada: p.clave, frase: fraseDeLaTabla(que, salida.lineas) });
     };
   });
   const claveVuelta = vuelta ? `${vuelta.p.clave}|${vuelta.prenda ? "con" : "sin"}` : null;
@@ -1059,6 +1201,32 @@ export function ContarEnvio({
     const t = window.setTimeout(() => restaurar.current(), 0);
     return () => window.clearTimeout(t);
   }, [claveVuelta]);
+
+  // Pasó a la línea de su marca: cuando la lista la trae ahí, la fila ya es esa prenda.
+  const llegoASuLinea = porElegir ? paradasDelEnvio.some((p) => p.clave === porElegir.clave) : false;
+  const alLlegar = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    alLlegar.current = () => {
+      if (!porElegir) return;
+      const p = filaDeAhora(porElegir.clave);
+      setPorElegir(null);
+      if (p) prendaDeLaFila(p, porElegir.prenda);
+    };
+  });
+  useEffect(() => {
+    if (!llegoASuLinea) return;
+    const t = window.setTimeout(() => alLlegar.current(), 0);
+    return () => window.clearTimeout(t);
+  }, [llegoASuLinea]);
+  // El costo escrito al crear una prenda se anota en su línea apenas la lista la trae.
+  useEffect(() => {
+    for (const [productoId, costo] of costosPorAnotar.current) {
+      const p = paradasDelEnvio.find((x) => x.modelo?.productoId === productoId);
+      if (!p) continue;
+      costosPorAnotar.current.delete(productoId);
+      onCostoDePrenda?.(lineaDeLaPrenda(p.grupo, { productoId }).clave, productoId, costo);
+    }
+  });
 
   // «Acaba de entrar al stock»: un aviso de esquina al cerrar la hoja de la tanda, que se va solo (Felipe 2026-12-08: «muy invasivo» como franja fija).
   // El «Corregir» del aviso corre segundos después: lee lo último de la pantalla por refs, no lo de cuando se armó el aviso.
@@ -1070,17 +1238,18 @@ export function ContarEnvio({
     corregirAlDia.current = abrirCorregir;
     tandaAlDia.current = tandaReciente;
   });
-  const avisarTanda = (salidaId: string) => {
-    const t = tandaReciente;
+  function avisarTanda(salidaId: string, t = tandaReciente) {
     if (!t || t.resultado.salidaId !== salidaId) return;
     // Sus nombres de talla y color: los de la base o, mientras llegan, los de lo repartido.
+    const enVarias = (t.resultado.tandas ?? 1) > 1;
     const lineasDe = (): LineaDeSalida[] =>
-      salidasAlDia.current.find((x) => x.id === salidaId)?.lineas ??
+      (enVarias ? undefined : salidasAlDia.current.find((x) => x.id === salidaId)?.lineas) ??
       t.variantes.flatMap((v) => (v.cantidad > 0 ? [{ varianteId: v.varianteId, cantidad: v.cantidad, talla: v.talla, color: v.color }] : []));
-    const { texto, detalle } = avisoDeLaTanda(t.nombre, t.resultado.unidades, lineasDe());
+    const { texto, detalle } = avisoDeLaTanda(t.nombre, t.resultado.unidades, lineasDe(), t.resultado.danadas ?? 0);
     avisar.exito(texto, {
       detalle,
-      accion: {
+      // Entró en varias tandas, una por costo: «Corregir» abriría solo la última. Se corrigen de a una desde la lista.
+      accion: enVarias ? undefined : {
         texto: "Corregir",
         onClick: () => {
           // Ya se corrigió o entró otra: el aviso viejo no abre nada.
@@ -1091,154 +1260,149 @@ export function ContarEnvio({
         },
       },
     });
-  };
+  }
 
-  // Lo que ya entró al stock va en su categoría (Felipe 2026-11-07): buscando, una categoría escondida vuelve si lo suyo coincide.
-  const yaEnStock = yaEnStockDelEnvio(detalle.recibidos, todas.flatMap((c) => c.grupos.flatMap(modelosDelGrupo)));
-  // Cada fila de «Ya en stock» lleva la foto principal de su prenda (Felipe 2026-12-07: «Sí, en todas»). Se pide una vez por prenda; la que no tiene foto,
-  // o si la lectura falla, queda sin foto y dibuja su categoría sobre su color (ADR-0333).
-  const prendasYaEnStock = [...new Set(yaEnStock.flatMap((y) => (y.productoId ? [y.productoId] : [])))].sort().join(",");
-  const fotosPedidas = useRef(new Set<string>());
+  // Lo que ya entró, por prenda, con la tanda en que entró (para corregirla) y sus etiquetas. Una a medias sale aquí con lo que entró y arriba con lo que falta.
+  const yaEntro: EnElStockDeLaMesa[] = yaEnStockDelEnvio(detalle.recibidos).map((y) => {
+    const salida = ultimaSalidaDe(salidas, y.prenda);
+    // Su parada sigue en el envío aunque ya haya entrado entera: a ella se le anota.
+    const parada = paradasDelEnvio.find((p) => !!y.productoId && p.modelo?.productoId === y.productoId) ?? null;
+    return { ...y, parada, salida, entro: salida?.creadoEn || null, etiquetas: y.lineas.length > 0 ? urlEtiquetasDeLaTanda(y.lineas, detalle.id) : null };
+  });
+  const orden = ordenElegido ?? ordenDeFabrica(yaEntro.length);
+  const mirada = viendo ? (yaEntro.find((y) => claveEnElStock(y) === viendo) ?? null) : null;
+  // Otra persona llevó al stock la prenda que se estaba contando aquí (llega sola, en vivo). La mesa pasaba a la siguiente sin decir nada y el próximo toque
+  // le sumaba a otra prenda: se queda en esta, ya en el stock, y lo dice. Lo que se lleva desde aquí la suelta antes (`llevada`).
   useEffect(() => {
-    const faltan = prendasYaEnStock.split(",").filter((id) => id && !fotosPedidas.current.has(id));
-    if (faltan.length === 0) return;
-    for (const id of faltan) fotosPedidas.current.add(id);
-    void leerFotosPrincipales(faltan).then((leidas) => setFotos((f) => new Map([...f, ...faltan.map((id) => [id, leidas.get(id) ?? f.get(id) ?? null] as const)])));
-  }, [prendasYaEnStock]);
-  const yaEntro = categoriasConLoQueYaEntro(
-    categoriasDelConteo,
-    todas,
-    yaEnStock.map((y) => ({
-      ...y,
-      salida: ultimaSalidaDe(salidas, y.prenda),
-      etiquetas: y.lineas.length > 0 ? urlEtiquetasDeLaTanda(y.lineas, detalle.id) : null,
-    })),
-    filtro,
-  );
+    const antes = enLaMano.current;
+    if (antes && foco === antes.clave && parada?.clave !== antes.clave) {
+      const entro = nRecibidos > antes.recibidos ? yaEntro.find((y) => y.productoId === antes.productoId) : null;
+      if (entro) {
+        enLaMano.current = null;
+        setViendo(claveEnElStock(entro));
+        avisar.aviso(`Otra persona llevó ${antes.nombre} al stock`);
+      }
+      return;
+    }
+    const productoId = parada?.modelo?.productoId;
+    enLaMano.current = parada && productoId && parada.clave === foco ? { clave: foco, nombre: nombreDeParada(parada), productoId, recibidos: nRecibidos } : null;
+    // `yaEntro` se arma en cada dibujo: solo importa cuando cambia lo recibido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foco, parada?.clave, nRecibidos]);
+  // Cada fila lleva la foto principal de su prenda (Felipe 2026-12-07: «Sí, en todas»). Se pide una vez por prenda; la que no tiene foto, o si la lectura
+  // falla, dibuja su categoría sobre su color (ADR-0333).
+  const prendasConFoto = [...new Set([...yaEntro.map((y) => y.productoId), ...paradasDelEnvio.map((p) => p.modelo?.productoId)].flatMap((id) => (id ? [id] : [])))].sort().join(",");
+  usePedirFotos(prendasConFoto, setFotos);
 
-  // El ÚNICO «Revisar y cerrar» de la pantalla (ADR-0645): negro solo cuando es lo que toca (`botonPrincipal`). En escritorio vive en el pie del contador,
-  // a la derecha (Felipe 2026-11-12: «considerar si el de revisar y cerrar se pase a la mano derecha»); en la hoja de la lista del celular, ahí.
+  /** Las líneas de la compra que cuenta esta prenda: de ahí sale «Lo que anotó Compras». */
+  const lineasDeCompra = (p: ParadaDelConteo) => lineasDeLaParada(p).flatMap((l) => (l.linea ? [l.linea] : []));
+  /** Lo que dice la caja del costo: lo escrito aquí, lo escrito al crearla (si el envío no lo tiene todavía) o nada, y vale lo que ya sabe el envío. */
+  const costoEscritoDe = (p: ParadaDelConteo): string | undefined => {
+    const productoId = p.modelo?.productoId;
+    if (!productoId) return undefined;
+    if (costosEscritos[productoId] !== undefined) return costosEscritos[productoId];
+    const linea = lineaDeLaPrenda(p.grupo, { productoId });
+    if (!linea || linea.conteo?.costosPrendas[productoId] != null) return undefined;
+    return costoAnotado?.(linea.clave, productoId) ?? undefined;
+  };
+  const notasDe = (p: ParadaDelConteo) => deLasLineas(observaciones, lineasDeLaParada(p).flatMap((l) => (l.linea ? [l.linea.id] : [])));
+  const paradaDeLaNota = notaDe ? (paradasDelEnvio.find((p) => p.clave === notaDe) ?? null) : null;
+  const enTotal = repartirLaLista(todas);
+  const primera = enTotal.porTerminar[0] ?? null;
+  // No queda nada por contar, por decir ni por llevar, y nadie pidió ver una prenda en particular.
+  const todoEntro = yaEntro.length > 0 && !primera && !otra && !mirada && (foco === null || foco === ultimaLlevada);
+  // Lo que hay que hacer antes de cerrar, de a una cosa: tocar «Cerrar envío» lleva a ella. `null`: ya se puede preguntar por la caja.
+  const antesDeLaHoja = ((): (AntesDeLaHoja & { parada: ParadaDelConteo | null; categoria?: string }) | null => {
+    const llevar = (parada: ParadaDelConteo) => ({ texto: `Falta llevar al stock ${nombreDeParada(parada)}`, accion: "Ir a ella", parada });
+    const sinCuadrar = paradasDelEnvio.find((p) => tablas[p.clave]?.sinGuardar && modos[p.clave] !== "despues");
+    if (sinCuadrar) return llevar(sinCuadrar);
+    const a = antesDeCerrar(todas, nombreDeParada);
+    if (a?.que === "llevar" && a.parada) return llevar(a.parada);
+    const sinDecir = faltanIdentificar[0];
+    if (sinDecir) {
+      const n = sinIdentificarDelGrupo(sinDecir);
+      const de = sinDecir.principal.categoria?.nombre ?? "sin categoría";
+      const suya = paradasDelEnvio.filter((x) => x.grupo.clave === sinDecir.clave);
+      return { texto: n === 1 ? `Falta decir cuál es 1 de ${de}` : `Falta decir cuáles son ${conMiles(n)} de ${de}`, accion: "Decirlo", parada: suya.find((x) => !x.modelo) ?? suya[0] ?? null };
+    }
+    if (a) return { texto: `Falta decir qué es ${a.nombre}`, accion: "Decirlo", parada: a.parada, categoria: a.categoria.clave };
+    if (visibles.length === 0) return { texto: "Todavía no agregaste nada de la caja", accion: "Agregar", parada: null };
+    if (nadaContado) return { texto: "Cuenta lo que llegó, o anula el envío", accion: "Contar", parada: paradasDelEnvio[0] ?? null };
+    return null;
+  })();
+  const irALoDeAntes = () => {
+    const suya = antesDeLaHoja?.parada;
+    if (!suya) return buscarOtra(antesDeLaHoja?.categoria ?? null);
+    // Si el filtro la escondía, se quita: se va a ella y tiene que verse en la lista.
+    if (!paradas.some((p) => p.clave === suya.clave)) setFiltro(SIN_FILTRO);
+    elegirEnLaLista(suya);
+  };
+  const cerrarLaCaja = () => {
+    if (!antesDeLaHoja) return setCerrando(true);
+    avisar.aviso(antesDeLaHoja.texto);
+    irALoDeAntes();
+  };
+  // «Cerrar envío»: en la cabecera y, en el celular, al pie de lo registrado. Negro solo cuando es lo que toca y nada más en la pantalla lo pide.
+  const cerrarEsLoQueToca = todoContado && !quedaEnMano && !todoEntro;
   const botonCerrar = (
-    <BotonCerrarConteo
-      peso={principal === "cerrar" ? "primario" : "fantasma"}
-      puedeCerrar={puedeCerrar}
-      motivos={motivosNoCierra}
-      onCerrar={onCerrar}
-      onIrALoQueFalta={() => guia.faltan[0] && guia.ir(guia.faltan[0].id)}
-      guia="recepcion.pasar-a-cerrar"
-    />
+    <Boton type="button" peso={cerrarEsLoQueToca ? "primario" : "fantasma"} onClick={cerrarLaCaja} data-guia="recepcion.pasar-a-cerrar">
+      Cerrar envío
+    </Boton>
   );
-  // La lista del envío. Se dibuja en la mesa y, en el celular, dentro de su hoja (`enHoja`): ahí elegir un modelo cierra la hoja y deja el contador a la vista.
-  const listaDelEnvio = (enHoja: boolean) => (
-    <ListaDelEnvio
-      enHoja={enHoja}
-      yaEnStock={yaEntro.porCategoria}
-      sueltos={yaEntro.sueltos}
-      colores={catalogo?.colores ?? []}
-      onCorregirSalida={abrirCorregir}
-      categorias={yaEntro.categorias}
-      enFoco={parada}
-      alternadas={alternadas}
-      sinAviso={sinAviso}
-      totalCategorias={todas.length}
-      filtro={filtro}
-      proveedores={opciones.proveedores}
-      marcas={opciones.marcas}
-      filtrarProveedor={opciones.hayQueFiltrarProveedor}
-      filtrarMarca={opciones.hayQueFiltrarMarca}
-      modelosTotales={paradasDelEnvio.filter((p) => p.modelo).length}
-      orden={orden}
-      fotos={fotos}
-      tomadas={vistasTomadas}
-      faltanTallas={conFaltanTallas}
-      onFiltro={cambiarFiltro}
-      onOrden={setOrden}
-      onAlternar={(clave) =>
-        setAlternadas((a) => {
-          const n = new Set(a);
-          if (!n.delete(clave)) n.add(clave);
-          return n;
-        })
-      }
-      onElegir={enHoja ? (p) => (elegir(p), setListaEnHoja(false)) : elegirEnLaLista}
-      onElegirPrimero={() => {
-        if (paradas[0]) elegirEnLaLista(paradas[0], true);
-      }}
-      onAgregar={() => setHoja({ tipo: "modelo", categoria: null })}
-      onAgregarModelo={(categoria) => setHoja({ tipo: "modelo", categoria })}
-      onNoLlego={(c) => c.grupos.forEach((g) => aplicar(repartirTotal(g, 0)))}
-      onQuitar={(p) => (p.modelo && p.modelo.contadas > 0 ? setHoja({ tipo: "quitar", parada: p.clave }) : quitarModeloDe(p))}
-      onLlegaron={ponerDeUnToque}
-      onQuitarCategoria={(c) => (c.contadas > 0 ? setHoja({ tipo: "quitar-categoria", categoria: c.clave }) : quitarCategoria(c))}
-      onFotos={(nuevas) => setFotos((f) => new Map([...f, ...nuevas]))}
-      cifras={cifras}
-      avance={
-        <AvanceDelEnvio
-          cifras={cifras}
-          sinAviso={sinAviso}
-          onIrAlQueFalta={() => {
-            const destino = primeroPorContar(paradasDelEnvio, parada?.clave ?? null);
-            if (!destino) return;
-            // En el celular la lista está en su hoja: se elige y se cierra, y el contador queda a la vista. En la pantalla, se lleva hasta su fila.
-            if (enHoja) {
-              elegir(destino);
-              setListaEnHoja(false);
-            } else guia.ir(idCampoParada(destino));
-          }}
-        />
-      }
-      aviso={
-        sinGuardar > 0 ? (
-          <Aviso
-            tono="error"
-            chico
-            accion={
-              <button type="button" className="btn-cayla btn-enlace" onClick={onReintentar}>
-                Reintentar
-              </button>
-            }
-          >
-            {sinGuardar === 1 ? "Una línea no se pudo guardar." : `${conMiles(sinGuardar)} líneas no se pudieron guardar.`}
-          </Aviso>
-        ) : undefined
-      }
-      pie={
-        <PieDeLaLista
-          enHoja={enHoja}
-          guia={guia}
-          faltaAparte={faltaAparteDeContar(guia.faltan, paradasDelEnvio)}
-          responsable={responsable}
-          papeles={papeles.length > 0 ? <PapelesDeLaCompra papeles={papeles} alSubirFoto={alSubirFoto} /> : undefined}
-          explicacion={
-            <>
-              Lo que cuentas se guarda solo. Cada categoría guarda quién la contó: varias personas pueden contar a la vez, y firma quien cierra.{" "}
-              {notaAlCerrar(cifras.estados["por-contar"] - cifras.agregadosEnCero, cifras.agregadosEnCero)} Al cerrar: {textoResumenDelCierre(resumenDelCierre(visibles))}
-              {faltaFotoDeFactura && " La foto de las facturas no frena el cierre."}
-              {/* ADR-0699 (Felipe 2026-11-24): mientras se cuenta, el aviso de Admin ya no ocupa una franja: vive aquí, detrás del «?» de su chapa. */}
-              {detalle.comproQuienMira && " Compraste esto tú: lo puedes recibir porque eres Admin, y quien revise las compras verá que lo recibió quien compró."}
-            </>
-          }
-          // En escritorio «Revisar y cerrar» va en el pie del contador (Felipe 2026-11-12); aquí solo en la hoja del celular o si no hay contador a la vista.
-          cierre={enHoja || !parada ? botonCerrar : null}
-          onCancelarRecepcion={nadaContado ? onCancelarRecepcion : undefined}
-        />
-      }
-    />
-  );
-
+  const enElEnvio = new Set(paradasDelEnvio.flatMap((p) => (p.modelo?.productoId ? [p.modelo.productoId] : [])));
+  // «¿Cuál es?»: de una fila de la lista (`dicha`), o de algo más que salió de la caja.
+  const dicha = enLaMesa ? null : enMano;
+  const mDicha = dicha?.modelo ?? null;
+  const categoriaDicha = dicha?.grupo.principal.categoria ?? null;
+  const costoDicho = dicha ? costoDeLaParada(dicha) : null;
+  const precioDicho = dicha ? (lineasDeLaParada(dicha).find((l) => l.linea?.precioVentaSugerido != null)?.linea?.precioVentaSugerido ?? null) : null;
+  const categoriaInicial = dicha ? (categoriaDicha?.id ?? "") : otra?.categoriaId || (sinModelos?.categoria?.id ?? "");
+  const corregirDicha = dicha && catalogo && lineasParaCorregir(dicha) ? () => setHoja({ tipo: "corregir", parada: dicha.clave }) : undefined;
+  const editarDicha = dicha && mDicha && !cambiando && !mDicha.anotada && categoriaDicha ? () => setHoja({ tipo: "editar", parada: dicha.clave }) : undefined;
+  // «Prenda nueva», de esa fila o de algo más.
+  const claveNueva = dicha?.clave ?? SIN_FILA;
+  const borrador = creando ? borradores.get(claveNueva) : undefined;
+  const lineaNueva = dicha && !cambiando ? lineaDeLaPrenda(dicha.grupo, { descripcion: mDicha?.nombre ?? null }) : null;
+  const destinoNueva = lineaNueva && destinoDe(detalle, lineaNueva, "nueva", null, proveedores.length, sinAviso);
+  const cual = tituloDicho(cabecera.fecha, hoyLima(), diaLargo);
+  const paraEtiquetar = prendasParaEtiquetar(detalle.recibidos, yaEntro, (nombre) => catalogo?.categorias.find((c) => c.nombre === nombre) ?? null);
+  const buenas = buenasDeRecibidos(detalle.recibidos);
+  const bajar = despuesDeRecibirEnvio({ lotes: [], buenas, unidades: 0, unidadesBuenas: buenas.reduce((a, b) => a + b.cantidad, 0), veExistencias }).find((a) => a.clave === "bajar");
+  const icono = (Icono: typeof Tag) => <Icono aria-hidden className="h-4 w-4" />;
+  const accionesDelEnvio: ItemMenu[] = [
+    ...(papeles.length > 0 ? [{ clave: "papeles", etiqueta: "Papeles de la compra", guia: "recepcion.papeles", icono: icono(FileText), onSelect: () => setAbierto("papeles") }] : []),
+    ...cabecera.acciones.filter((a) => !a.peligro),
+    { clave: "nota", etiqueta: "Anotar algo del envío", icono: icono(MessageSquarePlus), onSelect: () => setAbierto("nota") },
+    ...(paraEtiquetar.length > 0 ? [{ clave: "etiquetas", etiqueta: "Elegir etiquetas", icono: icono(Tag), onSelect: () => setAbierto("etiquetas") }] : []),
+    ...(bajar ? [{ clave: "bajar", etiqueta: "Bajar al piso", icono: icono(ArrowDownToLine), onSelect: () => router.push(bajar.href) }] : []),
+    { clave: "historial", etiqueta: "Historial", icono: icono(History), onSelect: () => setAbierto("historial") },
+    { clave: "como", etiqueta: "Cómo se cuenta", icono: icono(CircleHelp), onSelect: () => setAbierto("como") },
+    ...cabecera.acciones.filter((a) => a.peligro),
+  ];
   return (
     <div className="rc-conteo">
+      <CabeceraDeLaMesa
+        fecha={cabecera.fecha}
+        datos={cabecera.datos}
+        enStock={cifras.enStock}
+        total={cifras.enStock + enTotal.faltan}
+        falta={enTotal.faltan}
+        sinGuardar={sinGuardar}
+        onReintentar={onReintentar}
+        onFalta={primera ? () => (primera.parada ? elegirEnLaLista(primera.parada) : buscarOtra(primera.categoria.clave)) : undefined}
+        cara={cara}
+        onCara={(c) => {
+          setCara(c);
+          alInicioDeLaCara();
+        }}
+        quien={<QuienRecibe control={responsable} />}
+        acciones={<MenuAcciones etiqueta="Más acciones de este envío" guia="recepcion.cancelar" redondo items={accionesDelEnvio} />}
+        cierre={botonCerrar}
+      />
       {reabierto && (
         <Aviso tono="info" titulo="Reabriste el envío">
-          Cuenta solo lo nuevo y vuelve a cerrarlo. Lo que ya entró al stock sale en su categoría, marcado «En stock», y desde ahí se corrige.
+          Cuenta solo lo nuevo y vuelve a cerrarlo. Lo que ya entró está en «En el stock», y desde ahí se corrige.
         </Aviso>
-      )}
-      {/* Una línea y lo que explica detrás de su «?» (Formidable 2026-12-07, cambio 2: 24 palabras que nadie leía). */}
-      {proveedorPorConfirmar && (
-        <p className="nota-cayla text-sm">
-          <b className="text-tinta">Algo no dice de quién es: cuenta igual.</b>
-          <Ayuda titulo="De quién es">Al cerrar eliges el proveedor de esa marca: pregúntale a Compras. Lo demás lo dice su marca.</Ayuda>
-        </p>
       )}
       {/* Lo primero al entrar: sin un responsable la base rechaza todo guardado (ElegirQuienCuenta). */}
       {faltaQuien && <ElegirQuienCuenta responsable={responsable} sede={detalle.sede?.nombre ?? "esta sede"} />}
@@ -1250,8 +1414,50 @@ export function ContarEnvio({
         </div>
       )}
 
-      <div ref={mesa} className="rc-mesa">
-        {listaDelEnvio(false)}
+      <div ref={mesa} className="rc-mesa rm-mesa" data-cara={cara}>
+        <ListaDeLaMesa
+          categorias={todas}
+          lista={repartirLaLista(categoriasDelConteo)}
+          enStock={enElStockQueSeVe(yaEntro, filtro, orden, todas)}
+          modelos={paradasDelEnvio.filter((p) => p.modelo).length}
+          enFoco={mirada || algoMas ? null : claveEnFoco}
+          viendo={mirada ? viendo : null}
+          recien={recien}
+          fotos={fotos}
+          tomadas={vistasTomadas}
+          marcaDe={(p) => p.grupo.principal.marca?.nombre ?? null}
+          laCuenta={(p) => quienLaCuenta(lineasDeLaParada(p), responsable.elegidoId)}
+          tieneNota={(p) => notasDe(p).length > 0}
+          porCorregir={(p) => !!tablas[p.clave]?.porRevisar}
+          filtro={filtro}
+          orden={orden}
+          opciones={opcionesDeLaLista(cifras, filtro, {
+            sinAviso,
+            proveedores: opciones.hayQueFiltrarProveedor ? opciones.proveedores : [],
+            marcas: opciones.hayQueFiltrarMarca ? opciones.marcas : [],
+          })}
+          onVerSolo={(f, o) => {
+            setOrden(o);
+            cambiarFiltro(f);
+          }}
+          onElegir={(p) => elegirEnLaLista(p)}
+          onElegirPrimero={() => {
+            if (paradas[0]) elegirEnLaLista(paradas[0], true);
+          }}
+          onPoner={ponerDeUnToque}
+          onNota={(p) => setNotaDe(p.clave)}
+          veExistencias={veExistencias}
+          onQuitar={(p) => (!p.modelo ? quitarSueltas(p) : p.modelo.contadas > 0 ? setHoja({ tipo: "quitar", parada: p.clave }) : quitarModeloDe(p))}
+          onQuitarCategoria={(c) => (c.contadas > 0 ? setHoja({ tipo: "quitar-categoria", categoria: c.clave }) : quitarCategoria(c))}
+          onOtra={buscarOtra}
+          buscando={!mirada && algoMas}
+          onNoLlego={(c) => c.grupos.forEach((g) => aplicar(repartirTotal(g, 0)))}
+          onVer={verLoQueEntro}
+          onCorregir={abrirCorregir}
+          onEtiquetas={(y) => setHoja({ tipo: "etiquetas", prenda: y.prenda })}
+          cierre={botonCerrar}
+          cerrarEsLoQueToca={cerrarEsLoQueToca}
+        />
 
         <section className="rc-panel rc-placa" aria-label="Cuántas llegaron">
           {sinLeer && (
@@ -1267,188 +1473,300 @@ export function ContarEnvio({
               className="mx-4 mt-4 flex-none"
             />
           )}
-          {!!salioDelStock && parada?.modelo?.productoId === salioDelStock.productoId && !!sepDeLaParada?.cantidad && (
+          {!!salioDelStock && corregido?.parada !== parada?.clave && parada?.modelo?.productoId === salioDelStock.productoId && !!sepDeLaParada?.cantidad && (
             <Aviso tono="atencion" chico titulo={sinVolverAlStock(sepDeLaParada.cantidad)} className="mx-4 mt-4 flex-none" />
           )}
-          {!grupo || !parada ? (
-            <div className="rc-scroll">
-              <Vacio
-                icono={<PackageOpen />}
-                titulo={sinModelos ? `Faltan los modelos de ${sinModelos.categoria?.nombre ?? "esta categoría"}` : "¿Qué llegó?"}
-                acciones={
-                  <Boton type="button" peso="primario" onClick={() => setHoja({ tipo: "modelo", categoria: sinModelos?.clave ?? null })}>
-                    {sinModelos ? "Agregar un modelo" : sinAviso ? "Agregar lo que llegó" : "Agregar categoría"}
-                  </Boton>
-                }
-              >
-                {sinModelos ? "Agrega cada modelo que llegó y cuéntalo aparte." : "Agrega lo primero que llegó y cuéntalo. Uno a la vez; después agregas lo demás."}
-              </Vacio>
-            </div>
-          ) : (
-            <PlacaDelModelo
-              key={parada.clave}
-              parada={parada}
-              sinAviso={sinAviso}
-              creadaAqui={!!parada.modelo?.productoId && creadas.creadaAqui(parada.modelo.productoId)}
-              foto={fotoDeLaParada}
-              onFoto={
-                porCrear
-                  ? (archivo) => void tomarFoto(parada.clave, archivo, parada.grupo.principal.categoria?.prefijo ?? null)
-                  : undefined
-              }
-              // Ya creada, la foto es de la prenda (se subió al crearla): se ve, pero ya no se cambia ni se le quita el fondo desde aquí.
-              fotoTomada={porCrear && tomadas.has(parada.clave)}
-              estadoFoto={estadoDeLaFoto(cargandoFoto.has(parada.clave), tomadas.get(parada.clave))}
-              sinFondo={
-                porCrear && puedeIA && tomadas.has(parada.clave)
+          {mirada ? (
+            <EnElStock
+              key={claveEnElStock(mirada)}
+              y={mirada}
+              foto={mirada.productoId ? (fotos.get(mirada.productoId) ?? null) : null}
+              categoria={catalogo?.categorias.find((c) => c.nombre === mirada.categoria) ?? null}
+              coloresCatalogo={catalogo?.colores ?? []}
+              notas={mirada.parada ? <ObservacionesAnotadas observaciones={notasDe(mirada.parada)} /> : null}
+              onNota={mirada.parada ? () => setNotaDe(mirada.parada!.clave) : undefined}
+              veExistencias={veExistencias}
+              onCorregir={abrirCorregir}
+              onEtiquetas={mirada.etiquetas ? () => setHoja({ tipo: "etiquetas", prenda: mirada.prenda }) : undefined}
+            />
+          ) : borrador ? (
+            <PrendaNueva
+              key={claveNueva}
+              despachoId={detalle.id}
+              claveFoto={claveNueva}
+              inicial={borrador}
+              onBorrador={(n) => void borradores.set(claveNueva, n)}
+              fija={dicha && !cambiando && (!dicha.modelo || dicha.modelo.anotada) ? { marca: marcaDeLinea(dicha.grupo.principal).nombre, onCorregir: catalogo && lineasParaCorregir(dicha) ? () => setHoja({ tipo: "corregir", parada: dicha.clave }) : undefined } : null}
+              compra={
+                destinoNueva?.despachoItemId
                   ? {
-                      activo: tomadas.get(parada.clave)?.sinFondo ?? false,
-                      onCambiar: (si) => cambiarSinFondo(parada.clave, si, parada.grupo.principal.categoria?.prefijo ?? null),
+                      despachoItemId: destinoNueva.despachoItemId,
+                      categoriaId: destinoNueva.categoriaId,
+                      marcaId: destinoNueva.marcaId,
+                      costo: destinoNueva.costoUnitario,
+                      precio: destinoNueva.precioSugerido,
+                      rasgos: destinoNueva.rasgosDeCompra ?? [],
+                      afuera: destinoNueva.precioVistoAfuera ?? null,
                     }
-                  : undefined
+                  : null
               }
-              onQuitarFoto={porCrear && tomadas.has(parada.clave) ? () => quitarFotoTomada(parada.clave) : undefined}
-              onFotoCelular={
-                porCrear
-                  ? () => setFotoQr({ clave: parada.clave, nombre: nombreDeParada(parada), prefijo: parada.grupo.principal.categoria?.prefijo ?? null })
-                  : undefined
+              proveedorDeLaFila={destinoNueva ? destinoNueva.proveedorId : undefined}
+              categorias={catalogo?.categorias ?? []}
+              colores={catalogo?.colores ?? []}
+              uso={catalogo?.uso ?? SIN_USO}
+              vocabulario={catalogo?.vocabulario ?? null}
+              marcas={catalogo?.marcas ?? []}
+              marcasDelEnvio={marcasDelEnvio}
+              vinculos={catalogo?.vinculos ?? []}
+              proveedores={proveedores}
+              directorio={proveedoresDirectorio}
+              sinAviso={sinAviso}
+              veCosto={!(sinAviso && !lineaNueva?.linea && !veDinero)}
+              responsable={responsable}
+              fotos={fotosDelConteo}
+              onFotoCelular={(nombre) => setFotoQr({ clave: claveNueva, nombre, prefijo: catalogo?.categorias.find((c) => c.id === borradores.get(claveNueva)?.categoriaId)?.prefijo ?? null })}
+              anteriorDe={creadas.anteriorDe}
+              ultima={creadas.ultima()}
+              onRecordar={creadas.recordar}
+              onColorNuevo={onColorNuevo}
+              onOfrecido={onOfrecido}
+              onMarcaNueva={(r) => onMarcaNueva?.(r)}
+              onProveedorNuevo={(x) => onProveedorNuevo?.(x)}
+              onElegir={async (x) => {
+                const fallo = await esEsta(dicha?.clave ?? null, x, { categoriaId: x.categoria?.id ?? borrador.categoriaId, marcaId: x.marca?.id ?? null });
+                // Ya existía: lo que se llevaba escrito de la nueva sobra.
+                if (!fallo) borradores.delete(claveNueva);
+                return fallo;
+              }}
+              onCreada={(x, de) => creadaEn(dicha?.clave ?? null, x, de)}
+              onVolver={() => {
+                setOtra(dicha ? (cambiando ? { cara: "buscar", parada: dicha.clave, categoriaId: categoriaDicha?.id ?? "" } : null) : { cara: "buscar", parada: null, categoriaId: borradores.get(claveNueva)?.categoriaId ?? "" });
+                alInicioDeLaCara();
+              }}
+            />
+          ) : todoEntro ? (
+            <TodoEnElStock cifras={cifrasDeLaCaja(yaEntro)} onOtra={() => buscarOtra(null)} onVacia={cerrarLaCaja} />
+          ) : enLaMesa && grupo && parada?.modelo?.productoId ? (
+            <PrendaEnLaMano
+              key={parada.clave}
+              productoId={parada.modelo.productoId}
+              nombre={parada.modelo.nombre}
+              marca={parada.grupo.principal.marca?.nombre ?? null}
+              nueva={tipoDeParada(parada) === "nuevo" || creadas.creadaAqui(parada.modelo.productoId)}
+              foto={fotoDeLaParada}
+              categoria={parada.grupo.principal.categoria ?? null}
+              coloresCatalogo={catalogo?.colores ?? []}
+              prenda={prendaDeLaParada}
+              onLeer={async () => !!(await leerPrenda(parada.grupo, parada.modelo!.productoId!, parada.modelo!.nombre))}
+              borrador={tablaDeLaParada}
+              contadas={parada.modelo.contadas - parada.modelo.enStock}
+              dijeron={parada.modelo.esperadas == null ? null : Math.max(0, parada.modelo.esperadas - parada.modelo.enStock)}
+              enStock={parada.modelo.enStock}
+              soloMover={moverSinCambiar(parada.modelo.productoId)}
+              aviso={
+                corregido?.parada === parada.clave ? (
+                  <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS}>
+                    {corregido.frase}
+                  </Aviso>
+                ) : tablaDeLaParada?.porRevisar ? (
+                  <Aviso tono="atencion" chico titulo="Revisa las tallas antes de llevarlas" />
+                ) : undefined
               }
-              faltanTallas={conFaltanTallas(parada)}
-              guardado={estadoDelGrupo(lineasDeEsto, guardados)}
+              abrirTallas={escribirEn?.clave === parada.clave ? escribirEn.vez : 0}
+              llenar={llenarTodas}
+              estado={dichoDeGuardar(estadoDelGrupo(lineasDeEsto, guardados), lineasDeLaParada(parada))}
               error={grupo.lineas.map((l) => errores[l.clave]).find(Boolean) ?? errorHoja}
               onReintentar={() => {
                 setErrorHoja(null);
                 onReintentar();
               }}
-              onQuitarFiltro={() => cambiarFiltro(SIN_FILTRO)}
-              onDeUnToque={(n) => {
-                ponerDeUnToque(parada, n);
-                elegirPaso(parada, "cuantas");
-              }}
-              pasoTallas={!tarjeta || tarjeta === "espera" ? "falta" : tarjeta === "lista" || tarjeta === "en-stock" ? "hecha" : tocaRepartir(tarjeta) || (tarjeta === "nueva" && !nuevaParaDespues) ? "toca" : "falta"}
-              abrirNumero={escribirEn?.clave === parada.clave ? escribirEn.vez : 0}
-              pasos={pasosDeLaParada}
-              pasoAbierto={pasoAbierto}
-              navegacionDelPaso={navegacion}
-              siguienteNegro={principal === "siguiente" || (navegacion?.siguiente === true && pasoAbierto !== "cuantas")}
-              onCambiarPaso={(clave) => cambiarPaso(parada, clave)}
-              onAnterior={(clave) => {
-                elegirPaso(parada, clave);
-                // Volver es para mirar: el número no se abre solo (un pedido viejo de abrirlo lo abriría al volver a dibujarse, y en el celular sale el teclado).
-                setEscribirEn((e) => (e?.clave === parada.clave ? null : e));
-              }}
-              onSiguiente={(respondio) => siguientePaso(parada, respondio)}
-              pendiente={faltaContar}
-              sinTallasEn={faltanTallasEn}
-              onSinTallas={(e) => pasarA(faltanTallasEn, e.timeStamp)}
-              hayFiltroPuesto={hayFiltro(filtro)}
-              todoContado={todoContado}
-              filaSeguir={filaSeguir}
-              onPoner={(n) => {
-                escribirEnParada(parada, n);
-                elegirPaso(parada, "cuantas");
-              }}
-              onPendiente={(e) => pasarA(faltaContar, e.timeStamp)}
-              cierre={botonCerrar}
-              onEnter={() => {
-                // Enter es «Siguiente» (Felipe 2026-12-07): lo contado queda dicho. Pasa al siguiente modelo EN CERO de lo que la lista muestra, con su número listo
-                // para escribir: nunca abre uno que ya tiene cantidad (Felipe 2026-11-14; quien dictaba hacia abajo sin mirar pisaba un conteo hecho). Sin destino, el
-                // número se cierra y se abre el paso que le toca a este modelo, con el cursor en su botón; si no le queda ninguno, el cursor va al pie: su enlace
-                // («Falta contar», «Faltan tallas», «Ver todos») o, si no hay, «Revisar y cerrar». Nunca al número, o el próximo Enter lo volvería a abrir.
-                elegirPaso(parada, null);
-                const destino = destinoDelEnter(paradas, parada.clave);
-                if (destino) return elegir(destino, true);
-                requestAnimationFrame(() =>
-                  (
-                    mesa.current?.querySelector<HTMLElement>('.rc-paso-v[data-estado="abierto"] .btn-primario') ??
-                    filaSeguir.current?.querySelector<HTMLElement>(".rc-pie-sigue button, .rc-pie-sigue a") ??
-                    mesa.current?.querySelector<HTMLElement>('[data-guia="recepcion.pasar-a-cerrar"]')
-                  )?.focus(),
-                );
-              }}
-              observacion={
-                <AnotarObservacion
-                  despachoId={detalle.id}
-                  lineaId={lineasDeEsto[0]?.linea?.id ?? null}
-                  nombre={parada.modelo ? parada.modelo.nombre : grupo.principal.categoria ? grupo.principal.categoria.nombre.toLowerCase() : "prendas"}
-                  responsable={responsable}
-                  onAnotada={(o) => setObservaciones((ya) => [...ya, o])}
+              onNota={() => setNotaDe(parada.clave)}
+              notas={<ObservacionesAnotadas observaciones={deLasLineas(observaciones, lineasDeEsto.map((l) => l.linea?.id ?? null))} />}
+              menu={
+                <MenuDeLaPrenda
+                  modelo={parada.modelo}
+                  onNota={() => setNotaDe(parada.clave)}
+                  onPoner={(n) => ponerDeUnToque(parada, n)}
+                  onLlenar={() => setLlenarTodas((n) => n + 1)}
+                  onDistinto={distintoDeLaParada ? () => distintoDeLaParada.onAbierta(true) : undefined}
+                  onDespues={() => dejarParaDespues(parada)}
+                  onFotos={
+                    prendaDeLaParada && tablaDeLaParada
+                      ? () => setHoja({ tipo: "prenda", grupo: grupo.clave, prenda: prendaDeLaParada, parada: parada.clave, enTabla: marcasDeLaTabla(tablaDeLaParada) })
+                      : undefined
+                  }
+                  onCorregir={catalogo && lineasParaCorregir(parada) ? () => setHoja({ tipo: "corregir", parada: parada.clave }) : undefined}
                 />
               }
-              observaciones={<ObservacionesAnotadas observaciones={deLasLineas(observaciones, lineasDeEsto.map((l) => l.linea?.id ?? null))} />}
-              onEditarNombre={() => setHoja({ tipo: "editar", parada: parada.clave })}
-              onCorregirLinea={catalogo && lineasParaCorregir(parada) ? () => setHoja({ tipo: "corregir", parada: parada.clave }) : undefined}
-              // Las dañadas se anotan por talla y color, dentro de la hoja de tallas: solo donde esa hoja se puede abrir.
-              onDanada={
-                tarjeta && tarjeta !== "espera" && tarjeta !== "nueva" && tarjeta !== "en-stock"
+              onQuitar={modeloSeQuita(parada.modelo) ? () => (parada.modelo!.contadas > 0 ? setHoja({ tipo: "quitar", parada: parada.clave }) : quitarModeloDe(parada)) : undefined}
+              onOtraPrenda={() => cambiarDePrenda(parada)}
+              onLoQueAnoto={lineasDeCompra(parada).length > 0 ? () => setVerCompra(parada.clave) : undefined}
+              onCambiar={(t) => prendaDeLaParada && contarEnTablero(parada.clave, prendaDeLaParada, t)}
+              onDejarSuma={(n) => escribirEnParada(parada, n + parada.modelo!.enStock)}
+              listas={{
+                categoriaId: parada.grupo.principal.categoria?.id ?? null,
+                uso: catalogo?.uso,
+                tallasDeLaCategoria: tallasDeLaCategoria(parada.grupo),
+                tallas: catalogo?.vocabulario?.tallas.map((t) => ({ id: t.id, valor: t.texto })) ?? tallasDeLaCategoria(parada.grupo),
+                onMarcas: (m) => aplicarMarcas(parada, m),
+                onCasilla: async (c) => {
+                  if (!prendaDeLaParada) return null;
+                  const r = await sumarCombinaciones(parada, prendaDeLaParada, [c]);
+                  if (r.error === null) onPrendaVista(r.prenda);
+                  return r.error;
+                },
+                onColorNuevo,
+                onOfrecido,
+              }}
+              salen={{ unidades: paraLlevar?.unidades ?? 0, danadas: (paraLlevar?.variantes ?? []).reduce((a, v) => a + v.danadas, 0), variantes: paraLlevar?.variantes ?? [] }}
+              despachoId={detalle.id}
+              linea={paraLlevar?.linea ?? lineaDeLaPrenda(grupo, { productoId: parada.modelo.productoId }) ?? grupo.principal}
+              sede={detalle.sede?.nombre ?? "esta sede"}
+              sedeId={detalle.sede?.id ?? null}
+              soloSede={soloSede}
+              creadaAqui={creadas.creadaAqui(parada.modelo.productoId)}
+              responsable={responsable}
+              esperandoGuardar={esperandoGuardar}
+              noSeGuardo={sinGuardar > 0}
+              precios={preciosDeVenta}
+              costoEscrito={costoEscritoDe(parada)}
+              onCosto={(texto) => setCostosEscritos((c) => ({ ...c, [parada.modelo!.productoId!]: texto }))}
+              etiquetas={etiquetasAlLlevar}
+              onEtiquetas={setEtiquetasAlLlevar}
+              distinto={distintoDeLaParada}
+              onConteoCambiado={() => void onSalida()}
+              onSinRespuesta={(tanda) => setEnDuda((d) => ({ ...d, [parada.clave]: tanda }))}
+              onParcial={(_, quedan) => {
+                // Lo que entró ya vive en el stock; lo demás sigue en el tablero con lo escrito, porque la base suelta el reparto de lo que queda.
+                if (tablaDeLaParada) setTablas((t) => ({ ...t, [parada.clave]: { ...tablaDeLaParada, conteo: conteoDeVariantes(paraLlevar?.variantes.filter((v) => quedan.some((q) => q.varianteId === v.varianteId)) ?? []), sinGuardar: true } }));
+                setEnDuda((d) => ({ ...d, [parada.clave]: [] }));
+                void leerSalidasDelEnvio(detalle.id).then(setSalidas);
+                void onSalida();
+              }}
+              onHecho={(res) => {
+                const { modelo } = parada;
+                const productoId = modelo?.productoId;
+                if (!productoId || !paraLlevar) return;
+                // Salió: lo escrito ya vive en el stock. Si llega otra tanda, el costo que propone es el que guardó el envío.
+                setCostosEscritos((c) => {
+                  const copia = { ...c };
+                  delete copia[productoId];
+                  return copia;
+                });
+                distintoDeLaParada?.onPoner(null);
+                llevada(parada.clave, modelo.nombre, productoId, paraLlevar.variantes, res, etiquetasAlLlevar);
+                if (paraLlevar.unidades !== modelo.contadas - modelo.enStock) return;
+                // Lo que falta contar, lo que ya se puede llevar o, si no, lo primero de «Por terminar» (sin tallas, sin nombre): nunca la que acaba de salir.
+                const sigue = faltaContar ?? paradasDelEnvio.find((p) => p.clave !== parada.clave && porLlevarAlStock(p)) ?? enTotal.porTerminar.find((f) => f.parada && f.parada.clave !== parada.clave)?.parada;
+                if (sigue) setFoco(sigue.clave);
+                else setUltimaLlevada(parada.clave);
+              }}
+            />
+          ) : (
+            <CualEs
+              key={dicha ? `${dicha.clave}${cambiando ? "-otra" : ""}` : `${SIN_FILA}${otra?.categoriaId ?? ""}`}
+              titulo={preguntaDeCualEs({
+                cuantas: !dicha ? 0 : cambiando && mDicha ? mDicha.contadas - mDicha.enStock : mDicha ? mDicha.contadas || (mDicha.esperadas ?? 0) : sinIdentificarDelGrupo(dicha.grupo),
+                categoria: dicha ? categoriaDicha : (todas.find((c) => c.categoria?.id === categoriaInicial)?.categoria ?? null),
+                hayAlgo: paradasDelEnvio.length > 0,
+              })}
+              fila={
+                dicha && {
+                  campo: mDicha ? idCampoParada(dicha) : idCampoIdentificar(dicha.grupo.clave),
+                  categoria: categoriaDicha,
+                  // Si no era esa prenda, tampoco tiene que ser de esa categoría.
+                  libre: cambiando,
+                  aviso: cambiando && corregido?.parada === dicha.clave && (
+                    <Aviso tono="atencion" chico titulo={AVISO_ETIQUETAS}>
+                      {corregido.frase}
+                    </Aviso>
+                  ),
+                  datos: [
+                    ...(mDicha && !mDicha.porDefecto ? [mDicha.nombre] : []),
+                    ...(dicha.grupo.principal.marca ? [dicha.grupo.principal.marca.nombre] : []),
+                    ...(mDicha?.esperadas != null && !cambiando ? [mDicha.contadas > 0 && mDicha.contadas !== mDicha.esperadas ? `Avisaron ${conMiles(mDicha.esperadas)}, llegaron ${conMiles(mDicha.contadas)}` : `Avisaron ${conMiles(mDicha.esperadas)}`] : []),
+                  ],
+                  foto: cambiando ? null : (vistaDeLaFoto(tomadas.get(dicha.clave)) ?? null),
+                  notas: <ObservacionesAnotadas observaciones={notasDe(dicha)} />,
+                  estado: dichoDeGuardar(estadoDelGrupo(lineasDeLaParada(dicha), guardados), lineasDeLaParada(dicha)),
+                  onNota: () => setNotaDe(dicha.clave),
+                  onQuitar: cambiando ? undefined : mDicha ? (modeloSeQuita(mDicha) ? () => (mDicha.contadas > 0 ? setHoja({ tipo: "quitar", parada: dicha.clave }) : quitarModeloDe(dicha)) : undefined) : () => quitarSueltas(dicha),
+                  menu: mDicha && !cambiando && (
+                    <MenuPorDecir
+                      nombre={mDicha.nombre}
+                      contadas={mDicha.contadas}
+                      esperadas={mDicha.esperadas}
+                      enStock={mDicha.enStock}
+                      onNota={() => setNotaDe(dicha.clave)}
+                      onPoner={(n) => ponerDeUnToque(dicha, n)}
+                      onCantidad={() => setHoja({ tipo: "sin-cual", parada: dicha.clave, categoriaId: categoriaDicha?.id ?? "" })}
+                      onEditar={editarDicha}
+                      onCorregir={corregirDicha}
+                      foto={
+                        porCrear
+                          ? {
+                              puesta: tomadas.has(dicha.clave),
+                              onTomar: (archivo) => void tomarFoto(dicha.clave, archivo, categoriaDicha?.prefijo ?? null),
+                              onCelular: () => setFotoQr({ clave: dicha.clave, nombre: mDicha.nombre, prefijo: categoriaDicha?.prefijo ?? null }),
+                              onQuitar: () => quitarFotoTomada(dicha.clave),
+                              sinFondo: puedeIA && tomadas.has(dicha.clave) ? { activo: tomadas.get(dicha.clave)?.sinFondo ?? false, onCambiar: (si) => cambiarSinFondo(dicha.clave, si, categoriaDicha?.prefijo ?? null) } : undefined,
+                            }
+                          : null
+                      }
+                    />
+                  ),
+                  onCambiarCategoria: editarDicha ?? corregirDicha,
+                }
+              }
+              categoriaInicial={categoriaInicial}
+              categorias={catalogo?.categorias ?? []}
+              uso={catalogo?.uso?.categorias ?? {}}
+              marcas={dicha ? (dicha.grupo.principal.marca ? [dicha.grupo.principal.marca.id] : []) : marcasDelEnvio}
+              proveedorIds={dicha ? (dicha.grupo.principal.proveedor ? [dicha.grupo.principal.proveedor.id] : []) : proveedores.map((x) => x.id)}
+              referencia={costoDicho || precioDicho ? { costo: costoDicho && costoDicho.desde === costoDicho.hasta ? costoDicho.desde : null, precio: precioDicho } : null}
+              enLaLista={enElEnvio}
+              error={dicha ? (dicha.grupo.lineas.map((l) => errores[l.clave]).find(Boolean) ?? errorHoja) : (errores["extra:0"] ?? null)}
+              onReintentar={
+                dicha
                   ? () => {
-                      setModos((ms) => ({ ...ms, [parada.clave]: "ahora" }));
-                      setHoja({ tipo: "repartir", parada: parada.clave, danadas: true });
+                      setErrorHoja(null);
+                      onReintentar();
                     }
                   : undefined
               }
-              onOtraPrenda={
-                sepDeLaParada
-                  ? () => void cambiarDePrenda(parada, sepDeLaParada)
-                  : parada.modelo && !parada.modelo.productoId && parada.modelo.contadas > 0
-                    ? () => setHoja({ tipo: "existe", grupo: grupo.clave, nueva: { cantidad: parada.modelo?.contadas ?? 0, descripcion: parada.modelo?.nombre ?? "", porDefecto: !!parada.modelo?.porDefecto, nota: parada.modelo?.nota ?? null }, parada: parada.clave })
-                    : undefined
-              }
-              notaDeAlgo={
-                !parada.modelo
-                  ? null
-                  : tarjeta === "espera"
-                    ? null // La tarjeta de tallas, justo arriba, ya dice «Primero cuenta cuántas llegaron»: no se repite (cambio 3 de /formidable).
-                    : tarjeta === "nueva"
-                      ? "Las dañadas se anotan por talla y color: primero crea la prenda."
-                      : tarjeta === "en-stock"
-                        ? "Ya entró al stock: lo dañado se anota desde Existencias."
-                        : null
-              }
-              identificar={<PrendasDeLaPlaca parada={parada} onSeparado={(s) => escribirSeparado(grupo, s)} onQuitarSueltas={() => aplicar(repartirTotal(grupo, minimoDelGrupo(grupo)))} />}
-              crearEsElBoton={tarjeta === "nueva" && !nuevaParaDespues}
-              // Con pasos, «Dejar para después» va en el pie del paso, junto a la flecha de volver (Felipe 2026-12-21).
-              onDejarParaDespues={pasosDeLaParada && tarjeta === "nueva" && !nuevaParaDespues ? () => elegirModo(parada, "despues") : undefined}
-              tallas={
-                parada.modelo && tarjeta ? (
-                  <TarjetaDeTallas
-                    estado={tarjeta}
-                    contadas={parada.modelo.contadas - parada.modelo.enStock}
-                    repartidas={repartidas}
-                    variantes={tarjeta === "por-revisar" && tablaDeLaParada && prendaDeLaParada ? variantesDeConteo(tablaDeLaParada.conteo, prendaDeLaParada) : (sepDeLaParada?.variantes ?? null)}
-                    colores={catalogo?.colores ?? []}
-                    esperaTabla={!!tablas[parada.clave]?.sinGuardar}
-                    onAbrir={() => elegirModo(parada, "ahora")}
-                    onModo={(m) => elegirModo(parada, m)}
-                    // Lo que volvió de corregir y nadie tocó se lleva desde la tabla, mirándolo; nunca de un toque desde la tarjeta.
-                    despues={tallasDeVuelta ? undefined : tablaDeLaParada?.porRevisar ? null : botonLlevar("tarjeta")}
-                    nuevaParaDespues={nuevaParaDespues}
-                    dejarEnElPie={!!pasosDeLaParada}
-                    soloMover={moverSinCambiar(sepDeLaParada?.productoId)}
-                  />
-                ) : null
+              onElegir={(x) => esEsta(dicha?.clave ?? null, x, { categoriaId: x.categoria?.id ?? categoriaInicial, marcaId: x.marca?.id ?? null })}
+              onNueva={(desde) => abrirNueva(dicha, desde)}
+              salida={
+                cambiando && dicha
+                  ? { texto: "Dejarla como está", onClick: () => setOtra(null) }
+                  : !dicha
+                  ? { texto: "Contar sin decir cuál", onClick: () => setHoja({ tipo: "sin-cual", parada: null, categoriaId: categoriaInicial }) }
+                  : (mDicha ? mDicha.contadas : sinIdentificarDelGrupo(dicha.grupo)) > 0
+                    ? { texto: "Dejar para después", onClick: () => dejarParaDespues(dicha) }
+                    : { texto: "Contar sin decir cuál", onClick: () => setHoja({ tipo: "sin-cual", parada: dicha.clave, categoriaId: categoriaDicha?.id ?? "" }) }
               }
             />
           )}
         </section>
       </div>
 
-      <IslaDelEnvio
-        cifras={cifras}
-        sinAviso={sinAviso}
-        todoContado={todoContado}
-        listaAbierta={listaEnHoja}
-        onLista={() => setListaEnHoja(true)}
-        cierre={<BotonCerrarConteo peso={principal === "cerrar" ? "primario" : "fantasma"} puedeCerrar={puedeCerrar} motivos={motivosNoCierra} onCerrar={onCerrar} onIrALoQueFalta={() => guia.faltan[0] && guia.ir(guia.faltan[0].id)} />}
-      />
-      {listaEnHoja && (
-        <HojaDeLaLista
-          titulo={sinAviso ? "Lo que llegó" : "Categorías del envío"}
-          cuantos={`${conMiles(paradasDelEnvio.filter((p) => p.modelo).length)} ${paradasDelEnvio.filter((p) => p.modelo).length === 1 ? "modelo" : "modelos"}`}
-          onCerrar={() => setListaEnHoja(false)}
-        >
-          {listaDelEnvio(true)}
-        </HojaDeLaLista>
+      {cerrando && <LaHojaQueCierra dibujar={cierre} cual={cual} antes={antesDeLaHoja} onIr={irALoDeAntes} fotoDe={(id) => fotos.get(id) ?? null} onClose={() => setCerrando(false)} />}
+      {abierto === "nota" && (
+        <HojaObservacion
+          despachoId={detalle.id}
+          lineaId={null}
+          de={cual}
+          anotadas={deLasLineas(observaciones, [null])}
+          responsable={responsable}
+          onAnotada={(o) => setObservaciones((ya) => [...ya, o])}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto === "etiquetas" && <ElegirEtiquetas envioId={detalle.id} de={cual} prendas={paraEtiquetar} fotos={fotos} onCerrar={() => setAbierto(null)} />}
+      {abierto === "historial" && <HistorialDelEnvio de={cual} hechos={historialDelEnvio({ detalle, salidas, cierres: conteos?.cierres ?? [], observaciones })} onCerrar={() => setAbierto(null)} />}
+      {abierto === "papeles" && <PapelesDeLaCompra papeles={papeles} alSubirFoto={alSubirFoto} onCerrar={() => setAbierto(null)} />}
+      {abierto === "como" && (
+        <ComoSeCuenta alCerrar={textoResumenDelCierre(resumenDelCierre(visibles))} faltaFotoDeFactura={faltaFotoDeFactura} comproQuienMira={!!detalle.comproQuienMira} onCerrar={() => setAbierto(null)} />
       )}
 
       {paradaAQuitar?.modelo && <QuitarModelo nombre={paradaAQuitar.modelo.nombre} contadas={paradaAQuitar.modelo.contadas} onQuitar={() => quitarModeloDe(paradaAQuitar)} onCerrar={() => setHoja(null)} />}
@@ -1497,101 +1815,34 @@ export function ContarEnvio({
         />
       )}
 
-      {hoja?.tipo === "modelo" && (
-        <NuevoModelo
-          categoriaFija={categoriaDelModelo?.categoria ?? null}
-          categorias={todas}
-          grupos={grupos}
-          sinAviso={sinAviso}
-          catalogo={catalogo}
-          proveedores={proveedores}
-          proveedoresDirectorio={proveedoresDirectorio}
+      {hoja?.tipo === "sin-cual" && (!hoja.parada || paradaSinCual) && (
+        <SinDecirCual
+          fija={paradaSinCual?.grupo.principal.categoria ?? null}
+          inicial={hoja.categoriaId}
+          minimo={paradaSinCual?.modelo?.enStock ?? 0}
+          cuantas={paradaSinCual?.modelo ? paradaSinCual.modelo.contadas || (paradaSinCual.modelo.esperadas ?? 0) : 0}
+          categorias={catalogo?.categorias ?? []}
+          uso={catalogo?.uso?.categorias ?? {}}
+          proveedores={sinAviso ? [] : proveedores}
+          onGuardar={(x) => contarSinDecir(hoja.parada, x)}
+          onCerrar={() => setHoja(null)}
+        />
+      )}
+
+      {paradaDeLaNota && (
+        <HojaObservacion
+          despachoId={detalle.id}
+          lineaId={lineasDeLaParada(paradaDeLaNota)[0]?.linea?.id ?? null}
+          de={nombreDeParada(paradaDeLaNota)}
+          anotadas={notasDe(paradaDeLaNota)}
           responsable={responsable}
-          onProveedorNuevo={onProveedorNuevo}
-          onMarcaNueva={onMarcaNueva}
-          errorDelGuardado={errores["extra:0"] ?? null}
-          onCrear={crearModelo}
-          marcaAnterior={marcaAnterior}
-          onIrA={(p) => {
-            elegir(p);
-            if (!paradaContada(p) && conMouse()) setEscribirAlCerrar(p.clave);
-          }}
-          onCerrar={() => setHoja(null)}
+          onAnotada={(o) => setObservaciones((ya) => [...ya, o])}
+          onCerrar={() => setNotaDe(null)}
         />
       )}
-
-      {hoja?.tipo === "tallas" && grupoDeHoja?.principal.categoria && (
-        <HojaTallas
-          key={hoja.prenda?.productoId ?? "elegir"}
-          prenda={hoja.prenda}
-          vieneDeCorregir={hoja.vieneDeCorregir}
-          categoria={grupoDeHoja.principal.categoria}
-          marca={marcaDeLinea(grupoDeHoja.principal)}
-          colores={catalogo?.colores ?? []}
-          variantes={hoja.original.productoId === hoja.prenda?.productoId ? hoja.original.variantes : null}
-          sugeridas={hoja.original.cantidad}
-          textoListo="Listo"
-          onListo={(prenda, variantes) => {
-            escribirSeparado(grupoDeHoja, ponerTallas(grupoDeHoja.separado, hoja.original.productoId, prenda, variantes));
-            // Lo de la tabla ya no vale: manda lo que se guardó.
-            setTablas((t) => {
-              const copia = { ...t };
-              delete copia[hoja.parada];
-              return copia;
-            });
-            setHoja(null);
-          }}
-          onAbrirHoja={(modo, prenda) => setHoja({ tipo: "prenda", grupo: hoja.grupo, original: hoja.original, modo, prenda, parada: hoja.parada, tabla: false })}
-          onCerrar={() => setHoja(null)}
-        />
+      {verCompra && parada?.clave === verCompra && (
+        <LoQueAnotoCompras nombre={nombreDeParada(parada)} foto={fotoDeLaParada} categoria={parada.grupo.principal.categoria ?? null} lineas={lineasDeCompra(parada)} onCerrar={() => setVerCompra(null)} />
       )}
-
-      {paradaDeRepartir && parada?.modelo && grupo && sepDeLaParada && paradaDeRepartir === parada.clave && (
-        <HojaRepartir
-          nombre={parada.modelo.nombre}
-          onCerrar={() => setHoja(null)}
-          // Mientras se agrega debajo, la × pregunta por las fotos sin guardar, y el pie es el de agregar: «Llevar al stock» vuelve al terminar.
-          antesDeCerrar={agregandoEnTabla ? (cerrar) => (guardiaDeAgregar.current ? guardiaDeAgregar.current(cerrar) : cerrar()) : undefined}
-          pie={agregandoEnTabla ? undefined : botonLlevar("hoja")}
-          vuelve={correccionDeRepartir ? fraseDeLaTabla(correccionDeRepartir.que, correccionDeRepartir.lineas) : undefined}
-        >
-          <TallasDeLaPlaca
-            prenda={prendaDeLaParada}
-            cargar={async () => !!(await leerPrenda(grupo, sepDeLaParada.productoId, sepDeLaParada.nombre))}
-            coloresCatalogo={catalogo?.colores ?? []}
-            contadas={sepDeLaParada.cantidad}
-            traerALaVista
-            conDanadas={hoja?.tipo === "repartir" && !!hoja.danadas}
-            borrador={tablaDeLaParada}
-            onCambiar={(t) => prendaDeLaParada && cambiarTabla(parada.clave, prendaDeLaParada, t)}
-            soloMover={moverSinCambiar(sepDeLaParada.productoId)}
-            onDejarSuma={(n) => escribirEnParada(parada, n + (parada.modelo?.enStock ?? 0))}
-            onCrear={(pedidas) => setHoja({ tipo: "prenda", grupo: grupo.clave, original: sepDeLaParada, modo: "agregar", prenda: prendaDeLaParada, parada: parada.clave, tabla: true, pedidas, enTabla: tablaDeLaParada ? marcasDeLaTabla(tablaDeLaParada) : undefined })}
-            agregando={!!agregandoEnTabla}
-          />
-          {/* «Agregar talla o color» (Felipe 2026-12-07, cara A de la maqueta): se abre debajo de la tabla, en esta misma hoja. */}
-          {agregandoEnTabla && grupoDeHoja?.principal.categoria && lineaDeHoja && (
-            <HojaPrendaBajoDemanda
-              key={`${agregandoEnTabla.pedidas?.tallaId ?? ""}|${agregandoEnTabla.pedidas?.colorCodigo ?? ""}`}
-              dentroDeOtraHoja
-              onGuardia={(pedir) => {
-                guardiaDeAgregar.current = pedir;
-              }}
-              destino={{ ...destinoDe(detalle, lineaDeHoja, "agregar", agregandoEnTabla.prenda, proveedores.length, sinAviso), pedidas: agregandoEnTabla.pedidas, enTabla: agregandoEnTabla.enTabla }}
-              categoria={categoriaDeHoja}
-              colores={catalogo?.colores ?? []}
-              vocabulario={catalogo?.vocabulario ?? null}
-              responsable={responsable}
-              onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
-              veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
-              onListo={(prenda, marcas) => volverATabla(agregandoEnTabla.parada, grupoDeHoja, agregandoEnTabla.prenda, prenda, agregandoEnTabla.enTabla, marcas)}
-              onUsarExistente={async () => false}
-              onCerrar={() => setHoja({ tipo: "repartir", parada: agregandoEnTabla.parada })}
-            />
-          )}
-        </HojaRepartir>
-      )}
-
       {hoja?.tipo === "salida-hecha" && (
         <SalidaHecha
           resultado={hoja.resultado}
@@ -1607,7 +1858,39 @@ export function ContarEnvio({
           onReabrir={() => setHoja({ tipo: "salida-hecha", resultado: hoja.resultado, nombre: hoja.nombre })}
         />
       )}
-      {hoja?.tipo === "llevar-corregido" && parada?.modelo && hoja.parada === parada.clave && botonLlevar("corregido")}
+      {hoja?.tipo === "llevar-corregido" && parada?.modelo && hoja.parada === parada.clave && paraLlevar && sepDeLaParada && (
+        <LlevarAlStock
+          key={parada.clave}
+          despachoId={detalle.id}
+          unidades={paraLlevar.unidades}
+          nombre={parada.modelo.nombre}
+          sede={detalle.sede?.nombre ?? "esta sede"}
+          sedeId={detalle.sede?.id ?? null}
+          linea={paraLlevar.linea}
+          productoId={sepDeLaParada.productoId}
+          variantes={paraLlevar.variantes}
+          colores={catalogo?.colores ?? []}
+          creadaAqui={creadas.creadaAqui(sepDeLaParada.productoId)}
+          soloSede={soloSede}
+          responsable={responsable}
+          esperandoGuardar={esperandoGuardar}
+          noSeGuardo={sinGuardar > 0}
+          foto={fotoDeLaParada}
+          costoAntes={hoja.costosAntes.get(paraLlevar.linea.clave)}
+          onCerrar={() => setHoja(null)}
+          onConteoCambiado={onSalida}
+          onHecho={(r, imprimir) => llevada(parada.clave, parada.modelo!.nombre, sepDeLaParada.productoId, paraLlevar.variantes, r, imprimir)}
+        />
+      )}
+      {hoja?.tipo === "etiquetas" && (
+        <ElegirEtiquetas
+          envioId={detalle.id}
+          de={hoja.prenda}
+          prendas={paraEtiquetar.filter((p) => p.nombre === hoja.prenda)}
+          fotos={fotos}
+          onCerrar={() => setHoja(null)}
+        />
+      )}
       {hoja?.tipo === "corregir-salida" && (
         <CorregirSalida
           salida={hoja.salida}
@@ -1616,26 +1899,6 @@ export function ContarEnvio({
           onCerrar={() => setHoja(null)}
           onHecho={(que) => corregida(hoja.salida, hoja.antes, que)}
           onYaCorregida={() => soltarTanda(hoja.salida)}
-        />
-      )}
-
-      {hoja?.tipo === "existe" && grupoDeHoja?.principal.categoria && (
-        <YaExisteLaPrenda
-          foto={vistaDeLaFoto(tomadas.get(hoja.parada))}
-          categoria={grupoDeHoja.principal.categoria}
-          marca={marcaDeLinea(grupoDeHoja.principal)}
-          nombre={hoja.nueva.porDefecto ? null : hoja.nueva.descripcion}
-          cantidad={hoja.nueva.cantidad}
-          costo={null}
-          // El costo no se muestra en la cabecera (queda `null`), pero ordena la galería: solo si es uno solo.
-          precio={precioExiste}
-          proveedorIds={grupoDeHoja.principal.proveedor ? [grupoDeHoja.principal.proveedor.id] : []}
-          enLaLista={enLaListaExiste}
-          costoParaOrdenar={costoExiste && costoExiste.desde === costoExiste.hasta ? costoExiste.desde : null}
-          comoCorregirMarca="Si la marca anotada está mal, quita este modelo y agrégalo de nuevo con su marca."
-          onUsar={(prenda) => prendaDeLaNueva(grupoDeHoja, hoja.parada, hoja.nueva.descripcion, prenda)}
-          onCrear={() => setHoja({ ...hoja, tipo: "crear" })}
-          onCerrar={() => setHoja(null)}
         />
       )}
 
@@ -1650,70 +1913,23 @@ export function ContarEnvio({
         />
       )}
 
-      {hoja?.tipo === "crear" && grupoDeHoja?.principal.categoria && lineaDeHoja && (
+      {hoja?.tipo === "prenda" && grupoDeHoja?.principal.categoria && lineaDeHoja && (
         <HojaPrendaBajoDemanda
-          // Lo escrito al contar ya llena la hoja, igual que con «Crear ahora» de «Para después». Un nombre provisional («Blusa 1») no: aquí se le pone el de verdad.
-          destino={{ ...destinoDe(detalle, lineaDeHoja, "nueva", null, proveedores.length, sinAviso), nombreEscrito: hoja.nueva.porDefecto ? null : hoja.nueva.descripcion, nota: hoja.nueva.nota, descripcionOrden: sinAviso ? null : (lineaDeHoja.linea?.descripcion ?? null) }}
+          destino={{ ...destinoDe(detalle, lineaDeHoja, "agregar", hoja.prenda, proveedores.length, sinAviso), enTabla: hoja.enTabla }}
           categoria={categoriaDeHoja}
           colores={catalogo?.colores ?? []}
           vocabulario={catalogo?.vocabulario ?? null}
           responsable={responsable}
-          onListo={(prenda) => prendaDeLaNueva(grupoDeHoja, hoja.parada, hoja.nueva.descripcion, prenda)}
-          fotosIniciales={fotosDeLaParada(hoja.parada)}
-          onFotoContada={(foto, en) => ponerFoto(hoja.parada, foto, en)}
-          anterior={creadas.anteriorDe(grupoDeHoja.principal.categoria.id)}
-          onRecordar={creadas.recordar}
           onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
           veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
-          onUsarExistente={async (productoId, nombre) => {
-            if (!grupoDeHoja.principal.categoria) return false;
-            const { prendas: halladas } = await buscarPrendasParaRecibir(grupoDeHoja.principal.categoria.id, marcaDeLinea(grupoDeHoja.principal).id, nombre);
-            const hallada = halladas.find((x) => x.productoId === productoId);
-            if (!hallada) return false;
-            prendaDeLaNueva(grupoDeHoja, hoja.parada, hoja.nueva.descripcion, hallada);
-            return true;
-          }}
+          onListo={(prenda, marcas) => volverATabla(hoja.parada, grupoDeHoja, hoja.prenda, prenda, hoja.enTabla, marcas)}
+          // Aquí la prenda ya se sabe: la hoja no pregunta si existe otra.
+          onUsarExistente={async () => false}
           onCerrar={() => setHoja(null)}
-        />
-      )}
-
-      {hoja?.tipo === "prenda" && !hoja.tabla && grupoDeHoja?.principal.categoria && lineaDeHoja && (
-        <HojaPrendaBajoDemanda
-          destino={{ ...destinoDe(detalle, lineaDeHoja, hoja.modo, hoja.prenda, proveedores.length, sinAviso), pedidas: hoja.pedidas, enTabla: hoja.enTabla }}
-          fotosIniciales={hoja.modo === "nueva" ? fotosDeLaParada(hoja.parada) : undefined}
-          onFotoContada={(foto, en) => ponerFoto(hoja.parada, foto, en)}
-          categoria={categoriaDeHoja}
-          colores={catalogo?.colores ?? []}
-          vocabulario={catalogo?.vocabulario ?? null}
-          responsable={responsable}
-          onCostoEscrito={(productoId, costoTexto) => onCostoDePrenda?.(lineaDeHoja.clave, productoId, costoTexto)}
-          veCosto={!(sinAviso && !lineaDeHoja.linea && !veDinero)}
-          onListo={(prenda, marcas) => {
-            if (hoja.tabla) return volverATabla(hoja.parada, grupoDeHoja, hoja.prenda, prenda, hoja.enTabla, marcas);
-            onPrendaVista(prenda);
-            setHoja({ tipo: "tallas", grupo: hoja.grupo, original: hoja.original, prenda, parada: hoja.parada });
-          }}
-          onUsarExistente={async (productoId, nombre) => {
-            if (!grupoDeHoja.principal.categoria) return false;
-            const { prendas: halladas } = await buscarPrendasParaRecibir(grupoDeHoja.principal.categoria.id, marcaDeLinea(grupoDeHoja.principal).id, nombre);
-            const hallada = halladas.find((x) => x.productoId === productoId);
-            if (!hallada) return false;
-            onPrendaVista(hallada);
-            setHoja({ tipo: "tallas", grupo: hoja.grupo, original: hoja.original, prenda: hallada, parada: hoja.parada });
-            return true;
-          }}
-          onCerrar={() => setHoja(hoja.tabla ? { tipo: "repartir", parada: hoja.parada } : null)}
         />
       )}
     </div>
   );
-}
-
-/** Lo que falta contar de lo que anotó Compras se pide al cerrar; lo agregado en 0 no: se descarta. */
-function notaAlCerrar(faltanDeCompras: number, agregadosEnCero: number): string {
-  if (faltanDeCompras > 0) return "Lo que falte por contar, al cerrar te lo va a pedir.";
-  if (agregadosEnCero > 0) return "Lo que dejes en 0 no se guarda.";
-  return "";
 }
 
 /** Cómo va el guardado de lo que se cuenta: guardando si alguna de sus líneas guarda, con error si alguna falló, guardado si todas lo están. */
@@ -1722,6 +1938,16 @@ function estadoDelGrupo(lineas: readonly LineaParaContar[], guardados: Readonly<
   if (e.includes("guardando")) return "guardando";
   if (e.includes("error")) return "error";
   return e.includes("guardado") ? "guardado" : null;
+}
+
+/** «Guardando…», «Guardado» o «Contó Lucía»: con el primer nombre, que es como se llaman en la tienda. */
+function dichoDeGuardar(guardado: EstadoGuardado | null, lineas: readonly LineaParaContar[]): string | null {
+  if (guardado === "guardando") return "Guardando…"; // unificar-fijo: el estado de lo que se guarda solo, no un botón (como la planilla de Contar)
+  if (guardado === "guardado") return "Guardado";
+  const conto = lineas
+    .flatMap((l) => (l.conteo?.contadoPor?.nombre ? [l.conteo] : []))
+    .sort((a, b) => (b.contadoEn ?? "").localeCompare(a.contadoEn ?? ""))[0]?.contadoPor?.nombre;
+  return conto ? `Contó ${primerNombre(conto)}` : null;
 }
 
 /** A dónde va la hoja de la prenda («Es nueva» / «+ talla o color») desde una línea del conteo. */
