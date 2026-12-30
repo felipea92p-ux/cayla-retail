@@ -53,6 +53,8 @@
 .rl-cat-f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 10px 6px 8px; border-radius: var(--radius-campo); text-align: left; }
 .rl-cat-f > svg { flex: none; margin-inline: 6px; color: var(--color-secundario); transition: rotate var(--t-cambio) var(--ease-cayla); }
 .rl-cat-f[aria-expanded="true"] > svg { rotate: 180deg; }
+/* Abierta (Felipe 2026-12-30): la categoría va marcada, para que se lea como el título de las prendas de abajo y no como una más. */
+.rl-cat-f[aria-expanded="true"] { background: var(--gota-marca); box-shadow: var(--gota-luz), inset 0 0 0 1px var(--color-borde-control); margin-bottom: 4px; }
 .rl-cat-f .rl-que small { font-size: var(--text-xs); }
 .rl-cat-d { padding-bottom: 8px; }
 .rl-mas-m.btn-cayla { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 4px 0 0 10px; color: var(--color-secundario); font-size: var(--text-detalle); }
