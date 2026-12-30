@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   avancePago,
   avanceRecepcion,
-  chispasDe,
   complementoDeSaldo,
   datosCabecera,
   fechaDeCabecera,
@@ -132,18 +131,6 @@ describe("resumenDePago", () => {
   });
   it("evita el ruido de coma flotante (0.1 + 0.2)", () => {
     expect(resumenDePago({ ...f, objetivo: 0.3, suma: 0.1 + 0.2, exacto: false }).tono).toBe("verde");
-  });
-});
-
-describe("chispasDe", () => {
-  it("siempre entre 8 y 12 partículas, repartidas en círculo y de ~700 ms", () => {
-    expect(chispasDe(3)).toHaveLength(8);
-    expect(chispasDe(50)).toHaveLength(12);
-    const c = chispasDe(10, () => 0);
-    expect(c).toHaveLength(10);
-    expect(c[0].angulo).toBe(0);
-    expect(c[5].angulo).toBeCloseTo(Math.PI);
-    expect(c.every((p) => p.duracion >= 700 && p.duracion <= 850)).toBe(true);
   });
 });
 
