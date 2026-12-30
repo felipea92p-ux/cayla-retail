@@ -20,7 +20,7 @@ export function BilleteRapido({ valor, onSumar, disabled }: { valor: number; onS
       onClick={onSumar}
       disabled={disabled}
       aria-label={`Sumar S/${valor}`}
-      className="@container w-full transition-transform hover:-translate-y-0.5 hover:-rotate-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:rotate-0"
+      className="@container w-full transition-transform duration-(--t-cambio) hover:-translate-y-0.5 hover:-rotate-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:rotate-0"
     >
       <span
         style={{ backgroundColor: SALVIA, backgroundImage: TRAMA_BILLETE, borderColor: HILO_OLIVO, color: OLIVO, outlineColor: `${HILO_OLIVO}99` }}

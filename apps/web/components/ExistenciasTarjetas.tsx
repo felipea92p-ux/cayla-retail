@@ -138,7 +138,7 @@ function ColumnasTallas({
             title={c.estado === "falta" ? `0 en el piso · ${c.almacen} en el almacén: puedes colgarlas` : lectura}
             data-estado={c.estado}
             aria-label={`${lectura}${marca === "cumple" || marca === "principal" ? `. ${marcaDelFiltro?.etiqueta ?? ""}` : ""}${marca === "principal" ? ", la que más se vende" : ""}`}
-            className={`vitrina-talla grid min-w-0 cursor-pointer gap-px rounded-md border px-0.5 pb-1 pt-1 text-center transition-[background-color,outline-color,transform] duration-300 ease-[var(--ease-cayla)] hover:-translate-y-px hover:outline hover:outline-[1.5px] hover:outline-tinta/30 motion-reduce:transition-none ${fondo} ${marca === "tenue" ? "opacity-40" : ""}`}
+            className={`vitrina-talla grid min-w-0 cursor-pointer gap-px rounded-md border px-0.5 pb-1 pt-1 text-center transition-[background-color,outline-color,transform] duration-(--t-cambio) ease-[var(--ease-cayla)] hover:-translate-y-px hover:outline hover:outline-[1.5px] hover:outline-tinta/30 motion-reduce:transition-none ${fondo} ${marca === "tenue" ? "opacity-40" : ""}`}
           >
             {/* En ámbar o en rojo, el nombre toma el color de su celda: el taupe sobre el ámbar daba 3,8:1 (`tema:auditar`, 2026-10-31). */}
             <span className={`inline-flex min-w-0 items-center justify-center gap-1 truncate text-xs font-semibold tracking-[0.04em] ${c.estado === "normal" ? "text-taupe" : ""} ${marca === "principal" ? "underline decoration-2 underline-offset-2" : ""}`}>
@@ -414,7 +414,7 @@ export function ExistenciasTarjetas({
                       // Con mouse el área para tocar crece sin que el círculo (24 px); en la chapa caben 5 puntos en 86 px. Con el dedo,
                       // `.vitrina-punto` lo DIBUJA de 44 px (tacto.css, decisión 2B de Felipe, 2026-11-16) y la chapa se desliza de lado.
                       // El color que se ve, bien distinto (Felipe, 2026-10-07): más grande, con aro oscuro separado.
-                      className={`vitrina-punto relative shrink-0 cursor-pointer rounded-full outline transition-[transform,width,height] after:absolute after:-inset-1.5 after:content-[''] hover:scale-110 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:outline-offset-[3px] ${
+                      className={`vitrina-punto relative shrink-0 cursor-pointer rounded-full outline transition-[transform,width,height] duration-(--t-cambio) after:absolute after:-inset-1.5 after:content-[''] hover:scale-110 focus-visible:outline-2 focus-visible:outline-tinta focus-visible:outline-offset-[3px] ${
                         propia ? "onda-color h-4 w-4 outline-[1.5px] outline-offset-[1.5px] outline-tinta" : "h-3 w-3 outline-1 outline-tinta/40"
                       }`}
                       style={{ background: fondoDelPunto(h.colorHex, h.colorTonos) ?? "conic-gradient(from 20deg, #C0272D, #F2C14E, #3E7A4E, #1B2A4A, #5B3A78, #C0272D)" }}

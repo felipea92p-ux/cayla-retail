@@ -11,7 +11,7 @@
      · `data-suelta`: solo el botón, a su medida y al centro, a 32 px del borde y sin fondo (Existencias en el celular, 2026-12-23).
      · `--sobre`: el alto de unas pestañas de abajo sobre las que se apoya (Apartados).
    Una pantalla que en escritorio la quiere de otra forma (BarraFija, de borde a borde) lo pone con utilidades `sm:`: le ganan a esta capa.
-   Movimiento de ADR-0136: entra UNA vez subiendo 12 px (260 ms, --ease-cayla, sin rebote); con «reducir movimiento», aparece de una.
+   Movimiento de ADR-0136: entra UNA vez subiendo 12 px (`--t-hoja`, --ease-cayla, sin rebote); con «reducir movimiento», aparece de una.
 
    Con el vidrio, «A · Gota ahumada» (ADR-0596; Felipe 2026-11-01, docs/maquetas/inicio-lider-vidrio-2026-10/): la isla deja de ser una
    tarjeta maciza y es vidrio que flota. Con una sola acción (`sola`) ES el botón primario de todo el ERP —la gota ahumada— a todo lo
@@ -41,7 +41,7 @@
     backdrop-filter: var(--vidrio-flota-filtro);
     color: var(--color-tinta);
     box-shadow: var(--vidrio-flota-sombra);
-    animation: cayla-barra-abajo-entra 260ms var(--ease-cayla) both;
+    animation: cayla-barra-abajo-entra var(--t-hoja) var(--ease-cayla) both;
   }
   .barra-abajo[data-pegada] { position: sticky; left: auto; right: auto; }
   .barra-abajo[data-tono="tinta"] {

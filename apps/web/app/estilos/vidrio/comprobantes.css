@@ -24,7 +24,7 @@
   -webkit-backdrop-filter: var(--serena-filtro);
   backdrop-filter: var(--serena-filtro);
   box-shadow: var(--serena-sombra);
-  transition: box-shadow 260ms var(--ease-cayla);
+  transition: box-shadow var(--t-resp) var(--ease-cayla);
 }
 /* `--kc` lo pone la envoltura por su `data-tono` (globals.css) y se desliza al cambiar: el tinte y el filo lo siguen solos. */
 .kpi-vidrio-envoltura:not([data-tono="taupe"]) > .kpi-vidrio {
@@ -74,7 +74,7 @@
   color: var(--color-tinta);
   text-decoration: none;
   white-space: nowrap;
-  transition: border-color 200ms var(--ease-cayla);
+  transition: border-color var(--t-resp) var(--ease-cayla);
 }
 .docs-sunat__punto {
   color: color-mix(in srgb, var(--color-tinta) 50%, transparent); /* contraste: no aplica — es un separador decorativo (aria-hidden), no un texto que se lee */

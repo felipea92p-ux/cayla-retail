@@ -23,9 +23,9 @@
 }
 .fin-donut-tramo {
   cursor: pointer;
-  transition: opacity 0.2s var(--ease-cayla);
-  animation: fin-donut-entra 0.5s var(--ease-cayla) backwards;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  transition: opacity var(--t-cambio) var(--ease-cayla);
+  animation: fin-donut-entra var(--t-hoja) var(--ease-cayla) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
 }
 .fin-donut[data-hay] .fin-donut-tramo:not([data-en]) {
   opacity: 0.3;

@@ -259,7 +259,7 @@ export function AbrirConteo({
   return (
     <section data-guia="conteo.abrir" className="card-cayla @container" aria-labelledby={idTitulo}>
       <div className="grid @[46rem]:grid-cols-[minmax(0,1fr)_19.5rem]">
-        <div inert={abriendo} className={`min-w-0 space-y-7 p-5 transition-opacity duration-200 @[46rem]:p-8 ${abriendo ? "opacity-60" : ""}`}>
+        <div inert={abriendo} className={`min-w-0 space-y-7 p-5 transition-opacity duration-(--t-cambio) @[46rem]:p-8 ${abriendo ? "opacity-60" : ""}`}>
           <div className="space-y-1">
             <TituloSeccion id={idTitulo}>Abrir un conteo</TituloSeccion>
             <p className="text-sm text-taupe">
@@ -319,7 +319,7 @@ export function AbrirConteo({
             {/* Se despliega dentro de la misma pregunta (sin lista flotante, ADR-0185). Cerrada, `inert`: ni se enfoca ni se lee. */}
             <div
               inert={queCuento !== "categoria"}
-              className={`grid transition-[grid-template-rows] duration-[340ms] ease-cayla ${queCuento === "categoria" ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+              className={`grid transition-[grid-template-rows] duration-(--t-hoja) ease-cayla ${queCuento === "categoria" ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
             >
               <div data-guia="conteo.categorias" className="min-h-0 overflow-hidden">
                 <ElegirCategoria
@@ -334,7 +334,7 @@ export function AbrirConteo({
             {/* «Por prenda»: el mismo despliegue dentro de la pregunta, también `inert` mientras está cerrado. */}
             <div
               inert={queCuento !== "prendas"}
-              className={`grid transition-[grid-template-rows] duration-[340ms] ease-cayla ${queCuento === "prendas" ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+              className={`grid transition-[grid-template-rows] duration-(--t-hoja) ease-cayla ${queCuento === "prendas" ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
             >
               <div data-guia="conteo.prendas" className="min-h-0 overflow-hidden">
                 <ElegirPrendas
@@ -532,17 +532,17 @@ function TarjetasOpcion<T extends string>({
             disabled={deshabilitado}
             onClick={() => onValor(o.valor)}
             onKeyDown={(e) => alTeclado(e, i)}
-            className={`relative flex min-h-28 flex-col items-start rounded-lg border px-3.5 py-3.5 text-left transition-[border-color,background-color,box-shadow] duration-200 ease-cayla focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta/60 disabled:cursor-default @[30rem]:px-4 ${
+            className={`relative flex min-h-28 flex-col items-start rounded-lg border px-3.5 py-3.5 text-left transition-[border-color,background-color,box-shadow] duration-(--t-resp) ease-cayla focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta/60 disabled:cursor-default @[30rem]:px-4 ${
               activa ? "border-tinta vd-marca shadow-[inset_0_0_0_1px_var(--color-tinta)]" : "border-sand bg-papel hover:border-taupe/45"
             }`}
           >
-            <span className={`mb-2 transition-colors duration-200 ${activa ? "text-tinta" : "text-taupe"}`}>{o.icono}</span>
+            <span className={`mb-2 transition-colors duration-(--t-resp) ${activa ? "text-tinta" : "text-taupe"}`}>{o.icono}</span>
             <span className="block text-sm font-medium text-tinta">{o.titulo}</span>
             <span className="block text-sm text-tinta-60">{o.linea}</span>
             {o.cifra && <span className="block text-sm text-taupe">{o.cifra}</span>}
             <span
               aria-hidden
-              className={`absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-tinta text-crema transition-[opacity,transform] duration-200 ease-cayla ${
+              className={`absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-tinta text-crema transition-[opacity,transform] duration-(--t-cambio) ease-cayla ${
                 activa ? "scale-100 opacity-100" : "scale-[0.6] opacity-0"
               }`}
             >
@@ -621,7 +621,7 @@ function ElegirCategoria({
               tabIndex={(elegida === -1 ? i === 0 : activa) ? 0 : -1}
               onClick={() => onValor(c.id)}
               onKeyDown={(e) => alTeclado(e, i)}
-              className={`inline-flex items-baseline gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors duration-150 ease-cayla focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta/60 ${
+              className={`inline-flex items-baseline gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors duration-(--t-resp) ease-cayla focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta/60 ${
                 activa ? "border-tinta bg-tinta text-crema" : `border-sand bg-papel hover:border-taupe/45 ${cifraDe && cifraDe(c.id) === 0 ? "text-tinta/55" : "text-tinta"}`
               }`}
             >

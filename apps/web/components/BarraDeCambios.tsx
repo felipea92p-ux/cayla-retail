@@ -45,7 +45,7 @@ export function BarraDeCambios({
   onDescartar: () => void;
   onRecargar: () => void;
 }) {
-  // Mientras la barra baja (240 ms) conserva la última cifra: «Tienes 0 cambios sin guardar» no debe verse al irse.
+  // Mientras la barra baja (`--t-cambio`) conserva la última cifra: «Tienes 0 cambios sin guardar» no debe verse al irse.
   const [ultima, setUltima] = useState(cantidad);
   if (cantidad > 0 && cantidad !== ultima) setUltima(cantidad);
   const cifra = cantidad > 0 ? cantidad : ultima;

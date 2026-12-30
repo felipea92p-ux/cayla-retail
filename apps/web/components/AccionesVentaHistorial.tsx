@@ -71,7 +71,7 @@ export function AccionesVenta({ fila, contexto }: { fila: FilaHistorial; context
             <Link
               key={a.clave}
               href={a.href}
-              className={`flex min-h-[74px] flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-sm font-medium ring-1 transition-shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo ${
+              className={`flex min-h-[74px] flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-sm font-medium ring-1 transition-shadow duration-(--t-cambio) focus-visible:outline focus-visible:outline-2 focus-visible:outline-rojo ${
                 a.destacada ? "bg-tinta text-crema ring-tinta hover:ring-2" : a.peligro ? "bg-papel text-rojo-profundo ring-tinta/[0.07] hover:ring-rojo/60" : "bg-papel text-tinta ring-tinta/[0.07] hover:ring-taupe"
               }`}
             >

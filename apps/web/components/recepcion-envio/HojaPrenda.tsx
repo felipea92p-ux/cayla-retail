@@ -811,7 +811,7 @@ export function HojaPrenda({
                 </div>
                 {quienRecibe}
                 {/* La entrada sin `fill-mode: both`, como el paso de Nuevo producto: no le deja un `transform` puesto al contenedor, que correría las listas de sus combos. */}
-                <div key={paso} ref={pasoDeLaHoja} className="space-y-4 [animation:cayla-revelar_240ms_var(--ease-cayla)]">
+                <div key={paso} ref={pasoDeLaHoja} className="space-y-4 [animation:cayla-revelar_var(--t-cambio)_var(--ease-cayla)]">
                   <TituloSeccion>{pasoAbierto.titulo}</TituloSeccion>
 
                   {paso === 1 && (

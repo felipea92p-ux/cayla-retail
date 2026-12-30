@@ -1,6 +1,6 @@
 # Radar de innovación
 
-**Último refresco:** 2026-12-21 · **Próximo:** 2026-12-28 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
+**Último refresco:** 2026-12-28 · **Próximo:** 2027-01-04 (cada lunes, con la rutina semanal; con más de 14 días, `/innovar` avisa)
 
 El radar es la memoria de «lo último» que usa `/innovar` (ADR-0651): lo que salió en el stack del ERP y lo que hacen hoy los mejores, cada cosa
 con su fuente, su fecha y un anillo que dice qué tan lista está **para CAYLA** (3 tiendas + 1 taller), no para el mundo en general. Existe para
@@ -31,6 +31,56 @@ propuesta concreta, con su escenario de negocio, la arma `/innovar` y la decide 
 `.claude/skills/innovar/referencia/radar.md`. Cada refresco agrega su sección al tope del registro de abajo.
 
 ## Registro de cambios
+
+### 2026-12-28
+Refresco semanal (rutina del lunes, semana de fiestas): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-12-21, más una mirada
+de solo lectura a Vercel y Supabase. Sin cambios de versión en el repo desde el 2026-12-21 (`next` 16.5.2, `vite` 8.1.5, `pnpm` 12.4.1).
+
+- **Avisos de seguridad que tocan versiones del repo:**
+  - nuevo: **GHSA-jg5c-8mvg-5wph** (crítico) en **pnpm 12.0.0–12.9.x**: con una versión armada en el manifiesto de una dependencia, pnpm escribe
+    fuera del almacén virtual global. Toca al `pnpm@12.4.1` del repo, pero **solo se dispara con `enable-global-virtual-store` encendido**, y el
+    repo no lo enciende. Lo arregla pnpm **12.10.0** (hoy 12.31.0): cambiar `packageManager`. Confirmado en la base de avisos de npm el 2026-12-28
+    (la API de avisos de GitHub respondió 403).
+  - `pnpm audit` pasa de 2 · 6 · 16 · 3 a **3 · 6 · 15 · 3** (crítico, altos, moderados, bajos), todo en desarrollo o build. Sigue pendiente el
+    crítico de vite 8.1.5 (GHSA-p4f5-76q4-ffq7, arreglo 8.1.7) de la semana pasada. Next 16.5.2: sin avisos nuevos después del 15-dic.
+- **Stack** (60 entradas: ADOPTAR 19 · PROBAR 22 · EVALUAR 16 · ESPERAR 3):
+  - nuevo: **pnpm ≥ 12.10 por el aviso crítico del almacén virtual global** (ADOPTAR).
+  - nuevo: **Adaptive Dark Mode de Safari 27.3: declarar `color-scheme`** (ADOPTAR): Safari oscurece por su cuenta las páginas claras que no declaran
+    `color-scheme`; el ERP no lo declara en claro, y la boleta y el color de una prenda no deben oscurecerse (ADR-0336). Falta confirmar si viene
+    encendido por defecto.
+  - nuevo: **Segundo factor obligatorio en Vercel desde el 2027-01-20** (ADOPTAR; fuente secundaria): no rompe el CI (el vigía usa el Deploy Hook),
+    sí el panel, el CLI y el conector de cada persona sin segundo factor.
+  - ↑ **Temporal**, de EVALUAR a PROBAR: Safari 27.3 (estable el 2026-12-14) lo trae y ya está en los tres motores.
+  - salió: **Optimizador de imágenes en modo seguro** (EVALUAR; en Vercel no protege nada que el repo exponga), **View Transitions entre documentos**
+    (ESPERAR; el ERP navega como SPA y ya tiene `<ViewTransition>`) y **Passkeys en Supabase Auth** (EVALUAR; sin novedad desde mayo y atado al
+    login compartido con Dynamic), por el tope de 60.
+  - Corregidos, mismo anillo: salidas estructuradas de Claude (los modelos 5.6 del 2026-12-21 traen un `stop_reason` nuevo cuando el esquema no se
+    cumple: tratarlo antes de subir; el repo usa 5.5); TypeScript 7.1 (typescript-eslint 8.77 sigue pidiendo `<6.1`; Knip no depende de la API de
+    TypeScript, el radar anterior se equivocaba); Navigation API (`closedby` en `<dialog>` en Safari 27.3); MCP. Versiones al día: vite 8.4.6, CLI
+    de Supabase 3.8.0, pnpm 12.31.0, knip 6.59.0, Oxlint 1.100.0, Biome 2.6.12, AI SDK 7.1.21. Postgres 18 sigue sin estar en Supabase hospedado y las
+    llaves `anon`/`service_role` se retiran «a inicios de 2027», sin día (documentación de Supabase, consultada 2026-12-28).
+- **Referentes** (53 patrones: ADOPTAR 20 · PROBAR 22 · EVALUAR 10 · ESPERAR 1): ninguno entró, subió, bajó ni salió.
+  - **50 · Código de producto SUNAT**, lo de más peso, sigue en ADOPTAR: varios PSE y una revista contable dicen que el **rechazo por código de
+    producto pasó del 1-ene-2027 al 1-ene-2028** con una actualización de diciembre de las reglas de validación. Solo fuentes secundarias (no se
+    encontró el texto de SUNAT): preguntarle a Lucode qué fecha aplica antes del 1-ene. Si se confirma, el próximo refresco lo baja a PROBAR.
+  - **25:** la regla de 2027 de **una nota de crédito por comprobante** sigue en pie para el 1-ene-2027 (página de SUNAT modificada el 14-dic); no se
+    postergó.
+  - Corregidos, mismo anillo: 2 (Odoo 20 sugiere el mín/máx por demanda), 43 (Vercel saca las investigaciones con IA de Observability Plus para
+    equipos nuevos desde el 22-dic) y 53 (sin Edition Winter '27 al 28-dic).
+- **Lo que se vio en producción** (últimos 7 días, solo lectura):
+  - **Tienda (Vercel):** los fallos por leer la hora durante el prerender bajan a **unos seis mil en la semana** (unos cinco mil cien en la ficha de
+    prenda, unos novecientos en «arma tu look»), más unos cientos de `use cache` rechazados al terminar el prerender y unas decenas de tiempos
+    agotados del probador. Baja con el tráfico de fiestas, no por una versión: `ensureStatic` sigue en ADOPTAR y ninguna novedad de la semana los
+    arregla sola.
+  - **ERP (Vercel):** lo más frecuente son tiempos agotados de la base en Finanzas ▸ Resumen (unas 25 veces) y, nuevo desde el 23-dic, la foto de
+    catálogo con IA rechazada por el proveedor por falta de saldo (unas 20 veces; la pantalla sube la foto real, como pide el principio 9). Siguen la
+    tarea diaria de empresas por el permiso de función que le falta, el vigía de invariantes (una regla leve y algún tiempo agotado) y un par de tiempos
+    agotados hacia el PSE. Son arreglos del ERP o de la cuenta, no del radar.
+  - **ERP y tienda (Sentry):** no se pudo mirar: el conector pidió volver a iniciar sesión.
+  - **Configuración:** Node 24.x, Fluid compute encendido y región `gru1` en el ERP y la tienda; Postgres 17.6 en producción.
+  - Ninguna propuesta del tablero de innovación pasa a `vencida`: ninguna dependía de Temporal ni de las tres entradas que salieron.
+- **Límites:** desde esta sesión no abrieron webkit.org, vercel.com, supabase.com, nextjs.org, postgresql.org, nubefact.com ni ecovis-info.com.pe, y la
+  API de avisos de GitHub respondió 403; lo de ahí viene del buscador o de las páginas públicas de github.com, y está marcado en cada entrada.
 
 ### 2026-12-21
 Refresco semanal (rutina del lunes): dos investigaciones en paralelo limitadas a lo publicado desde el 2026-12-07 (la rutina del 2026-12-14 no dejó

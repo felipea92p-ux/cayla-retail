@@ -39,7 +39,7 @@ function Salida({ href, icono, titulo, detalle, principal = false }: { href?: st
   );
   const clase = `flex w-full items-center gap-3 rounded-xl border bg-papel px-3.5 py-3 text-left ${principal ? "border-tinta" : "border-sand"}`;
   return href ? (
-    <Link href={href} className={`${clase} transition-colors duration-200 hover:border-taupe`}>
+    <Link href={href} className={`${clase} transition-colors duration-(--t-resp) hover:border-taupe`}>
       {cuerpo}
     </Link>
   ) : (

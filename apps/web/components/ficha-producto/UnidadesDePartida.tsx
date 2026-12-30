@@ -22,10 +22,10 @@ import type { ContextoFicha } from "./piezas";
 /** Los dos pasos de arriba. El 1.º se llena cuando ya se eligió lo que llegó; el 2.º dice «Unidades de partida» o «Cómo nace». */
 export function PasosDeAgregar({ primero, segundo, hechoPrimero }: { primero: string; segundo: string; hechoPrimero: boolean }) {
   const paso = (n: number, texto: string, hecho: boolean, ahora: boolean) => (
-    <li className={`flex items-center gap-2 text-sm font-medium transition-colors duration-300 ease-cayla ${ahora || hecho ? "text-tinta" : "text-tinta/50"}`}>
+    <li className={`flex items-center gap-2 text-sm font-medium transition-colors duration-(--t-resp) ease-cayla ${ahora || hecho ? "text-tinta" : "text-tinta/50"}`}>
       <span
         aria-hidden
-        className={`grid h-6 w-6 flex-none place-items-center rounded-full border text-xs font-semibold transition-[background-color,border-color,color] duration-300 ease-cayla ${
+        className={`grid h-6 w-6 flex-none place-items-center rounded-full border text-xs font-semibold transition-[background-color,border-color,color] duration-(--t-resp) ease-cayla ${
           hecho ? "border-verde bg-verde text-crema-fija" : ahora ? "border-tinta" : "border-borde-control"
         }`}
       >
@@ -38,7 +38,7 @@ export function PasosDeAgregar({ primero, segundo, hechoPrimero }: { primero: st
     <ol className="flex items-center gap-3" aria-label="Pasos">
       {paso(1, primero, hechoPrimero, !hechoPrimero)}
       <span /* beige-fijo: línea entre dos puntos, no es superficie */ aria-hidden className="relative h-px flex-1 bg-sand">
-        <span className={`absolute inset-0 origin-left bg-verde transition-transform duration-500 ease-cayla motion-reduce:transition-none ${hechoPrimero ? "scale-x-100" : "scale-x-0"}`} />
+        <span className={`absolute inset-0 origin-left bg-verde transition-transform duration-(--t-momento) ease-cayla motion-reduce:transition-none ${hechoPrimero ? "scale-x-100" : "scale-x-0"}`} />
       </span>
       {paso(2, segundo, false, hechoPrimero)}
     </ol>

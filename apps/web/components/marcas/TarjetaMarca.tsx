@@ -82,7 +82,7 @@ export function TarjetaMarca({
 
   return (
     <li
-      className={`tarjeta-marca marca-entra rounded-2xl border border-sand bg-crema p-3.5 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-px hover:border-tinta/30 hover:bg-papel motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${destello ? "marca-destello" : ""} ${saliendo ? "marca-sale" : ""}`}
+      className={`tarjeta-marca marca-entra rounded-2xl border border-sand bg-crema p-3.5 transition-[background-color,border-color,transform] duration-(--t-cambio) hover:-translate-y-px hover:border-tinta/30 hover:bg-papel motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${destello ? "marca-destello" : ""} ${saliendo ? "marca-sale" : ""}`}
       style={{ "--i": Math.min(indice, 11) } as CSSProperties}
       data-marca={m.id}
       data-guia="marcas.tarjeta"

@@ -5,7 +5,7 @@ import { Flashlight, FlashlightOff } from "lucide-react";
 
 /** El botón redondo que va sobre el video de una cámara: crema translúcido, 44 px. */
 export const BOTON_SOBRE_VIDEO =
-  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-200 ease-cayla hover:bg-crema/25 active:scale-95";
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-crema/15 text-crema backdrop-blur-md transition-[background-color,transform] duration-(--t-cambio) ease-cayla hover:bg-crema/25 active:scale-95";
 
 /**
  * La linterna del teléfono, para leer una etiqueta en un almacén oscuro. Solo existe en algunos teléfonos: donde no, el botón no

@@ -12,7 +12,7 @@
      miente. Con la ruta en columna (la página bajo 600 px) tampoco: el paso abierto ya está debajo.
 
    Solo cambia el MATERIAL: qué dice cada paso, su color (verde lo hecho, ámbar lo que toca, rojo solo un problema) y qué abre no se tocan.
-   Movimiento (ADR-0136): el pico se desliza al paso nuevo (300 ms, `--ease-cayla`, sin rebote ni bucle); nada más se mueve, y con
+   Movimiento (ADR-0136): el pico se desliza al paso nuevo (`--t-cambio`, `--ease-cayla`, sin rebote ni bucle); nada más se mueve, y con
    `prefers-reduced-motion` salta.
 
    Sin capa, después de orden-pagina.css (que vive en `components`): le gana sin subir la especificidad. Solo recetas de recetas.css; el
@@ -116,7 +116,7 @@
   border-top: 1px solid var(--op-paso-borde);
   background: var(--placa-paso-pico);
   pointer-events: none;
-  transition: translate 300ms var(--ease-cayla);
+  transition: translate var(--t-cambio) var(--ease-cayla);
 }
 @container op (min-width: 600px) {
   .op-paso[data-pico="si"]::before {

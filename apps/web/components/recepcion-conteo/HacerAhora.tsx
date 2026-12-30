@@ -8,6 +8,7 @@ import { Boton } from "@/components/ui/campos";
 import { AvisoCostoAtipico } from "@/components/AvisoCostoAtipico";
 import { PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
+import type { CampoDeGuia } from "@/lib/guia-campos";
 import { HojaPrendaBajoDemanda } from "./hojas-bajo-demanda";
 import type { PrendaAnterior } from "@/lib/recepcion-igual-que-anterior";
 import type { ControlResponsable } from "@/lib/useResponsable";
@@ -22,7 +23,6 @@ import {
   cambiosDeVentaDe,
   costoInicialDePrenda,
   costosDeHacerAhora,
-  costosConCatalogo,
   costoDeCatalogo,
   costoComoTexto,
   costosSinGuardar,
@@ -57,7 +57,9 @@ import { DuenoDeLoQueEntra } from "./DuenoDeLoQueEntra";
 import { hayQueElegirDueno, type EmpresaElegible } from "@/lib/dueno-reglas";
 import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import { enfocarCosto, enfocarPrecio, type CostoDePrenda } from "./PrecioDePrenda";
-import { PreciosDeVenta } from "./PreciosDeVenta";
+import { PreciosDeVenta, type CostoYPrecioDe } from "./PreciosDeVenta";
+import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioYaEscritoAqui, quedoComoRegalo } from "@/lib/costo-y-precio-al-recibir";
+import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
 import { useReferenciasDeCosto } from "./useReferenciasDeCosto";
 import { dudaDeCosto, montosConfirmados } from "@/lib/referencia-de-costo";
 import { usePreciosDeVenta } from "./usePreciosDeVenta";
@@ -98,7 +100,6 @@ export function HacerAhora({
   soloSede = false,
   sinAviso = false,
   nProveedores = 1,
-  veDinero = true,
   onPrendaVista,
   onCategoriaCambiada,
   onListo,
@@ -117,11 +118,10 @@ export function HacerAhora({
   onRecordar?: (p: PrendaAnterior) => void;
   /** Una terminal (ADR-0531): el precio de venta vale solo en su sede; no se ofrece «Todas las sedes». */
   soloSede?: boolean;
-  /** El envío llegó sin aviso: lo de fuera de la guía no trae costo de ninguna orden, y solo lo escribe quien ve el dinero de Compras (`veDinero`). */
+  /** El envío llegó sin aviso: lo de fuera de la guía no trae costo de ninguna orden. */
   sinAviso?: boolean;
   /** Cuántos proveedores trae el envío: con dos o más, lo de fuera de la guía dice de cuál es (`proveedorDeLaHoja`). */
   nProveedores?: number;
-  veDinero?: boolean;
   /** Recuerda una prenda ya leída (con sus tallas y colores), para no volver a buscarla. */
   onPrendaVista: (p: PrendaRecepcion) => void;
   /** El modelo pasó a otra línea: esta hoja se queda vieja, y el padre relee el envío y sigue con él. `crear`: la persona pidió crear la prenda. */
@@ -156,17 +156,20 @@ export function HacerAhora({
   const aplicados = useRef<(CambioDePrecio & { productoId: string })[]>([]);
   const sede = detalle.sede?.nombre ?? "esta sede";
   const sedeId = detalle.sede?.id ?? null;
-  // El costo de compra de cada prenda que se identifica aquí (ADR-0519, Felipe 2026-10-27): como en el cierre, lo ve y lo corrige quien recibe;
-  // en un envío sin aviso, lo de fuera de la guía solo quien ve el dinero de Compras. `costosEscritos` trae solo lo que la persona tocó; lo demás
-  // sale con el costo que la prenda ya tenía en el conteo, o el de su línea.
-  const editaCosto = !(sinAviso && !linea?.linea && !veDinero);
+  // El costo de compra de cada prenda que se identifica aquí (ADR-0519, Felipe 2026-10-27): como en el cierre, lo ve y lo escribe quien recibe.
+  // `costosEscritos` trae solo lo que la persona tocó; lo demás sale con el costo que la prenda ya tenía en el conteo, o el de su línea. Sin ninguno, la
+  // caja va vacía con lo que costó antes al lado (Felipe 2026-12-29); ya no llega con el del catálogo puesto.
   const [costosEscritos, setCostosEscritos] = useState<Record<string, string>>({});
   const descripcionNueva = item.tipo === "crear" ? item.pendiente.descripcion : null;
-  const costoInicial = (productoId: string) => costoInicialDePrenda(linea, productoId, descripcionNueva);
-  // Sin costo en el conteo ni en la línea, el campo trae el que la prenda ya tiene en el catálogo, como el precio trae el de hoy (Felipe 2026-11-07).
-  const deCatalogo = (productoId: string) => costoDeCatalogo(prendas.get(productoId));
-  /** Lo que dice el campo sin tocarlo: contra esto se mide si la persona cambió el costo (y se le pide confirmar). */
-  const costoDeFabrica = (productoId: string) => costoInicial(productoId) || costoComoTexto(deCatalogo(productoId));
+  // Lo que se cerró como regalo de fuera de la guía entra a S/ 0: no se pide su costo y la duda de «sin costo» ya está contestada.
+  const regalo = quedoComoRegalo(linea, detalle.diferencias);
+  // Un 0 es «no se sabe», no un costo.
+  const costoInicial = (productoId: string) => {
+    const texto = costoInicialDePrenda(linea, productoId, descripcionNueva);
+    return leerCostoCierre(texto).valor ? texto : "";
+  };
+  /** Contra esto se mide si el costo cambió (y se pide confirmar): el de esta compra o, si no lo hay, el que la prenda tiene hoy. */
+  const costoDeHoy = (productoId: string) => costoInicial(productoId) || costoComoTexto(costoDeCatalogo(prendas.get(productoId)));
   // ADR-0668 (A4): un costo dudoso se confirma por su monto antes de guardar; mientras tanto, no hay precio sugerido.
   // Como la base: se compara con el anterior de las tallas y colores que ENTRAN (lo separado con cantidad); sin nada separado todavía, con
   // todas las de la prenda.
@@ -176,7 +179,6 @@ export function HacerAhora({
   };
   const { refs, falla: sinReferencia } = useReferenciasDeCosto(
     { variantes: [...prendas.values()].flatMap((p) => p.variantes.map((v) => v.id)), categorias: linea?.categoria?.id ? [linea.categoria.id] : [], lineasDelEnvio: linea?.linea ? [linea.linea.id] : [] },
-    editaCosto,
   );
   const [confirmados, setConfirmados] = useState<Record<string, number>>({});
   /** La duda que el costo de esta prenda todavía tiene (la que la persona ya confirmó por su monto no cuenta). */
@@ -186,22 +188,48 @@ export function HacerAhora({
     const duda = dudaDeCosto(monto, refs, { varianteIds: varianteIdsDe(productoId, s), categoriaId: linea?.categoria?.id ?? null, lineaId: linea?.linea?.id ?? null });
     return duda && confirmados[productoId] !== monto ? duda : null;
   };
-  const costoDe = editaCosto
-    ? (productoId: string): CostoDePrenda => {
-        const deFabrica = costoDeFabrica(productoId);
-        const valor = Object.hasOwn(costosEscritos, productoId) ? (costosEscritos[productoId] ?? "") : deFabrica;
-        return {
-          valor,
-          deLaLinea: deFabrica,
-          antes: deFabrica,
-          problema: valor.trim() ? leerCostoCierre(valor).problema : null,
-          duda: dudaSinConfirmar(productoId, valor.trim() ? valor : deFabrica),
-          onConfirmar: (monto) => setConfirmados((c) => ({ ...c, [productoId]: monto })),
-          sinReferencia,
-        };
-      }
-    : undefined;
+  const costoDe = (productoId: string): CostoDePrenda => {
+    const inicial = costoInicial(productoId);
+    const valor = costosEscritos[productoId] ?? inicial;
+    return {
+      valor,
+      deLaLinea: inicial,
+      antes: inicial,
+      problema: leerCostoCierre(valor).problema,
+      duda: dudaSinConfirmar(productoId, valor),
+      onConfirmar: (monto) => setConfirmados((c) => ({ ...c, [productoId]: monto })),
+      sinReferencia,
+    };
+  };
+  // Las prendas creadas en esta hoja: su precio se acaba de escribir, no se pregunta de nuevo.
+  const [creadasAqui, setCreadasAqui] = useState<ReadonlySet<string>>(() => new Set());
   const cambiarCosto = (productoId: string, valor: string) => setCostosEscritos((c) => ({ ...c, [productoId]: valor }));
+  /** Lo que comparten las dos hojas donde se escribe el costo y el precio de lo que entra. */
+  const costoYPrecio: CostoYPrecioDe = {
+    sede,
+    soloSede,
+    sedeId,
+    precios,
+    costoDe,
+    deAntes: (productoId, ultima) => (sinReferencia ? null : ultima.leida && refs ? costoDeAntes(ultima.compra, varianteIdsDe(productoId), refs) : undefined),
+    precioYaEscrito: (productoId) =>
+      precioYaEscritoAqui({ creadaAqui: creadasAqui.has(productoId), vieneDeCorregir: false, costoDeEsteEnvio: linea?.conteo?.costosPrendas[productoId] != null }),
+    onCosto: cambiarCosto,
+    regalo,
+  };
+  const camposDeCostoYPrecio = (entran: readonly { productoId: string; nombre: string | null; codigo: string | null }[]) =>
+    camposDeLoQueEntra(
+      entran.map((p) => {
+        const c = costoDe(p.productoId);
+        return {
+          productoId: p.productoId,
+          nombre: p.nombre ?? p.codigo ?? "la prenda",
+          costo: faltaDelCosto(c.valor, !!c.duda),
+          precio: faltaDelPrecio(precios.ventas[p.productoId], costoYPrecio.precioYaEscrito(p.productoId)),
+        };
+      }),
+      regalo,
+    );
   const [porConfirmar, setPorConfirmar] = useState<{ cambios: CambioDePrecio[]; separado: Separado } | null>(null);
   const categoria = linea?.categoria ?? null;
   // La de la línea, o «Sin marca» (ADR-0393, 2026-10-14): una línea sin marca también se termina.
@@ -276,7 +304,7 @@ export function HacerAhora({
   async function pedirGuardar(s: Separado) {
     // Un costo o un precio escrito mal no se ignora: el motivo ya está junto al campo (`PrecioDePrenda`, siempre a la vista al escribir mal) y
     // aquí solo se lleva el cursor. El costo primero: su campo va antes que el precio.
-    const malCosto = costosDeHacerAhora(s.prendas, costosEscritos, costoDeFabrica).problemas;
+    const malCosto = costosDeHacerAhora(s.prendas, costosEscritos, costoDeHoy).problemas;
     if (malCosto.length > 0) {
       enfocarCosto(malCosto[0].productoId);
       return;
@@ -288,7 +316,7 @@ export function HacerAhora({
       enfocarPrecio(mal[0].productoId);
       return;
     }
-    const cambiosCosto = costosDeHacerAhora(s.prendas, costosEscritos, costoDeFabrica).cambios;
+    const cambiosCosto = costosDeHacerAhora(s.prendas, costosEscritos, costoDeHoy).cambios;
     const cambiosVenta = cambiosDeVentaDe(s.prendas, precios.ventas);
     if (cambiosCosto.length === 0 && cambiosVenta.length === 0) {
       void guardar(s);
@@ -324,8 +352,7 @@ export function HacerAhora({
   }
 
   /** ADR-0668 (A4): la primera prenda de lo separado cuyo costo tiene una duda sin confirmar (con las tallas que entran). */
-  const prendaEnDuda = (s: Separado) =>
-    costoDe ? s.prendas.find((p) => { const c = costoDe(p.productoId); return dudaSinConfirmar(p.productoId, c.valor.trim() ? c.valor : c.deLaLinea, s); }) : undefined;
+  const prendaEnDuda = (s: Separado) => s.prendas.find((p) => dudaSinConfirmar(p.productoId, costoDe(p.productoId).valor, s));
   /** Con un costo dudoso sin confirmar no se guarda: el motivo y el cursor van a ese costo. */
   function frenaPorDuda(s: Separado): boolean {
     const enDuda = prendaEnDuda(s);
@@ -357,9 +384,9 @@ export function HacerAhora({
       }
     }
     // El costo de las prendas que se identifican ahora viaja con lo separado y entra con ellas (todo o nada, en la misma llamada).
-    // Lo que se manda incluye el costo de catálogo que el campo mostraba (`costosConCatalogo`); lo que se confirma sigue siendo solo lo que la persona cambió.
-    const { cambios: cambiosCosto } = costosDeHacerAhora(s.prendas, costosEscritos, costoDeFabrica);
-    const { costos } = costosDeHacerAhora(s.prendas, editaCosto ? costosConCatalogo(s.prendas, costosEscritos, costoInicial, deCatalogo) : costosEscritos, costoInicial);
+    // Se manda todo lo escrito que esta compra no traía, también lo que «costó igual»; se confirma solo lo que cambia el costo de hoy.
+    const { cambios: cambiosCosto } = costosDeHacerAhora(s.prendas, costosEscritos, costoDeHoy);
+    const { costos } = costosDeHacerAhora(s.prendas, costosEscritos, costoInicial);
     const { resuelto, error: e } = await resolverPendiente(
       argsResolverPendiente({
         despachoId: detalle.id,
@@ -367,7 +394,7 @@ export function HacerAhora({
         pendienteId,
         separado: s,
         costos,
-        confirmaCosto,
+        confirmaCosto: confirmaCosto || regalo,
         confirmaMontos: montosConfirmados([...Object.values(confirmados), ...montosDelAviso]),
         token,
       }),
@@ -469,7 +496,7 @@ export function HacerAhora({
             costos={atipicosPorLinea(atipicos.costos)}
             pie={
               // Si lo que se ve raro es el costo que se acaba de escribir, se dice así; si no, es el con el que se cerró la línea.
-              costosDeHacerAhora(atipicos.separado.prendas, costosEscritos, costoDeFabrica).cambios.length > 0
+              costosDeHacerAhora(atipicos.separado.prendas, costosEscritos, costoDeHoy).cambios.length > 0
                 ? "El costo que escribiste no se parece al que tiene la prenda hoy. Si está bien, confírmalo: el costo de la prenda se promedia con él."
                 : "El costo con el que se cerró esta línea no se parece al de la prenda. Si está bien, confírmalo: el costo de la prenda se promedia con él."
             }
@@ -501,7 +528,7 @@ export function HacerAhora({
           marca={marca}
           nombre={esProvisional(linea, descripcionNueva) ? null : descripcionNueva}
           cantidad={item.cantidad}
-          costo={costoDe ? costoInicialDePrenda(linea, "", descripcionNueva) : null}
+          costo={costoInicialDePrenda(linea, "", descripcionNueva)}
           precio={linea?.linea?.precioVentaSugerido ?? null}
           proveedorIds={linea?.proveedor ? [linea.proveedor.id] : []}
           comoCorregirMarca={sePuedeCambiarCategoria(item, linea) ? "Si es de esa marca, elígela arriba." : "Si la marca anotada está mal, reabre el conteo y corrígela."}
@@ -582,9 +609,12 @@ export function HacerAhora({
           vocabulario={catalogo?.vocabulario ?? null}
           responsable={responsable}
           // ADR-0641 act. 2026-11-11: el costo escrito junto al precio en la hoja llega puesto al campo de costo de esta prenda.
-          onCostoEscrito={editaCosto ? (productoId, costoTexto) => cambiarCosto(productoId, costoTexto) : undefined}
-          veCosto={editaCosto}
-          onListo={(prenda) => void alExistir(prenda)}
+          onCostoEscrito={cambiarCosto}
+          veCosto={!regalo}
+          onListo={(prenda) => {
+            setCreadasAqui((c) => new Set([...c, prenda.productoId]));
+            void alExistir(prenda);
+          }}
           anterior={anteriorDe?.(categoria.id) ?? null}
           onRecordar={onRecordar}
           onUsarExistente={async (productoId, nombre) => {
@@ -616,7 +646,14 @@ export function HacerAhora({
           error={error}
           onListo={tallasListas}
           onAbrirHoja={(modo, prenda, escritas) => setVista(modo === "agregar" && prenda ? { tipo: "agregar", prenda, original: vista.original, escritas } : { tipo: "prenda" })}
-          precioDe={item.tipo === "separar" ? undefined : (prenda) => <PreciosDeVenta prendas={[prenda]} sede={sede} soloSede={soloSede} sedeId={sedeId} precios={precios} costoDe={costoDe} onCosto={cambiarCosto} sinNombre />}
+          costoYPrecio={
+            item.tipo === "separar"
+              ? undefined
+              : {
+                  campos: (prenda) => camposDeCostoYPrecio([prenda]),
+                  dibujar: (prenda, guia) => <PreciosDeVenta prendas={[prenda]} entran={new Set([prenda.productoId])} guia={guia} sinNombre {...costoYPrecio} />,
+                }
+          }
           quitar={{ ids: quitables, onQuitar: quitarDelEnvio }}
           onCerrar={item.tipo === "separar" ? () => setVista({ tipo: "separar" }) : cerrar}
         />
@@ -644,12 +681,8 @@ export function HacerAhora({
           onPrendaVista(completa);
           setVista({ tipo: "tallas", prenda: completa, original: p });
         }}
-        sede={sede}
-        soloSede={soloSede}
-        sedeId={sedeId}
-        precios={precios}
-        costoDe={costoDe}
-        onCosto={cambiarCosto}
+        costoYPrecio={costoYPrecio}
+        camposDe={camposDeCostoYPrecio}
         dueno={dueno}
         onGuardar={() => void pedirGuardar(separado)}
         onCerrar={cerrar}
@@ -693,12 +726,8 @@ function SepararAhora({
   onCrearNueva,
   onSeparado,
   onTallas,
-  sede,
-  soloSede,
-  sedeId,
-  precios,
-  costoDe,
-  onCosto,
+  costoYPrecio,
+  camposDe,
   onGuardar,
   dueno,
   onCerrar,
@@ -714,17 +743,16 @@ function SepararAhora({
   onCrearNueva: (nueva: { cantidad: number; descripcion: string }) => void;
   onSeparado: (s: Separado) => void;
   onTallas: (p: PrendaSeparada) => void;
-  sede: string;
-  soloSede: boolean;
-  sedeId: string | null;
-  precios: ReturnType<typeof usePreciosDeVenta>;
-  costoDe?: (productoId: string) => CostoDePrenda;
-  onCosto: (productoId: string, valor: string) => void;
+  costoYPrecio: CostoYPrecioDe;
+  /** Los campos de la guía de las prendas que entran. */
+  camposDe: (entran: readonly PrendaSeparada[]) => CampoDeGuia[];
   onGuardar: () => void;
   dueno: { empresas: readonly EmpresaElegible[]; duenoId: string; onElegir: (id: string) => void } | null;
   onCerrar: () => void;
 }) {
   const total = totalSeparado(separado);
+  // Solo lo que lleva tallas entra al stock ahora; lo demás sigue pendiente y dirá su costo cuando entre.
+  const entran = separado.prendas.filter((p) => (p.variantes ?? []).some((v) => v.cantidad > 0));
   const campos = [
     {
       id: "separar-algo",
@@ -733,6 +761,7 @@ function SepararAhora({
       hecho: total > 0 && total <= item.cantidad,
       pendiente: total > item.cantidad ? `Solo quedan ${item.cantidad}: quita ${total - item.cantidad}.` : "Di al menos una prenda.",
     },
+    ...camposDe(entran),
   ];
   const guia = useGuiaCampos(campos);
   return (
@@ -760,7 +789,7 @@ function SepararAhora({
               onCrearNueva={onCrearNueva}
             />
           </div>
-          <PreciosDeVenta prendas={separado.prendas} sede={sede} soloSede={soloSede} sedeId={sedeId} precios={precios} costoDe={costoDe} onCosto={onCosto} />
+          <PreciosDeVenta prendas={separado.prendas} entran={new Set(entran.map((p) => p.productoId))} guia={guia} {...costoYPrecio} />
           {dueno && <DuenoDeLoQueEntra {...dueno} deshabilitado={guardando} />}
           {error && <Aviso tono="error" titulo="No se pudo guardar">{error}</Aviso>}
           <div className="pie-hoja-fijo">

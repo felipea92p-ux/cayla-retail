@@ -3,7 +3,7 @@
 @import "tw-animate-css";
 @import "./estilos/comprobantes-lista.css";
 @import "./estilos/comprobantes-detalle.css";
-@import "./estilos/comprobantes-registro.css";
+@import "./estilos/comprobantes-rebote.css";
 @import "./estilos/notas-credito.css";
 @import "./estilos/avisos.css";
 @import "./estilos/centro-avisos.css";
@@ -391,10 +391,10 @@
      sin `ease-*` explícito (la inmensa mayoría de los ~260 hover del sistema) usa esto.
      Antes tenía una curva propia, aproximada a mano y distinta de `--ease-cayla`
      (0.22,0.61,0.28,1 contra 0.32,0.72,0.24,1) — el mismo error que ADR-0038 evitó a
-     propósito para GSAP ("aproximar --ease-cayla a ojo"), colado acá en CSS puro. Mismo
-     valor que usa `.alza-cayla` de forma explícita más abajo (260ms + var(--ease-cayla)):
-     ahora es literal el mismo número, no una aproximación. */
-  --default-transition-duration: 260ms;
+     propósito para GSAP ("aproximar --ease-cayla a ojo"), colado acá en CSS puro. La
+     duración es `--t-resp`: casi todos son un color al pasar el mouse (Felipe 2026-12-29, los cuatro tiempos en todo el ERP; antes, 260 ms). Lo que se
+     mueve o se abre lo dice aparte con `duration-(--t-cambio)`. */
+  --default-transition-duration: var(--t-resp);
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0.24, 1);
 
   /* Sombras — antes desactivadas por brandbook. Reactivadas 2026-09-08 (ADR-0012)
@@ -608,7 +608,7 @@ body {
     font-weight: 500;
     line-height: 1.25;
     white-space: nowrap;
-    transition: background-color 150ms, border-color 150ms, color 150ms;
+    transition: background-color var(--t-resp), border-color var(--t-resp), color var(--t-resp);
   }
   .btn-cayla:disabled {
     cursor: not-allowed;
@@ -684,7 +684,7 @@ body {
     background-repeat: no-repeat;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    transition: background-size 300ms var(--ease-cayla), color 200ms var(--ease-cayla);
+    transition: background-size var(--t-cambio) var(--ease-cayla), color var(--t-resp) var(--ease-cayla);
   }
   /* El renglón cae 0,7 em bajo el centro: en una caja del alto de la letra (un enlace dentro de una frase, un `btn-cayla btn-enlace`)
      eso queda entre 1 y 1,5 px DEBAJO del borde, donde el navegador ya no pinta el fondo, y el subrayado no se veía (o se veía según en
@@ -719,7 +719,7 @@ body {
     font-weight: 600;
     color: var(--color-taupe);
     white-space: nowrap;
-    transition: background-color 150ms, border-color 150ms, color 150ms;
+    transition: background-color var(--t-resp), border-color var(--t-resp), color var(--t-resp);
   }
   @media (hover: hover) {
     .pildora-cayla:hover {
@@ -742,7 +742,7 @@ body {
     box-shadow: var(--hundido-sombra);
     border: 1px solid var(--color-borde-control);
     border-radius: var(--radius-md);
-    transition: border-color 150ms;
+    transition: border-color var(--t-resp);
   }
   /* Foco de la caja (ADR-0351). Un campo de texto con el cursor adentro enciende la caja entera (`:has`), no el `<input>`
      transparente de dentro; una caja que es su propio control (combo, input con la clase) se enciende por el anillo
@@ -777,7 +777,7 @@ body {
     box-shadow: var(--placa-luz), inset 0 0 0 1px var(--placa-borde);
   }
   .fila-cayla {
-    transition: background-color 150ms;
+    transition: background-color var(--t-resp);
   }
   .fila-cayla:nth-child(even of .fila-cayla) {
     background-color: var(--hundido-fondo);
@@ -803,8 +803,8 @@ body {
         una animación por fila, y abrir «Los demás modelos» del Resumen de Producción (670 filas) tardaba 1,6 s más solo en eso. Como es
         `backwards`, sin animación la fila ya está en su lugar: quieto se ve igual. Especificidad 0, como antes. */
   :where(:root:not([data-movimiento="quieto"]) .fila-cayla) {
-    animation: cayla-entrada 420ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--k-fila, 0) * 28ms);
+    animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--k-fila, 0) * 18ms);
   }
   :where(.fila-cayla:nth-child(2 of .fila-cayla)) { --k-fila: 1; }
   :where(.fila-cayla:nth-child(3 of .fila-cayla)) { --k-fila: 2; }
@@ -827,7 +827,7 @@ body {
     background-repeat: no-repeat;
     background-position: 0 50%;
     background-size: 2px 0;
-    transition: background-color 180ms var(--ease-cayla), background-size 220ms var(--ease-cayla);
+    transition: background-color var(--t-resp) var(--ease-cayla), background-size var(--t-cambio) var(--ease-cayla);
   }
   .fila-cayla:is(a, button, [role="button"], [role="link"], .cursor-pointer):not(.cmp-fila, .inline-block):is(:focus-visible, [aria-current="true"], [aria-current="page"]) {
     background-size: 2px calc(100% - 1.25rem);
@@ -855,7 +855,7 @@ body {
     opacity: 0;
     translate: -4px 0;
     pointer-events: none;
-    transition: opacity 200ms var(--ease-cayla), translate 200ms var(--ease-cayla), color 200ms;
+    transition: opacity var(--t-cambio) var(--ease-cayla), translate var(--t-cambio) var(--ease-cayla), color var(--t-resp);
   }
   .fila-cayla:is(a, button, [role="button"], [role="link"], .cursor-pointer):not(.cmp-fila, .inline-block):not(:has(.lucide-chevron-right)):is(:focus-visible, [aria-current="true"], [aria-current="page"])::after {
     opacity: 1;
@@ -1563,7 +1563,7 @@ body {
    RESPONDE a una acción de la persona O ACOMPAÑA LA LLEGADA a una
    pantalla con varias piezas, donde el ojo necesita un orden de lectura.
    Al llegar, lo que aparece entra ESCALONADO (`anim-entra`: cada pieza
-   sube 8 px y se asienta, ≤ 450 ms, con ≤ 40 ms de desfase entre una y
+   sube 8 px y se asienta, en `--t-hoja`, con 18 ms de desfase entre una y
    otra) y las cifras y trazos se «arman» UNA vez. Límites que no cambian:
    nunca en bucle, nunca decorativo, nunca sobre algo que la persona ya
    está usando (buscar o filtrar no re-anima toda la tabla), sin rebote, y
@@ -1639,7 +1639,7 @@ body {
 
 /* Salida de `cayla-revelar` (2026-09-15): un momento del ticket (cobro, descuento,
    espera) que se deja atrás se iba de un corte — la única entrada sin su salida. Más
-   corta que `cayla-salida` (160 vs 220ms) porque es contenido DENTRO de un panel que
+   corta que `cayla-salida` (100 contra 220 ms) porque es contenido DENTRO de un panel que
    no se mueve, no un panel que se va: alcanza con que se borre, no con que retroceda. */
 @keyframes cayla-revelar-salida {
   from { opacity: 1; transform: none; }
@@ -1661,7 +1661,7 @@ body {
    (`useBusquedaEnUrl` pone `data-buscando` en <html>), los resultados de antes se atenúan en vez de taparse con
    el loader: se siguen viendo, pero no pasan por la respuesta nueva. La página marca su zona con `data-resultados`. */
 [data-resultados] {
-  transition: opacity 200ms var(--ease-cayla);
+  transition: opacity var(--t-cambio) var(--ease-cayla);
 }
 html[data-buscando] [data-resultados] {
   opacity: 0.45;
@@ -1706,7 +1706,7 @@ html[data-buscando] [data-resultados] {
 }
 @layer components {
   .anim-globo {
-    animation: cayla-globo 240ms var(--ease-cayla) both;
+    animation: cayla-globo var(--t-cambio) var(--ease-cayla) both;
     transform-origin: top left;
   }
 }
@@ -1716,9 +1716,9 @@ html[data-buscando] [data-resultados] {
 @layer components {
   .alza-cayla {
     transition:
-      transform 260ms var(--ease-cayla),
-      box-shadow 260ms var(--ease-cayla),
-      border-color 260ms var(--ease-cayla);
+      transform var(--t-cambio) var(--ease-cayla),
+      box-shadow var(--t-cambio) var(--ease-cayla),
+      border-color var(--t-resp) var(--ease-cayla);
   }
   @media (hover: hover) {
     .alza-cayla:hover {
@@ -1786,15 +1786,15 @@ html[data-buscando] [data-resultados] {
   100% { left: 100%; opacity: 0; }
 }
 @layer components {
-  .anim-sube { animation: cayla-sube 850ms var(--ease-cayla) backwards; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
-  .hilo-dibuja { transform-origin: left; animation: cayla-dibuja-x 1.1s var(--ease-cayla) 250ms backwards; }
-  .hilo-vertical { transform-origin: top; animation: cayla-crece-y 1.8s var(--ease-cayla) 350ms backwards; }
+  .anim-sube { animation: cayla-sube var(--t-hoja) var(--ease-cayla) backwards; animation-delay: calc(var(--i, 0) * 18ms + 40ms); }
+  .hilo-dibuja { transform-origin: left; animation: cayla-dibuja-x var(--t-momento) var(--ease-cayla) 120ms backwards; }
+  .hilo-vertical { transform-origin: top; animation: cayla-crece-y var(--t-momento) var(--ease-cayla) backwards; }
   .hilo-corre { stroke-dasharray: 6 6; animation: cayla-hilo-corre 1.6s linear infinite; }
   .gira-lento { animation: cayla-giro 9s linear infinite; }
   .aguja-hilo { opacity: 0; animation: cayla-aguja 3.2s ease-in-out 1.8s infinite; }
-  .anim-pop { animation: cayla-pop 500ms var(--ease-cayla); }
+  .anim-pop { animation: cayla-pop var(--t-momento) var(--ease-cayla); }
   /* El tilde de un check que se traza (solo el último trazo del ícono: el círculo queda). */
-  .check-trazo path:last-child { stroke-dasharray: 24; animation: cayla-trazo 550ms var(--ease-cayla) backwards; animation-delay: var(--d, 700ms); }
+  .check-trazo path:last-child { stroke-dasharray: 24; animation: cayla-trazo var(--t-momento) var(--ease-cayla) backwards; animation-delay: var(--d, 350ms); }
   /* El MOVIMIENTO ÚNICO de un botón (ADR-0358, ronda 3: Felipe eligió la D tocándola, 2026-10-07). Lo usan `<Boton>`,
      `<BotonEnlace>`, `<BotonAncla>`, la barra de vidrio de Comprobantes (`BotonCompacto`) y los botones de los pasos de
      Cambios y Devoluciones (`FlujoGuiado`); antes eran tres movimientos distintos.
@@ -1827,22 +1827,22 @@ html[data-buscando] [data-resultados] {
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled):not([aria-disabled="true"])::after { animation: cayla-brillo var(--t-momento) var(--ease-cayla); }
   }
   :is(.mov-boton, .btn-cayla:not(.btn-enlace)):active:not(:disabled):not([aria-disabled="true"]) { translate: 0 0; scale: 0.97; box-shadow: var(--shadow-sm); }
-  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) :is(svg.lucide-plus, .mov-mas) { transition: rotate 300ms var(--ease-cayla); }
+  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) :is(svg.lucide-plus, .mov-mas) { transition: rotate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled) :is(svg.lucide-plus, .mov-mas) { rotate: 90deg; }
   }
-  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) :is(svg.lucide-arrow-right, svg.lucide-chevron-right, svg.lucide-arrow-up-right) { transition: translate 300ms var(--ease-cayla); }
+  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) :is(svg.lucide-arrow-right, svg.lucide-chevron-right, svg.lucide-arrow-up-right) { transition: translate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled) :is(svg.lucide-arrow-right, svg.lucide-chevron-right) { translate: 4px 0; }
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled) svg.lucide-arrow-up-right { translate: 2px -2px; }
   }
   /* Descargar (ADR-0358, ronda 10): la flecha de descarga BAJA 2 px, como la que lleva a otro lado avanza. */
-  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) svg.lucide-download { transition: translate 300ms var(--ease-cayla); }
+  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) svg.lucide-download { transition: translate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled) svg.lucide-download { translate: 0 2px; }
   }
   /* Imprimir (ADR-0358, ronda 11): la hoja SALE de la impresora (baja 2 px), como la flecha de descargar baja. */
-  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) svg.lucide-printer rect { transition: translate 300ms var(--ease-cayla); }
+  :is(.mov-boton, .btn-cayla:not(.btn-enlace)) svg.lucide-printer rect { transition: translate var(--t-cambio) var(--ease-cayla); }
   @media (hover: hover) {
     :is(.mov-boton, .btn-cayla:not(.btn-enlace)):hover:not(:disabled) svg.lucide-printer rect { translate: 0 2px; }
   }
@@ -1896,8 +1896,8 @@ html[data-buscando] [data-resultados] {
       animation: cayla-pieza-cajon 460ms var(--ease-cayla) backwards;
       animation-delay: calc(var(--k, 0) * 45ms + 90ms);
     }
-    .velo-cajon { opacity: 0; transition: opacity 260ms var(--ease-salida); }
-    .velo-cajon[data-abierto="true"] { opacity: 1; transition: opacity 280ms var(--ease-cayla); }
+    .velo-cajon { opacity: 0; transition: opacity var(--t-cambio) var(--ease-salida); }
+    .velo-cajon[data-abierto="true"] { opacity: 1; transition: opacity var(--t-cambio) var(--ease-cayla); }
   }
   @media (prefers-reduced-motion: reduce) {
     .cajon-lateral[data-cajon="abierto"] [data-pieza-cajon] { animation: none; }
@@ -1905,8 +1905,8 @@ html[data-buscando] [data-resultados] {
 
   /* Escanear con la cámara (Vender en el teléfono, 2026-09-25, EscanerCamara). Tres respuestas a UNA lectura, ninguna
      en bucle ni con rebote (ADR-0136):
-       · el visor se contrae un instante y vuelve (`.anim-captura`, 360 ms): «lo tengo»;
-       · un destello verde o ámbar dentro del visor se apaga (`.anim-destello`, 420 ms);
+       · el visor se contrae un instante y vuelve (`.anim-captura`, `--t-hoja`): «lo tengo»;
+       · un destello verde o ámbar dentro del visor se apaga (`.anim-destello`);
        · la tarjeta de la prenda vuela al ticket — esa vive en el componente (Web Animations), porque el destino se mide
          en pantalla.
      Con movimiento reducido no se mueve nada: la bandeja igual dice qué entró. */
@@ -1917,19 +1917,19 @@ html[data-buscando] [data-resultados] {
     from { opacity: 0.6; }
     to { opacity: 0; }
   }
-  .anim-captura { animation: cayla-captura 360ms var(--ease-cayla); }
-  .anim-destello { animation: cayla-destello 420ms var(--ease-salida) both; }
+  .anim-captura { animation: cayla-captura var(--t-hoja) var(--ease-cayla); }
+  .anim-destello { animation: cayla-destello var(--t-cambio) var(--ease-salida) both; }
   @media (prefers-reduced-motion: reduce) {
     .anim-captura, .anim-destello { animation: none; opacity: 0; }
     .anim-captura { opacity: 1; }
   }
 
   .anim-velo { animation: cayla-velo var(--t-cambio) var(--ease-cayla) both; }
-  .anim-entrada { animation: cayla-hoja 380ms var(--ease-cayla) both; }
+  .anim-entrada { animation: cayla-hoja var(--t-hoja) var(--ease-cayla) both; }
   .anim-revelar { animation: cayla-revelar var(--t-cambio) var(--ease-cayla) both; }
-  .anim-flota { animation: cayla-flota 220ms var(--ease-cayla) both; }
+  .anim-flota { animation: cayla-flota var(--t-cambio) var(--ease-cayla) both; }
   .anim-revelar-salida { animation: cayla-revelar-salida var(--t-resp) var(--ease-salida) both; }
-  .anim-asentar { animation: cayla-asentar 320ms var(--ease-cayla) both; }
+  .anim-asentar { animation: cayla-asentar var(--t-hoja) var(--ease-cayla) both; }
 
   /* Tope de stock en Vender: la tarjeta respira en rojo suave y se apaga sola (keyframes arriba). */
   .anim-tope { animation: cayla-tope 2600ms var(--ease-cayla) both; }
@@ -2135,7 +2135,7 @@ html[data-buscando] [data-resultados] {
       height: 5px;
       border-radius: 999px;
       background: color-mix(in srgb, var(--color-tinta) 20%, transparent);
-      transition: width 260ms var(--ease-cayla), background-color 200ms var(--ease-cayla);
+      transition: width var(--t-cambio) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla);
     }
     /* En una hoja que scrollea el asa no corre con el contenido: va pegada arriba (sticky) y desenfoca lo que pasa por debajo
        (`estilos/vidrio/hoja.css`). Su margen negativo la ubica en el relleno de la hoja (p-6) sin mover nada del contenido. `top: -1.5rem` y no
@@ -2243,9 +2243,9 @@ html[data-buscando] [data-resultados] {
 @keyframes caja-trazo { from { stroke-dashoffset: 14; } }
 
 @layer components {
-  .anim-rueda { animation: caja-rueda 320ms var(--ease-cayla) both; }
+  .anim-rueda { animation: caja-rueda var(--t-hoja) var(--ease-cayla) both; }
   .anim-caja-ping { opacity: 0; animation: caja-ping 2.8s var(--ease-cayla) infinite; }
-  .anim-caja-check path { stroke-dasharray: 14; animation: caja-trazo 520ms var(--ease-cayla) 120ms backwards; }
+  .anim-caja-check path { stroke-dasharray: 14; animation: caja-trazo var(--t-momento) var(--ease-cayla) 60ms backwards; }
 }
 
 /* ---- Ritmo del día (2026-09-18, 3ª tanda): el eje se traza de la apertura a ahora y los puntos
@@ -2254,10 +2254,10 @@ html[data-buscando] [data-resultados] {
 @keyframes ritmo-linea { from { transform: scaleX(0); } }
 @keyframes ritmo-punto { from { opacity: 0; transform: scale(0.4); } }
 @layer components {
-  .anim-ritmo-linea { animation: ritmo-linea 800ms var(--ease-cayla) backwards; }
+  .anim-ritmo-linea { animation: ritmo-linea var(--t-momento) var(--ease-cayla) backwards; }
   .anim-ritmo-punto {
-    animation: ritmo-punto 480ms var(--ease-cayla) backwards;
-    animation-delay: calc(350ms + var(--i, 0) * 110ms);
+    animation: ritmo-punto var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(180ms + var(--i, 0) * 18ms);
   }
 }
 
@@ -2306,8 +2306,8 @@ html[data-buscando] [data-resultados] {
   .kpi-vidrio-envoltura {
     position: relative;
     transition:
-      --kc 800ms var(--ease-cayla),
-      transform 260ms var(--ease-cayla);
+      --kc var(--t-momento) var(--ease-cayla),
+      transform var(--t-cambio) var(--ease-cayla);
   }
   .kpi-vidrio-envoltura[data-tono="verde"] { --kc: var(--color-verde); }
   .kpi-vidrio-envoltura[data-tono="ambar"] { --kc: var(--color-ambar); }
@@ -2330,7 +2330,7 @@ html[data-buscando] [data-resultados] {
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 350ms;
+    transition: opacity var(--t-hoja);
     background: radial-gradient(240px 170px at var(--mx, 50%) var(--my, 30%), var(--luz-especular), transparent 68%);
   }
   /* El contenido por encima de la luz. Sin `z-index` la luz (`::after`, la última en el
@@ -2438,7 +2438,7 @@ html[data-buscando] [data-resultados] {
   .g-alza { background: var(--color-grafico-alza); }
   .g-baja { background: var(--color-grafico-baja); }
   @media (prefers-reduced-motion: no-preference) {
-    .kpi-tramos i { animation: kpi-crece 500ms var(--ease-cayla) 200ms backwards; }
+    .kpi-tramos i { animation: kpi-crece var(--t-momento) var(--ease-cayla) backwards; }
   }
   .kpi-progreso__texto {
     margin-top: 6px;
@@ -2479,8 +2479,8 @@ html[data-buscando] [data-resultados] {
     border: 1.5px solid color-mix(in srgb, var(--color-tinta) 24%, transparent);
     background: transparent;
     transition:
-      background-color 450ms var(--ease-cayla),
-      border-color 450ms var(--ease-cayla);
+      background-color var(--t-resp) var(--ease-cayla),
+      border-color var(--t-resp) var(--ease-cayla);
   }
   .hilo-n--on {
     background: var(--color-verde);
@@ -2530,7 +2530,7 @@ html[data-buscando] [data-resultados] {
   .hilo-n path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 500ms var(--ease-cayla) 180ms;
+    transition: stroke-dashoffset var(--t-momento) var(--ease-cayla) 90ms;
   }
   .hilo-n--on .hilo-ck,
   .hilo-n--bad .hilo-xx {
@@ -2556,7 +2556,7 @@ html[data-buscando] [data-resultados] {
     background: var(--color-verde);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 600ms var(--ease-cayla);
+    transition: transform var(--t-momento) var(--ease-cayla);
   }
   .hilo-l--on::after {
     transform: scaleX(1);
@@ -2634,25 +2634,25 @@ html[data-buscando] [data-resultados] {
 }
 @layer components {
   .anim-entra {
-    animation: cayla-entrada 420ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 38ms);
+    animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   .anim-cajon { animation: cayla-cajon-entra 380ms var(--ease-cayla) both; }
   .anim-cajon-salida { animation: cayla-cajon-sale 240ms var(--ease-salida) both; }
   .anim-destello-fila { animation: cayla-destello-fila 2600ms var(--ease-cayla) backwards; }
   .trazo-linea { stroke-dasharray: 1; stroke-dashoffset: 0; }
   @media (hover: hover) {
-    .group:hover .trazo-al-pasar { animation: cayla-trazo 760ms var(--ease-cayla) both; }
+    .group:hover .trazo-al-pasar { animation: cayla-trazo var(--t-momento) var(--ease-cayla) both; }
   }
-  .anim-trazo { animation: cayla-trazo-entra 900ms var(--ease-cayla) backwards; animation-delay: calc(var(--i, 0) * 38ms + 180ms); }
+  .anim-trazo { animation: cayla-trazo-entra var(--t-hoja) var(--ease-cayla) backwards; animation-delay: calc(var(--i, 0) * 18ms + 90ms); }
   .anim-crece-x {
-    animation: cayla-crece-x 620ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 38ms + 220ms);
+    animation: cayla-crece-x var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
     transform-origin: left;
   }
   .anim-crece-y {
-    animation: cayla-crece-y 560ms var(--ease-cayla) backwards;
-    animation-delay: calc(140ms + var(--i, 0) * 34ms);
+    animation: cayla-crece-y var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
     transform-origin: bottom;
   }
 }
@@ -2662,7 +2662,7 @@ html[data-buscando] [data-resultados] {
           roja: aquella marca «lo que acabas de crear»; ésta, «plata que salió»). 2.4 s y se apaga sola;
           `backwards` para no retener un `background` que taparía el hover.
         · tilde: el check de una casilla se DIBUJA (`pathLength="1"` en el SVG). Más corto que `anim-trazo`
-          (320 ms, sin desfase): responde a un clic, no acompaña una llegada.
+          (sin desfase): responde a un clic, no acompaña una llegada.
         · pagada: la fila que se acaba de pagar por completo muestra su sello unos instantes antes de plegarse
           (el pliegue en sí es JS: `PorPagarLista`, Web Animations sobre la altura).
         Sin rebote, sin color nuevo. ---- */
@@ -2672,7 +2672,7 @@ html[data-buscando] [data-resultados] {
 }
 @layer components {
   .anim-destello-ok { animation: cayla-destello-ok 2400ms var(--ease-cayla) backwards; }
-  .anim-tilde { animation: cayla-trazo-entra 320ms var(--ease-cayla) backwards; }
+  .anim-tilde { animation: cayla-trazo-entra var(--t-hoja) var(--ease-cayla) backwards; }
 }
 
 /* ---- Recibir mercadería (2026-09-19, spike de Recibir): lo que responde al contar ----
@@ -2721,11 +2721,11 @@ html[data-buscando] [data-resultados] {
   /* punto «vivo»: late suave junto a lo que pide atención (Atrasadas). Adorno: se detiene con movimiento reducido. */
   .punto-vivo { position: relative; }
   .punto-vivo::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: inherit; animation: cayla-pulso 2.2s var(--ease-cayla) infinite; }
-  /* la barra fija de totales sube desde el borde al aparecer el envío (420 ms) */
-  /* lo que se quita (un chip, una fila) se va en 200 ms antes de desmontarse; con movimiento reducido, al instante */
-  .anim-sale { animation: cayla-sale 200ms var(--ease-salida) both; }
-  .anim-barra { animation: cayla-barra 420ms var(--ease-cayla) backwards; }
-  .anim-cinta { animation: cayla-cinta 620ms var(--ease-cayla) both; }
+  /* la barra fija de totales sube desde el borde al aparecer el envío (`--t-hoja`) */
+  /* lo que se quita (un chip, una fila) se va en `--t-cambio` antes de desmontarse; con movimiento reducido, al instante */
+  .anim-sale { animation: cayla-sale var(--t-cambio) var(--ease-salida) both; }
+  .anim-barra { animation: cayla-barra var(--t-hoja) var(--ease-cayla) backwards; }
+  .anim-cinta { animation: cayla-cinta var(--t-momento) var(--ease-cayla) both; }
   .anim-destello-lectura { animation: cayla-destello-lectura 1500ms var(--ease-cayla) backwards; }
   .recibir-camino {
     /* rayas de un SVG, no un gradiente: el único gradiente del sistema es el barrido del botón */
@@ -2736,12 +2736,12 @@ html[data-buscando] [data-resultados] {
     animation: cayla-camino 1.4s linear infinite;
   }
   .recibir-camion { animation: cayla-camion 10s ease-in-out infinite; }
-  .anim-sello path { stroke-dasharray: 1; animation: cayla-trazo-entra 700ms var(--ease-cayla) backwards; }
-  .anim-sello path:last-child { animation-duration: 460ms; animation-delay: 560ms; }
-  .anim-onda { opacity: 0; animation: cayla-onda 1400ms var(--ease-cayla) 700ms backwards; }
-  .anim-onda-2 { animation-delay: 1000ms; }
-  .recibir-hilo { transform-origin: top; animation: cayla-crece-y 900ms var(--ease-cayla) 500ms backwards; }
-  .anim-movimiento { animation: cayla-entrada 320ms var(--ease-cayla) backwards; animation-delay: calc(700ms + var(--i, 0) * 70ms); }
+  .anim-sello path { stroke-dasharray: 1; animation: cayla-trazo-entra var(--t-hoja) var(--ease-cayla) backwards; }
+  .anim-sello path:last-child { animation-duration: var(--t-hoja); animation-delay: 280ms; }
+  .anim-onda { opacity: 0; animation: cayla-onda 1400ms var(--ease-cayla) 350ms backwards; }
+  .anim-onda-2 { animation-delay: 500ms; }
+  .recibir-hilo { transform-origin: top; animation: cayla-crece-y var(--t-momento) var(--ease-cayla) backwards; }
+  .anim-movimiento { animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards; animation-delay: calc(350ms + var(--i, 0) * 18ms); }
 }
 
 /* Accesibilidad: quien pidió menos movimiento ve el resultado, no el viaje.
@@ -3288,7 +3288,9 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
       gap: 0.75rem;
       align-items: start;
     }
-    .hoja-cobro-doc > fieldset > div:has(> :nth-child(2)) > * { margin-block: 0; }
+    /* «Los hijos de una caja con dos o más» se dice `:not(:only-child)`: con `div:has(> :nth-child(2)) > *` el navegador rehacía los
+       estilos de TODA la página en cada cambio que un `:has()` mira (ADR-0778, lib/fluidez-selectores.test.ts). */
+    .hoja-cobro-doc > fieldset > div > :not(:only-child) { margin-block: 0; }
     /* Dentro, el número y el nombre (o el RUC y la razón social) también lado a lado. */
     .hoja-cobro-doc > fieldset > div > div:nth-child(2):has(> :nth-child(2)) {
       display: grid;
@@ -3296,7 +3298,7 @@ input[role="combobox"]::-webkit-contacts-auto-fill-button {
       gap: 0.75rem;
       align-items: start;
     }
-    .hoja-cobro-doc > fieldset > div > div:nth-child(2):has(> :nth-child(2)) > * { margin-block: 0; }
+    .hoja-cobro-doc > fieldset > div > div:nth-child(2) > :not(:only-child) { margin-block: 0; }
   }
   .hoja-cobro-comprobante.es-otro { opacity: 0.55; border-style: solid; border-color: var(--color-sand); }
   @media (hover: hover) {

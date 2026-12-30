@@ -37,7 +37,7 @@
       background var(--t-cambio) var(--ease-cayla),
       color var(--t-cambio) var(--ease-cayla);
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+    animation-delay: calc(min(var(--i, 0), 8) * 18ms);
   }
   .lc-fila + .lc-fila { margin-top: 8px; }
   @media (hover: hover) {
@@ -184,7 +184,7 @@
   }
   .lc-grilla > * {
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--j, 0), 12) * 26ms);
+    animation-delay: calc(min(var(--j, 0), 12) * 18ms);
   }
   .lc-pieza-precio {
     display: flex;
@@ -210,8 +210,10 @@
     background: transparent;
     cursor: pointer;
   }
-  .lc-pieza:has(> .lc-pieza-toque) > :not(.lc-pieza-toque) { pointer-events: none; }
-  .lc-pieza:has(> .lc-pieza-toque) .sl-prenda-foto button { pointer-events: auto; }
+  /* La pieza dice ella misma que tiene toque (`lc-pieza-con-toque`, PanelDeDescuento.tsx): con `.lc-pieza:has(> .lc-pieza-toque) > :not(…)`
+     el navegador rehacía los estilos de TODA la página en cada cambio que un `:has()` mira (ADR-0778, lib/fluidez-selectores.test.ts). */
+  .lc-pieza.lc-pieza-con-toque > :not(.lc-pieza-toque) { pointer-events: none; }
+  .lc-pieza.lc-pieza-con-toque .sl-prenda-foto button { pointer-events: auto; }
   .lc-pieza-tallas { animation: cayla-cascada var(--t-cambio) var(--ease-cayla) both; }
 
   /* ── Agregar (actividad 3): el buscador bajo la cabecera y, al escanear, la prenda leída con su pregunta ──
@@ -271,7 +273,7 @@
       scale var(--t-resp) var(--ease-cayla),
       border-color var(--t-cambio) var(--ease-cayla);
     animation: cayla-cascada var(--t-momento) var(--ease-cayla) backwards;
-    animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+    animation-delay: calc(min(var(--i, 0), 8) * 18ms);
   }
   @media (hover: hover) {
     button.lc-cartel:hover {

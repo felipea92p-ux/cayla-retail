@@ -36,16 +36,16 @@ const COLUMNAS = {
 } as const;
 
 const CARA =
-  "flex min-h-14 min-w-0 items-center gap-2.5 rounded-campo border px-3 py-2 text-left transition-[border-color,background-color,box-shadow] duration-200 ease-cayla disabled:cursor-default";
+  "flex min-h-14 min-w-0 items-center gap-2.5 rounded-campo border px-3 py-2 text-left transition-[border-color,background-color,box-shadow] duration-(--t-resp) ease-cayla disabled:cursor-default";
 
 /** El círculo del ícono. Elegida, lleva su ✓ en el canto: la marca no le quita el lugar al nombre. */
 function Circulo({ children, activa = false }: { children: ReactNode; activa?: boolean }) {
   return (
-    <span className={`vd-lente relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-200 ${activa ? "text-tinta" : "text-secundario"}`}>
+    <span className={`vd-lente relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-(--t-resp) ${activa ? "text-tinta" : "text-secundario"}`}>
       {children}
       <span
         aria-hidden
-        className={`absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-tinta text-crema transition-[opacity,transform] duration-200 ease-cayla ${
+        className={`absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-tinta text-crema transition-[opacity,transform] duration-(--t-cambio) ease-cayla ${
           activa ? "scale-100 opacity-100" : "scale-[0.6] opacity-0"
         }`}
       >

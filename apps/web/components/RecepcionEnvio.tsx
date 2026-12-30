@@ -855,7 +855,7 @@ export function RecepcionEnvio({
 
     if (l.varianteId) {
       return (
-        <div key={l.id} id={`recibir-linea-${l.id}`} onFocus={alEnfocar(l.id)} onBlur={alDesenfocar(l.id)} className={`group relative px-5 py-3 before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-sm before:bg-rojo before:transition-transform before:duration-300 before:ease-cayla focus-within:before:scale-y-100 sm:py-2.5 ${completa ? "bg-verde/[0.045]" : estado === "faltan" ? "bg-ambar/[0.05]" : ""}`}>
+        <div key={l.id} id={`recibir-linea-${l.id}`} onFocus={alEnfocar(l.id)} onBlur={alDesenfocar(l.id)} className={`group relative px-5 py-3 before:absolute before:inset-y-2.5 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:rounded-sm before:bg-rojo before:transition-transform before:duration-(--t-cambio) before:ease-cayla focus-within:before:scale-y-100 sm:py-2.5 ${completa ? "bg-verde/[0.045]" : estado === "faltan" ? "bg-ambar/[0.05]" : ""}`}>
           {/* la pistola acaba de leer esta fila: se tiñe de verde y se apaga sola */}
           {destello?.id === l.id && <span key={destello.n} aria-hidden className="anim-destello-lectura pointer-events-none absolute inset-0" />}
           {/* UNA sola pieza, dos formas según el ancho del panel (igual que el spike): en tarjeta —nombre arriba, paso − / + y estado
@@ -884,7 +884,7 @@ export function RecepcionEnvio({
                 tono={excede || escrita.invalida(`${l.id}:${l.varianteId}`) ? "error" : completa ? "exito" : estado === "faltan" ? "atencion" : undefined}
                 sinTab
                 // En tabla (panel ancho) el − / + se esconde hasta pasar el mouse por la fila o enfocarla; en tarjeta se ve siempre.
-                claseBotones="overflow-hidden transition-[width,background-color,color,transform] duration-200 ease-cayla @[46rem]:w-0 @[46rem]:group-focus-within:w-6 @[46rem]:group-hover:w-6"
+                claseBotones="overflow-hidden transition-[width,background-color,color,transform] duration-(--t-cambio) ease-cayla @[46rem]:w-0 @[46rem]:group-focus-within:w-6 @[46rem]:group-hover:w-6"
                 menos={{
                   onClick: () => {
                     escrita.olvidar();
@@ -923,7 +923,7 @@ export function RecepcionEnvio({
             </span>
           </div>
           {estado === "faltan" && (
-            <div className={`grid transition-[grid-template-rows] duration-[320ms] ease-cayla ${mostrarEditor(l.id) ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!mostrarEditor(l.id)}>
+            <div className={`grid transition-[grid-template-rows] duration-(--t-cambio) ease-cayla ${mostrarEditor(l.id) ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!mostrarEditor(l.id)}>
               <div className="min-h-0 overflow-hidden">
                 <EditorDecision
               key={`${l.id}-${editando === l.id ? "edita" : "nueva"}`}
@@ -968,7 +968,7 @@ export function RecepcionEnvio({
           <CurvaVariantes lineaId={l.id} escrita={escrita} referencia={l.referencia} variantes={opciones} valores={reparto[l.id] ?? {}} excede={excede} onFijar={(varianteId, n) => fijar(l.id, varianteId, n)} />
         )}
         {estado === "faltan" && (
-          <div className={`grid transition-[grid-template-rows] duration-[320ms] ease-cayla ${mostrarEditor(l.id) ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!mostrarEditor(l.id)}>
+          <div className={`grid transition-[grid-template-rows] duration-(--t-cambio) ease-cayla ${mostrarEditor(l.id) ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!mostrarEditor(l.id)}>
             <div className="min-h-0 overflow-hidden">
               <EditorDecision
             key={`${l.id}-${editando === l.id ? "edita" : "nueva"}`}
@@ -1010,7 +1010,7 @@ export function RecepcionEnvio({
             Pendientes de llegar
           </TituloSeccion>
           {/* el cuerpo de la lista: en celular, con un envío armado, se pliega por altura (grid 0fr → 1fr) */}
-          <div className={`grid transition-[grid-template-rows] duration-[360ms] ease-cayla lg:grid-rows-[1fr] ${hayEnvio && listaPlegada ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`} inert={hayEnvio && listaPlegada}>
+          <div className={`grid transition-[grid-template-rows] duration-(--t-hoja) ease-cayla lg:grid-rows-[1fr] ${hayEnvio && listaPlegada ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`} inert={hayEnvio && listaPlegada}>
           <div className="min-h-0 overflow-hidden">
           <div className="px-4 pb-3">
             {/* El «/» lo escucha la pantalla (lleva aquí o, con un envío armado, al escáner): el buscador solo muestra la tecla. */}
@@ -1072,7 +1072,7 @@ export function RecepcionEnvio({
                 role="checkbox"
                 aria-checked={marcada}
                 onClick={() => alternar(c)}
-                className={`relative flex w-full items-center gap-3 border-t border-t-tinta/10 px-4 py-3 text-left transition-colors before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:bg-rojo before:transition-transform before:duration-[280ms] before:ease-cayla ${marcada ? "bg-rojo/[0.05] before:scale-y-100" : "hover:bg-tinta/[0.04]"}`}
+                className={`relative flex w-full items-center gap-3 border-t border-t-tinta/10 px-4 py-3 text-left transition-colors before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:origin-center before:scale-y-0 before:bg-rojo before:transition-transform before:duration-(--t-resp) before:ease-cayla ${marcada ? "bg-rojo/[0.05] before:scale-y-100" : "hover:bg-tinta/[0.04]"}`}
               >
                 {recienMarcada?.id === c.id && <span key={recienMarcada.n} aria-hidden className="anim-destello-fila pointer-events-none absolute inset-0" />}
                 <span aria-hidden className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${marcada ? "border-tinta bg-tinta text-crema" : "border-tinta/45 bg-papel"}`}>
@@ -1362,7 +1362,7 @@ export function RecepcionEnvio({
                         <div key={c.id} className="border-t border-tinta/10 first:border-t-0">
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 vd-hundido px-5 py-3">
                             <button type="button" onClick={() => setAbiertos((a) => ({ ...a, [c.id]: !abierto }))} aria-expanded={abierto} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                              <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-tinta/55 transition-transform duration-300 ease-cayla ${abierto ? "rotate-90" : ""}`} />
+                              <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-tinta/55 transition-transform duration-(--t-cambio) ease-cayla ${abierto ? "rotate-90" : ""}`} />
                               <Ini nombre={c.proveedorNombre} />
                               <span className="min-w-0">
                                 <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-tinta">
@@ -1408,7 +1408,7 @@ export function RecepcionEnvio({
                             </div>
                           </div>
                           {/* el bloque se pliega y se despliega por altura (grid 0fr → 1fr), sin medir; cerrado no se enfoca */}
-                          <div className={`grid transition-[grid-template-rows] duration-[360ms] ease-cayla ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!abierto}>
+                          <div className={`grid transition-[grid-template-rows] duration-(--t-hoja) ease-cayla ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!abierto}>
                             <div className="min-h-0 overflow-hidden">
                             <div className="divide-y divide-tinta/10">
                               {cortasC.length >= 2 && (
@@ -1441,7 +1441,7 @@ export function RecepcionEnvio({
                                   : "ya tiene un faltante cerrado esperando el documento del proveedor."}
                               </p>
                             </div>
-                            <Link href="/compras/proveedores" className="shrink-0 rounded-full transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo">
+                            <Link href="/compras/proveedores" className="shrink-0 rounded-full transition-opacity duration-(--t-cambio) hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo">
                               <Chip tono="ambar">Se reclama en «Nos debe» ↗</Chip>
                             </Link>
                           </div>
@@ -1601,8 +1601,8 @@ export function RecepcionEnvio({
             medidor={
               // contado (verde) · faltante (ámbar) · lo que falta contar (arena): cuánto falta, de un vistazo
               <div aria-hidden /* unificar-fijo: franja de 3 px pegada al borde de la barra fija, un medidor sin extremos; otro diseño a propósito (docs/unificar/grafico.barra.md) */ className="flex h-[3px] bg-sand" /* beige-fijo: pista del medidor */>
-                <span className="bg-verde transition-[flex-basis] duration-500 ease-cayla" style={{ flexBasis: `${Math.min(100, (totales.contadas / Math.max(1, totales.esperadas)) * 100)}%` }} />
-                <span className="bg-ambar transition-[flex-basis] duration-500 ease-cayla" style={{ flexBasis: `${Math.min(100 - Math.min(100, (totales.contadas / Math.max(1, totales.esperadas)) * 100), (totales.faltantes / Math.max(1, totales.esperadas)) * 100)}%` }} />
+                <span className="bg-verde transition-[flex-basis] duration-(--t-momento) ease-cayla" style={{ flexBasis: `${Math.min(100, (totales.contadas / Math.max(1, totales.esperadas)) * 100)}%` }} />
+                <span className="bg-ambar transition-[flex-basis] duration-(--t-momento) ease-cayla" style={{ flexBasis: `${Math.min(100 - Math.min(100, (totales.contadas / Math.max(1, totales.esperadas)) * 100), (totales.faltantes / Math.max(1, totales.esperadas)) * 100)}%` }} />
               </div>
             }
             aviso={(
@@ -1663,7 +1663,7 @@ export function RecepcionEnvio({
                     { n: totales.fueraDeComprobante, etiqueta: "Fuera de comprobante", tono: totales.fueraDeComprobante > 0 ? "text-tinta" : "text-tinta/45" },
                   ].map((m) => (
                     <span key={m.etiqueta} className="block">
-                      <span className={`font-display text-xl leading-none tabular-nums transition-colors duration-300 sm:text-2xl ${m.tono}`}>
+                      <span className={`font-display text-xl leading-none tabular-nums transition-colors duration-(--t-resp) sm:text-2xl ${m.tono}`}>
                         <CifraQueCuenta valor={m.n} />
                       </span>
                       <span className="label-cayla mt-0.5 block text-xs leading-tight text-tinta/55">{m.etiqueta}</span>
@@ -1750,7 +1750,7 @@ export function RecepcionEnvio({
 // distingue una blusa negra de una beige sin leer. Crece un poco al pasar el mouse por la fila, como antes.
 function Miniatura({ variante }: { variante: Variante | undefined }) {
   return (
-    <span className="shrink-0 transition-transform duration-[260ms] ease-cayla group-hover:scale-105">
+    <span className="shrink-0 transition-transform duration-(--t-cambio) ease-cayla group-hover:scale-105">
       <MiniaturaPrenda fotoUrl={variante?.fotoUrl ?? null} colorHex={variante?.colorHex ?? null} tamano="md" {...categoriaDe(variante)} />
     </span>
   );

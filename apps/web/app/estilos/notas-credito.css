@@ -8,7 +8,7 @@
    pulgar, modales, cajón, destellos) se reutiliza de globals.css y de comprobantes-lista.css: acá no
    se redefine ninguna entrada de modal ni ningún overlay (ADR-0136).
 
-   Movimiento: respuestas a una acción, 200–500 ms, `--ease-cayla`, sin rebote, nunca en bucle. Con
+   Movimiento: respuestas a una acción, los cuatro tiempos con nombre, `--ease-cayla`, sin rebote, nunca en bucle. Con
    movimiento reducido todo queda quieto — el bloque del final, igual que en el resto del sistema.
    ==================================================================== */
 
@@ -52,9 +52,9 @@
     padding: 0.75rem 0.875rem;
     text-align: left;
     transition:
-      border-color 220ms var(--ease-cayla),
-      background-color 220ms var(--ease-cayla),
-      opacity 220ms var(--ease-cayla);
+      border-color var(--t-resp) var(--ease-cayla),
+      background-color var(--t-resp) var(--ease-cayla),
+      opacity var(--t-cambio) var(--ease-cayla);
   }
   @media (hover: hover) {
     .nc-opc:hover:not([aria-disabled="true"]) { border-color: var(--color-rojo); }
@@ -72,7 +72,7 @@
     flex: none;
     border-radius: 50%;
     border: 1.5px solid color-mix(in srgb, var(--color-tinta) 45%, transparent);
-    transition: border-color 220ms var(--ease-cayla);
+    transition: border-color var(--t-resp) var(--ease-cayla);
   }
   .nc-radio::after {
     content: "";
@@ -81,7 +81,7 @@
     border-radius: 50%;
     background: var(--color-tinta);
     transform: scale(0);
-    transition: transform 260ms var(--ease-cayla);
+    transition: transform var(--t-cambio) var(--ease-cayla);
   }
   .nc-opc[aria-checked="true"] .nc-radio { border-color: var(--color-tinta); }
   .nc-opc[aria-checked="true"] .nc-radio::after { transform: scale(1); }
@@ -91,7 +91,7 @@
   .nc-colapsa {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 380ms var(--ease-cayla);
+    transition: grid-template-rows var(--t-hoja) var(--ease-cayla);
   }
   .nc-colapsa[data-abierto="true"] { grid-template-rows: 1fr; }
   .nc-colapsa > div { min-height: 0; overflow: hidden; }
@@ -100,12 +100,12 @@
   .nc-colapsa:not([data-abierto="true"]) {
     visibility: hidden;
     transition:
-      grid-template-rows 380ms var(--ease-cayla),
-      visibility 0s linear 380ms;
+      grid-template-rows var(--t-hoja) var(--ease-cayla),
+      visibility 0s linear var(--t-hoja);
   }
 
   /* El formulario se atenúa mientras no haya factura elegida: se ve que existe, y que todavía no toca. */
-  .nc-tenue { opacity: 0.4; transition: opacity 300ms var(--ease-cayla); }
+  .nc-tenue { opacity: 0.4; transition: opacity var(--t-cambio) var(--ease-cayla); }
 
   /* La línea de tiempo vertical del detalle. El hilo entre dos pasos hechos se DIBUJA hacia abajo. */
   .nc-paso { position: relative; display: grid; grid-template-columns: 22px 1fr auto; gap: 0 0.75rem; padding-bottom: 1rem; }
@@ -122,8 +122,8 @@
   .nc-paso[data-hilo="true"]::after {
     background: var(--color-tinta);
     transform-origin: top;
-    animation: cayla-crece-y 520ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 150ms + 300ms);
+    animation: cayla-crece-y var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   .nc-nodo {
     position: relative;

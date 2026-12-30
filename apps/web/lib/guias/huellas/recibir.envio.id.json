@@ -2,7 +2,7 @@
   "guia": "recibir.envio.id",
   "ruta": "/recibir/envio/[id]",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 356,
+  "total": 357,
   "controles": {
     "app/(app)/recibir/envio/[id]/page.tsx": [
       "Volver «/recibir»",
@@ -364,7 +364,8 @@
     "components/recepcion-conteo/PrecioDePrenda.tsx": [
       "CampoTexto «{`Costo de ${nombre}»",
       "CampoTexto «{`Precio de venta de ${nombre}»",
-      "button «Usar ese costo»"
+      "button «Usar ese costo»",
+      "button «{boton.lector}»"
     ],
     "components/recepcion-conteo/PrendaConCombinaciones.tsx": [
       "SegmentoDeslizante «{`Qué cifra editas en ${nombre}»",

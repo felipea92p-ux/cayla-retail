@@ -6,8 +6,8 @@
 /* La tarjeta de una marca entra con un empujón corto y escalonado (las primeras doce); la que acaba de guardarse, o a la que se
    saltó con una letra o una predicción, destella una sola vez. */
 .marca-entra {
-  animation: cayla-sube 420ms var(--ease-cayla) backwards;
-  animation-delay: calc(var(--i, 0) * 28ms);
+  animation: cayla-sube var(--t-hoja) var(--ease-cayla) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
 }
 .marca-destello {
   animation: marca-destello 1100ms var(--ease-cayla) 1;
@@ -22,7 +22,7 @@
 }
 /* La que se desactiva o se elimina se encoge y se apaga antes de salir de la lista (la base ya respondió que sí). */
 .marca-sale {
-  animation: marca-sale 240ms var(--ease-cayla) forwards;
+  animation: marca-sale var(--t-cambio) var(--ease-cayla) forwards;
   pointer-events: none;
 }
 @keyframes marca-sale {

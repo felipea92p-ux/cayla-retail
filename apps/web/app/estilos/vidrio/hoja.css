@@ -153,7 +153,7 @@
   background: var(--gota-fondo);
   box-shadow: var(--gota-luz);
   color: color-mix(in srgb, var(--color-tinta) 72%, transparent);
-  transition: background 200ms, color 200ms, transform 250ms var(--ease-cayla);
+  transition: background var(--t-resp), color var(--t-resp), transform var(--t-cambio) var(--ease-cayla);
 }
 @media (min-width: 640px) {
   .hoja-serena > .cerrar-hoja { top: 16px; right: 16px; }

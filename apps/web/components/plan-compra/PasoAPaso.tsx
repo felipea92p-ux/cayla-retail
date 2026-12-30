@@ -98,7 +98,7 @@ export function PasoAPaso({
                 title={f.c.nombre}
                 aria-label={`${f.c.nombre}${hecha ? ", con plan" : ""}${aqui ? ", la que estás armando" : ""}`}
                 aria-current={aqui ? "step" : undefined}
-                className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors duration-200 ease-cayla motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:min-w-11 ${
+                className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors duration-(--t-resp) ease-cayla motion-reduce:transition-none pointer-coarse:h-11 pointer-coarse:min-w-11 ${
                   hecha ? "bg-verde text-crema" : "border border-tinta/25 bg-papel text-tinta/80 hover:border-tinta"
                 } ${aqui ? "ring-2 ring-tinta ring-offset-2 ring-offset-papel" : ""}`}
               >

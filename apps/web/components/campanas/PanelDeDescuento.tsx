@@ -326,7 +326,7 @@ export function PanelDeDescuento({
             const abierta = conToque && tallasAbiertas === p.clave;
             const nombre = [p.referencia, p.color].filter(Boolean).join(" ");
             return (
-              <article key={p.clave} className="sl-prenda lc-pieza" data-sale={quitando === p.clave ? "" : undefined} style={{ "--j": j } as CSSProperties}>
+              <article key={p.clave} className={`sl-prenda lc-pieza${conToque ? " lc-pieza-con-toque" : ""}`} data-sale={quitando === p.clave ? "" : undefined} style={{ "--j": j } as CSSProperties}>
                 {conToque && (
                   <button
                     type="button"

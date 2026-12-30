@@ -135,7 +135,7 @@ export function SelectorMes({
         {nombreDelMes(valor)}
         {/* Da media vuelta al abrir, como la flecha del «Más». */}
         <ChevronDown
-          className={`h-3.5 w-3.5 text-tinta/60 transition-transform duration-300 ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 text-tinta/60 transition-transform duration-(--t-cambio) ease-cayla motion-reduce:transition-none ${abierto ? "-rotate-180" : ""}`}
           aria-hidden
         />
       </button>

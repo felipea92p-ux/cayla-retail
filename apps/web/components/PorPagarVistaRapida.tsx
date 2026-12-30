@@ -168,8 +168,8 @@ function LineaDeVida({ emision, vencimiento, ahora }: { emision: string; vencimi
         {vencida && <line pathLength={1} x1={xv} y1="30" x2={xh} y2="30" strokeWidth="2" strokeLinecap="round" className="trazo-linea anim-trazo stroke-rojo" style={{ ["--i" as string]: 18 }} />}
         <circle cx={xe} cy="30" r="4.5" strokeWidth="1.8" className="anim-revelar fill-papel stroke-tinta" />
         <line x1={xv} y1="22" x2={xv} y2="38" strokeWidth="2" strokeLinecap="round" className="stroke-tinta" />
-        <circle cx={xh} cy="30" r="5" className="anim-vivo-onda fill-rojo" style={{ transformBox: "fill-box", transformOrigin: "center", animationDelay: "1200ms" }} />
-        <circle cx={xh} cy="30" r="5" className="anim-revelar fill-rojo" style={{ animationDelay: "900ms" }} />
+        <circle cx={xh} cy="30" r="5" className="anim-vivo-onda fill-rojo" style={{ transformBox: "fill-box", transformOrigin: "center", animationDelay: "600ms" }} />
+        <circle cx={xh} cy="30" r="5" className="anim-revelar fill-rojo" style={{ animationDelay: "450ms" }} />
         <text x={xe} y="56" textAnchor={xe < 40 ? "start" : "middle"} className="fill-tinta/65 text-sm font-medium">
           Emitida {diaMes(emision)}
         </text>

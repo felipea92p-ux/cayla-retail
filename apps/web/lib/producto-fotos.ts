@@ -1,8 +1,9 @@
 import type { createClient } from "@/lib/supabase/client";
-import { rutaDeLaFoto } from "@/lib/foto-encuadre";
-import { rutaDelRecorte } from "@/lib/recorte-probador-reglas";
-import { rutaDeLaFotoIA } from "@/lib/foto-catalogo-reglas";
-import { PRODUCTO_FOTOS_MAX_BYTES, textoDeFalla } from "@/lib/foto-elegida-reglas";
+import { rutaDeLaFoto } from "./foto-encuadre";
+import { rutaDelRecorte } from "./recorte-probador-reglas";
+import { rutaDeLaFotoIA } from "./foto-catalogo-reglas";
+import { PRODUCTO_FOTOS_MAX_BYTES, textoDeFalla } from "./foto-elegida-reglas";
+import { clasificarFalloDeSubida } from "./error-escritura";
 
 // Subida de fotos de producto desde el NAVEGADOR
 // (20260915224500_producto_fotos_temporada_venta_sin_stock.sql). Mismo
@@ -48,7 +49,17 @@ function leerErrorStorage(mensaje: string): string {
   return `No se pudo subir: ${mensaje}`;
 }
 
-export type ResultadoSubidaFoto = { url: string } | { error: string };
+/** `reintentar`: la foto está bien y falló el camino (sin red, el almacén caído, la sesión por renovarse). Quien la tenga guardada sin
+ *  conexión NO la suelta. Va aparte del texto porque `error` ya viene en palabras de persona: de ahí no se puede deducir (ADR-0780). */
+export type ResultadoSubidaFoto = { url: string } | { error: string; reintentar?: boolean };
+
+/** ¿Este fallo del almacén se arregla volviendo a intentar? Sin estado HTTP no hubo respuesta: también. */
+function falloDelCamino(error: { message: string }): boolean {
+  const { status, statusCode } = error as { status?: number | string; statusCode?: number | string };
+  const estado = Number(status ?? statusCode);
+  if (!Number.isFinite(estado)) return true;
+  return estado === 401 || clasificarFalloDeSubida({ message: error.message, code: "almacen" }, estado) !== "definitivo";
+}
 
 /**
  * Sube UNA foto tal cual y devuelve su URL pública, o el motivo por el que no se pudo (ADR-0442). Después, por detrás, intenta su
@@ -62,12 +73,12 @@ export async function subirFotoProducto(supabase: Cliente, archivo: File): Promi
   if (!ruta) return { error: textoDeFalla("tipo") };
   const almacen = supabase.storage.from(PRODUCTO_FOTOS_BUCKET);
   const subida = await almacen.upload(ruta, archivo, { contentType: archivo.type, upsert: false });
-  if (subida.error) return { error: leerErrorStorage(subida.error.message) };
+  if (subida.error) return { error: leerErrorStorage(subida.error.message), reintentar: falloDelCamino(subida.error) };
 
   const url = almacen.getPublicUrl(ruta).data.publicUrl;
   // El recorte para el probador de la tienda online (ADR-0434, actividad 2), por detrás: no hace esperar a quien sube la foto y, si
   // falla, la foto queda «sin recorte» para «Preparar recortes». Se carga recién aquí: casi ninguna pantalla lo necesita.
-  void import("@/lib/recorte-probador")
+  void import("./recorte-probador")
     .then((m) => m.recortarAlSubir(supabase, { foto: ruta, url }, archivo))
     .catch((err) => console.warn("[producto-fotos] no se pudo empezar el recorte", err));
   return { url };
@@ -88,7 +99,7 @@ export async function subirParDeCatalogo(supabase: Cliente, original: File, ia: 
   const subida = await almacen.upload(ruta, ia, { contentType: "image/png", upsert: false });
   if (subida.error) return { url: real.url, conIA: false };
   const url = almacen.getPublicUrl(ruta).data.publicUrl;
-  void import("@/lib/recorte-probador")
+  void import("./recorte-probador")
     .then((m) => m.recortarAlSubir(supabase, { foto: ruta, url }, ia))
     .catch((err) => console.warn("[producto-fotos] no se pudo empezar el recorte", err));
   return { url, conIA: true };

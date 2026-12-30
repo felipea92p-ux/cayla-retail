@@ -129,7 +129,7 @@ function Renglon({
     <div
       ref={fila}
       // La marcada se enciende (vd-marca, su filo de borde-control) y la que no, queda en la placa: se ve sin mirar el cuadrito.
-      className={`flex min-h-11 items-center gap-2.5 rounded-campo px-3 py-1.5 transition-[background-color,box-shadow] duration-200 ease-[var(--ease-cayla)] ${marcada ? "vd-marca" : "vd-placa"} ${disabled ? "opacity-60" : ""}`}
+      className={`flex min-h-11 items-center gap-2.5 rounded-campo px-3 py-1.5 transition-[background-color,box-shadow] duration-(--t-resp) ease-[var(--ease-cayla)] ${marcada ? "vd-marca" : "vd-placa"} ${disabled ? "opacity-60" : ""}`}
     >
       <label className={`flex min-w-0 flex-1 items-center gap-2.5 self-stretch ${disabled || sola ? "" : "cursor-pointer"}`}>
         {sola ? (
@@ -141,7 +141,7 @@ function Renglon({
           <Casilla marcada={marcada} onCambio={() => alCambiar(c.codigo, !marcada)} etiqueta={`${c.nombre}, suma ${c.puntos} % al objetivo`} disabled={disabled} />
         )}
         <span className="vd-lente grid h-8 w-8 shrink-0 place-items-center rounded-full">
-          <Icono className={`h-5 w-5 transition-colors duration-200 ${marcada ? "text-tinta" : "text-tenue"}`} aria-hidden />
+          <Icono className={`h-5 w-5 transition-colors duration-(--t-resp) ${marcada ? "text-tinta" : "text-tenue"}`} aria-hidden />
         </span>
         <span className="min-w-0 flex-1 text-sm text-tinta">
           {c.nombre}

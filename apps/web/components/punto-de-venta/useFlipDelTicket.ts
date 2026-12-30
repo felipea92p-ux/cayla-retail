@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { useQuieto } from "@/lib/useQuieto";
+import { T_CAMBIO } from "@/lib/tiempos-con-nombre";
 
 // Reflujo suave de las líneas del ticket al agregar o quitar una prenda (Flip, ADR-0038; vuelve de V1 por ADR-0045): se captura la
 // posición ANTES de que cambie la lista y GSAP anima desde ahí hacia la nueva, en vez de que las filas salten. Solo se captura cuando
@@ -48,7 +49,7 @@ export function useFlipDelTicket(largo: number) {
     posiciones.current = null;
     if (!m || !desde) return;
     m.Flip.from(desde, {
-      duration: 0.32,
+      duration: T_CAMBIO / 1000,
       ease: "caylaEase",
       // Solo la fila que SALE se saca del flujo (`position: absolute`) para poder deslizarse encima de las demás sin arrastrarlas. Con
       // `absolute: true` TODAS las filas —también las que se quedan y la que entra— salían del flujo mientras duraba la animación: el
@@ -56,8 +57,8 @@ export function useFlipDelTicket(largo: number) {
       // demás hasta que Flip terminaba y las devolvía a su lugar (bug reportado 2026-09-17: «parpadeo» al agregar una prenda que
       // excede el largo del ticket).
       absoluteOnLeave: true,
-      onEnter: (elementos) => m.gsap.fromTo(elementos, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.32, ease: "caylaEase" }),
-      onLeave: (elementos) => m.gsap.to(elementos, { opacity: 0, duration: 0.18 }),
+      onEnter: (elementos) => m.gsap.fromTo(elementos, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: T_CAMBIO / 1000, ease: "caylaEase" }),
+      onLeave: (elementos) => m.gsap.to(elementos, { opacity: 0, duration: T_CAMBIO / 1000 }),
     });
   }, [largo]);
 

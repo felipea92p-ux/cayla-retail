@@ -172,6 +172,13 @@ select k.version as ver from retail.despacho_conteos k where k.despacho_id = :'$
 ${SOY_FELIPE_EN(sede)}
 select pg_temp.lleva(:'${envio}', null, :${extra}, :ver, :'prod_p', ${A(...variantes)}, ${costo === null ? "null::numeric" : costo}, ${costo !== null}, gen_random_uuid()) as ${nombre} \\gset
 `;
+// Una tanda de antes de 20261229232000, cuando la prenda todavía podía entrar sin costo: en producción hay, y deshacerlas tiene que seguir
+// funcionando. Apaga el candado solo dentro de la transacción del caso.
+const COMO_ANTES = `
+reset role;
+create or replace function retail.fn_recepcion_lo_que_falta(p_despacho_id uuid, p_ubicacion_id uuid, p_unidades jsonb)
+returns table (falta text, prenda text, prendas integer) language sql as $f$ select null::text, null::text, 0 where false $f$;
+`;
 const TANDA = (nombre, variantes, costo) => TANDA_EN("d", "extra", "tru", nombre, variantes, costo);
 // Un envío sin aviso que llega al Taller y se cuenta (Felipe, líder, opera cualquier sede): queda en :dt, con su posición en :extra_t.
 const ENVIO_AL_TALLER = (cantidad) => `
@@ -364,7 +371,8 @@ caso(
 // S. LO QUE NO CAMBIA ------------------------------------------------------------------------------------------------------
 caso(
   "S1 una tanda sin costo no movió el libro: deshacerla devuelve el stock, no escribe ninguna fila y no toca el costo",
-  `${TANDA("t1", [V("pv_s", 4)], null)}
+  `${COMO_ANTES}
+   ${TANDA("t1", [V("pv_s", 4)], null)}
    reset role;
    select ${EN_ESTADO()} as antes \\gset
    ${DESHACE("c", "t1")}
@@ -415,7 +423,8 @@ caso(
 
 caso(
   "D2 con prendas en el Taller sin costo propio, deshacer una tanda de la tienda devuelve solo el de tienda: el Taller sigue en S/ 25, la fila cuenta lo de fuera de los talleres y el Balance no ve nada sin explicar",
-  `${ENVIO_AL_TALLER(5)}
+  `${COMO_ANTES}
+   ${ENVIO_AL_TALLER(5)}
    ${TANDA_EN("dt", "extra_t", "taller", "tt0", [V("pv_s", 5)], null)}
    ${TANDA("t1", [V("pv_s", 10)], 20)}
    reset role;

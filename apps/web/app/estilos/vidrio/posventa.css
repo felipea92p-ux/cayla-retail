@@ -44,9 +44,9 @@
   background: var(--gota-fondo-encima), var(--color-papel);
   box-shadow: var(--gota-luz);
   transition:
-    background 200ms var(--ease-cayla),
-    border-color 200ms var(--ease-cayla),
-    box-shadow 200ms var(--ease-cayla);
+    background var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-resp) var(--ease-cayla);
 }
 /* Hecho: la gota ahumada (el ✓ en crema lo pone la letra del nudo). */
 .posv-nudo[data-estado="hecho"] {
@@ -142,10 +142,10 @@
   background: var(--gota-marca);
   box-shadow: var(--gota-luz);
   transition:
-    background 300ms var(--ease-cayla),
-    border-color 300ms var(--ease-cayla),
-    color 300ms var(--ease-cayla),
-    box-shadow 300ms var(--ease-cayla);
+    background var(--t-resp) var(--ease-cayla),
+    border-color var(--t-resp) var(--ease-cayla),
+    color var(--t-resp) var(--ease-cayla),
+    box-shadow var(--t-resp) var(--ease-cayla);
 }
 .posv-diferencia-texto {
   color: color-mix(in srgb, var(--color-tinta) 72%, transparent);
@@ -206,7 +206,7 @@
      ícono de 20 px, el duotono le llega solo (vidrio/pantalla.css).
    · El botón principal es `btn-primario` (el ahumado, vidrio/campos-y-botones.css), en píldora, también en el paso final (Felipe 2026-11-05:
      antes, la gota roja).
-   Sin movimiento nuevo: el de siempre (`mov-boton`, el que sube 1 px de una opción), y lo que cambia de tono lo hace en 200 ms.
+   Sin movimiento nuevo: el de siempre (`mov-boton`, el que sube 1 px de una opción), y lo que cambia de tono lo hace en `--t-resp`.
    ===================================================================== */
 
 /* ---------- las tarjetas: la placa Serena ---------- */
@@ -227,7 +227,7 @@
 /* ---------- la fila de una prenda vendida ---------- */
 .posv-fila {
   border: 1px solid transparent;
-  transition: background 200ms var(--ease-cayla), border-color 200ms var(--ease-cayla), box-shadow 200ms var(--ease-cayla);
+  transition: background var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), box-shadow var(--t-resp) var(--ease-cayla);
 }
 @media (hover: hover) {
   .posv-fila[data-tocable]:not([data-elegida]):hover {

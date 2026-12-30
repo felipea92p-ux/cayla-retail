@@ -393,7 +393,7 @@ export function RolesPanel({
               <span>
                 Siempre solo del líder <span className="text-tinta/60">· {SIEMPRE_SOLO_LIDER.length} acciones que ningún rol hereda</span>
               </span>
-              <ChevronDown aria-hidden className="h-4 w-4 text-tinta/60 transition-transform duration-200 ease-cayla group-open:rotate-180" />
+              <ChevronDown aria-hidden className="h-4 w-4 text-tinta/60 transition-transform duration-(--t-cambio) ease-cayla group-open:rotate-180" />
             </summary>
             <ul className="space-y-2 px-5 pb-4">
               {SIEMPRE_SOLO_LIDER.map((x) => (
@@ -570,7 +570,7 @@ function FilaRol({ rol, elegido, cuentas, sinGuardar, onElegir }: { rol: RolVist
       aria-pressed={elegido}
       onClick={onElegir}
       title={rol.descripcion ?? undefined}
-      className={`grid content-start gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ease-cayla ${
+      className={`grid content-start gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors duration-(--t-resp) ease-cayla ${
         elegido ? "vd-marca shadow-[inset_3px_0_0_var(--color-rojo)]" : "vd-pasa"
       }`}
     >

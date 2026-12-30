@@ -129,7 +129,7 @@ export function Encabezado({
               <span className="truncate">{c.titulo}</span>
               {/* La misma flecha de TablaViva: ↕ si se puede ordenar por aquí, ↓ o ↑ si ya está ordenada. */}
               {orden?.campo === c.campo ? (
-                <ArrowDown aria-hidden className={`h-3 w-3 shrink-0 transition-transform duration-300 ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
+                <ArrowDown aria-hidden className={`h-3 w-3 shrink-0 transition-transform duration-(--t-cambio) ease-cayla ${orden.dir === "asc" ? "rotate-180" : ""}`} />
               ) : (
                 <ArrowUpDown aria-hidden className="h-3 w-3 shrink-0 opacity-50" />
               )}

@@ -31,7 +31,7 @@ import { sePuedeImprimirAqui } from "@/components/impresion/imprimirEnEstaVentan
 // 768 px deja ~480 px de contenido. Desde 640 px de tarjeta, una tabla; por debajo, filas apiladas.
 const COLUMNAS = "@min-[640px]:grid @min-[640px]:grid-cols-[72px_minmax(0,1.2fr)_100px_minmax(0,1.4fr)]";
 const ENLACE_FILA =
-  "area-dedo rounded-md px-1.5 py-0.5 text-sm text-tinta/65 outline-none transition-colors duration-200 hover:bg-tinta/10 hover:text-tinta focus-visible:outline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-rojo/60";
+  "area-dedo rounded-md px-1.5 py-0.5 text-sm text-tinta/65 outline-none transition-colors duration-(--t-resp) hover:bg-tinta/10 hover:text-tinta focus-visible:outline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-rojo/60";
 
 // Proforma: NO es un comprobante de pago (Art. 2, RS 007-99/SUNAT — ADR-0007). Sirve para cotizar prendas
 // antes de que la clienta decida comprar. Desde 2026-09-22 (ADR-0167) lleva prendas del catálogo y se cobra en el
@@ -163,7 +163,7 @@ export function ProformasPanel({
               const quien = p.cliente_nombre ?? "Cliente varios";
               return (
                 <div key={p.id} className="border-t border-tinta/10">
-                  <div className={`flex flex-col gap-2 px-5 py-3 transition-colors duration-150 hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}>
+                  <div className={`flex flex-col gap-2 px-5 py-3 transition-colors duration-(--t-resp) hover:bg-tinta/[0.025] @min-[640px]:items-center @min-[640px]:gap-x-4 @min-[640px]:gap-y-0 ${COLUMNAS}`}>
                     <div className="flex items-baseline gap-2 @min-[640px]:block">
                       <p className="font-display text-lg leading-tight tabular-nums text-tinta">{dia}</p>
                       <p className="label-cayla text-xs text-tinta/65 @min-[640px]:mt-0.5">{hora}</p>
@@ -185,7 +185,7 @@ export function ProformasPanel({
                         ) : (
                           <>
                             {prendasTotal} {prendasTotal === 1 ? "prenda" : "prendas"}
-                            <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform duration-200 ${abierta ? "rotate-180" : ""}`} />
+                            <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform duration-(--t-cambio) ${abierta ? "rotate-180" : ""}`} />
                           </>
                         )}
                       </p>
@@ -222,7 +222,7 @@ export function ProformasPanel({
                             <Link
                               href={hrefApartarDesdeTicket(lineas.map((l) => ({ varianteId: l.variante_id, cantidad: l.cantidad })))}
                               aria-label={`Apartar ${numeroDeProforma(p.numero)} con un adelanto`}
-                              className="inline-flex h-7 items-center rounded-md border border-sand vd-gota vd-pasa-gota px-2.5 text-xs font-semibold pointer-coarse:min-h-11 text-tinta outline-none transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo/60"
+                              className="inline-flex h-7 items-center rounded-md border border-sand vd-gota vd-pasa-gota px-2.5 text-xs font-semibold pointer-coarse:min-h-11 text-tinta outline-none transition-colors duration-(--t-resp) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo/60"
                             >
                               Apartar
                             </Link>
@@ -231,7 +231,7 @@ export function ProformasPanel({
                             <Link
                               href={`/vender?proforma=${p.id}`}
                               aria-label={`Cobrar ${numeroDeProforma(p.numero)} en el Punto de Venta`}
-                              className="inline-flex h-7 items-center rounded-md bg-tinta px-2.5 text-xs font-semibold pointer-coarse:min-h-11 text-crema outline-none transition-colors duration-200 hover:bg-rojo-profundo focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo/60"
+                              className="inline-flex h-7 items-center rounded-md bg-tinta px-2.5 text-xs font-semibold pointer-coarse:min-h-11 text-crema outline-none transition-colors duration-(--t-resp) hover:bg-rojo-profundo focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rojo/60"
                             >
                               Cobrar
                             </Link>

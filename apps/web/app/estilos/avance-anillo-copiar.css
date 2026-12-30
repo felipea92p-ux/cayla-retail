@@ -3,8 +3,8 @@
    <BarraAvance> (components/ui/BarraAvance.tsx), <Anillo> (components/ui/Anillo.tsx) y <BotonCopiar> (components/ui/BotonCopiar.tsx).
    Registros: docs/unificar/grafico.avance.md, grafico.anillo.md y accion.copiar.md. Solo tokens (ADR-0169, ADR-0336).
 
-   Movimiento de ADR-0136, sin rebote ni bucle: la barra se llena desde cero una vez al verse (760 ms) y el anillo se cierra desde arriba
-   (1,1 s); si la cifra cambia, se deslizan (500 ms) y cambian de color. El ✓ de copiar se dibuja (320 ms). Todo se apaga con
+   Movimiento de ADR-0136, sin rebote ni bucle: la barra se llena desde cero una vez al verse (`--t-momento`) y el anillo se cierra desde arriba
+   (`--t-momento`); si la cifra cambia, se deslizan (`--t-momento`) y cambian de color. El ✓ de copiar se dibuja (`--t-hoja`). Todo se apaga con
    `prefers-reduced-motion`. Sin JavaScript: la barra y el anillo sirven en un Server Component.
    ===================================================================== */
 
@@ -17,13 +17,13 @@
   .barra-avance-lleno {
     position: absolute; inset: 0 auto 0 0; display: block; width: var(--p); border-radius: inherit; background: var(--color-tinta);
     transform-origin: left center;
-    transition: width 500ms var(--ease-cayla), background-color 400ms var(--ease-cayla);
+    transition: width var(--t-momento) var(--ease-cayla), background-color var(--t-resp) var(--ease-cayla);
   }
   /* Se llena desde cero solo con las animaciones encendidas (2026-12-03): quieto, Safari creaba igual una animación de 0,01 ms por barra
      (480 en «Los demás modelos» del Resumen de Producción). Es `backwards`: sin ella la barra ya está llena, quieto se ve igual. */
   :where(:root:not([data-movimiento="quieto"])) .barra-avance-lleno {
-    animation: cayla-avance-llena 760ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 38ms + 180ms);
+    animation: cayla-avance-llena var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
   }
   .barra-avance[data-tono="verde"] .barra-avance-lleno { background: var(--color-verde); }
   .barra-avance[data-tono="ambar"] .barra-avance-lleno { background: var(--color-ambar); }
@@ -44,9 +44,9 @@
   .anillo-pista { stroke: var(--color-hueso); }
   .anillo-arco {
     stroke: var(--color-tinta); stroke-linecap: round; stroke-dasharray: var(--p) 100;
-    animation: cayla-anillo-cierra 1100ms var(--ease-cayla) backwards;
-    animation-delay: calc(var(--i, 0) * 38ms + 160ms);
-    transition: stroke-dasharray 500ms var(--ease-cayla), stroke 400ms var(--ease-cayla);
+    animation: cayla-anillo-cierra var(--t-momento) var(--ease-cayla) backwards;
+    animation-delay: calc(var(--i, 0) * 18ms);
+    transition: stroke-dasharray var(--t-momento) var(--ease-cayla), stroke var(--t-resp) var(--ease-cayla);
   }
   .anillo[data-tono="verde"] .anillo-arco { stroke: var(--color-verde); }
   .anillo[data-tono="ambar"] .anillo-arco { stroke: var(--color-ambar); }
@@ -60,19 +60,19 @@
 
   /* ---------- Copiar ---------- */
   /* Junto a un dato: el ícono solo, de 32 px, como el lápiz de Editar. Al copiar, el ícono se vuelve un ✓ verde que se dibuja. */
-  .copiar-icono > span { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 200ms var(--ease-cayla), transform 260ms var(--ease-cayla); }
+  .copiar-icono > span { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity var(--t-cambio) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla); }
   .copiar-icono[data-copiado] { background: color-mix(in srgb, var(--color-verde) 12%, transparent); color: var(--color-verde-profundo); }
   /* «Copiado» sobre el ícono, como un globito: no corre lo que está al lado. */
   .copiar-dicho {
     position: absolute; bottom: calc(100% + 4px); left: 50%; padding: 2px 8px; border-radius: 999px; white-space: nowrap; pointer-events: none;
     border: 1px solid color-mix(in srgb, var(--color-verde) 45%, transparent); background: var(--color-papel);
     font-size: var(--text-xs); font-weight: 500; color: var(--color-verde-profundo);
-    opacity: 0; transform: translate(-50%, 3px); transition: opacity 200ms var(--ease-cayla), transform 200ms var(--ease-cayla);
+    opacity: 0; transform: translate(-50%, 3px); transition: opacity var(--t-cambio) var(--ease-cayla), transform var(--t-cambio) var(--ease-cayla);
   }
   [data-copiado] > .copiar-dicho { opacity: 1; transform: translate(-50%, 0); }
   /* Suelto: el secundario; «Copiar …» y «Copiado» apilados en una celda, así el botón no cambia de ancho. */
   .copiar-boton > .copiar-pila { display: inline-grid; }
-  .copiar-pila > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 200ms var(--ease-cayla); }
+  .copiar-pila > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity var(--t-cambio) var(--ease-cayla); }
   .btn-cayla.copiar-boton[data-copiado] { color: var(--color-verde-profundo); border-color: color-mix(in srgb, var(--color-verde) 55%, transparent); }
   /* Lo que se ve en cada momento: el ícono (o «Copiar …») en reposo y el ✓ («Copiado») al copiar. */
   .copiar-b { opacity: 0; transform: scale(.7); }
@@ -80,7 +80,7 @@
   [data-copiado] .copiar-b { opacity: 1; transform: none; }
   .copiar-pila > .copiar-b, [data-copiado] .copiar-pila > .copiar-a { transform: none; }
   .copiar-tilde path { stroke-dasharray: 24; stroke-dashoffset: 24; }
-  [data-copiado] .copiar-tilde path { animation: cayla-copiar-tilde 320ms var(--ease-cayla) 80ms forwards; }
+  [data-copiado] .copiar-tilde path { animation: cayla-copiar-tilde var(--t-hoja) var(--ease-cayla) 40ms forwards; }
 }
 
 @keyframes cayla-avance-llena { from { transform: scaleX(0); } }

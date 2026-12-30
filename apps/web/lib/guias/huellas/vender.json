@@ -2,7 +2,7 @@
   "guia": "vender",
   "ruta": "/vender",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 247,
+  "total": 248,
   "controles": {
     "components/AbrirCajaFormV2.tsx": [
       "input «0.00»",
@@ -117,6 +117,7 @@
     "components/PuntoDeVentaColaOffline.tsx": [
       "button «Cancelar»",
       "button «Sí, descartar»",
+      "button «Reintentar»",
       "button «Descartar»"
     ],
     "components/PuntoDeVentaTicket.tsx": [

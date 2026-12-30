@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { costoDelGrupo as costoDelGrupoStock, costoDeLoQueYaEntro, filasDeCostoEnStock, leerConteosDelEnvio as leerConteosStock, textoCostoEnStock, unidadesSinIdentificar as sinIdentificarStock } from "./recepcion-conteo-reglas";
-import { sePuedeCambiarCategoria, costoDeCatalogo, costosConCatalogo, DECISION_VACIA, argsMoverModelo, leerMovido } from "./recepcion-conteo-reglas";
+import { sePuedeCambiarCategoria, costoDeCatalogo, DECISION_VACIA, argsMoverModelo, leerMovido } from "./recepcion-conteo-reglas";
 import { filasDeLaFirma, lineaDelAviso, matrizDeLoQueEntro, noCuadroAgrupado, pideFirmaAlCerrar } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 import {
@@ -613,6 +613,7 @@ describe("«Hacer ahora», reabrir y el aviso de la sede", () => {
       expect(problemasDePrecio([emma], { pe: v("5000.01") }).map((p) => p.texto)).toEqual(["El precio va hasta S/\u00a05\u00a0000"]);
       expect(problemasDePrecio([emma, valentina], { pe: v(""), pv: v("89.90") })).toEqual([]);
       expect(problemasDePrecio([emma], {})).toEqual([]);
+      expect(problemasDePrecio([emma], { pe: { ...v("0.00"), igual: true } })).toEqual([]);
     });
 
     it("el aviso de un precio que no se puede guardar dice cuál, por qué y qué pasó, con su punto aunque el motivo no lo traiga", () => {
@@ -1034,10 +1035,9 @@ describe("la guía de foco del conteo y del cierre", () => {
     expect(campos.filter((c) => c.requerido && !c.hecho).length).toBe(faltan.length);
   });
 
-  it("sin aviso: el costo de lo de fuera de la guía es opcional", () => {
+  it("sin aviso no se pide el costo de la línea: cada prenda que entra lleva el suyo (`camposDeCostoAlCerrar`)", () => {
     const campos = camposDelCierre({ lineas: [ls[2]], decisiones: { "extra:1": { ...DECISION_PARA_PRUEBA, costo: "" } }, sinAviso: true, responsable: false });
     expect(campos.map((c) => [c.id, c.requerido, c.hecho])).toEqual([
-      ["costo-extra-1", false, false],
       ["responsable", true, false],
     ]);
   });
@@ -1480,7 +1480,7 @@ describe("cambiar la categoría de lo contado (Felipe 2026-11-06)", () => {
   });
 });
 
-describe("el costo que la prenda ya tiene (Felipe 2026-11-07: el costo y el precio salen juntos)", () => {
+describe("el costo que la prenda ya tiene en el catálogo", () => {
   const v = (costo: number | null) => ({ id: String(Math.random()), tallaId: null, talla: null, colorCodigo: null, color: null, codigo: null, costo, precio: null });
   it("toma el costo que más se repite entre sus combinaciones; si empatan, el menor", () => {
     expect(costoDeCatalogo({ variantes: [v(30), v(30), v(35)] })).toBe(30);
@@ -1490,12 +1490,6 @@ describe("el costo que la prenda ya tiene (Felipe 2026-11-07: el costo y el prec
     expect(costoDeCatalogo({ variantes: [v(0), v(null)] })).toBeNull();
     expect(costoDeCatalogo({ variantes: [v(0), v(28)] })).toBe(28);
     expect(costoDeCatalogo(undefined)).toBeNull();
-  });
-  it("se manda el de catálogo solo de la prenda que nadie tocó y no traía costo", () => {
-    const prendas = [{ productoId: "a" }, { productoId: "b" }, { productoId: "c" }, { productoId: "d" }];
-    const inicial = (id: string) => (id === "b" ? "25.00" : "");
-    const catalogo = (id: string) => (id === "d" ? null : 30);
-    expect(costosConCatalogo(prendas, { c: "40" }, inicial, catalogo)).toEqual({ a: "30.00", c: "40" });
   });
 });
 

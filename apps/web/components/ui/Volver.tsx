@@ -55,7 +55,7 @@ function Flecha() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className="h-4 w-4 transition-transform duration-200 ease-cayla group-hover:-translate-x-0.5 motion-reduce:transition-none"
+      className="h-4 w-4 transition-transform duration-(--t-cambio) ease-cayla group-hover:-translate-x-0.5 motion-reduce:transition-none"
     >
       <path d="M19 12H5M11 6l-6 6 6 6" />
     </svg>
