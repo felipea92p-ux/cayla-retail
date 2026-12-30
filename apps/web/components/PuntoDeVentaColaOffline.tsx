@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CloudOff, TriangleAlert } from "lucide-react";
+import { Boton } from "@/components/ui/campos";
 import { diaLima, diaYHoraLima } from "@/lib/fechas-lima";
 import { money } from "@/lib/money";
 import { type VentaEncolada } from "@/lib/ventas-offline";
@@ -91,14 +92,16 @@ export function PuntoDeVentaColaOffline({ cola, onReintentar, onDescartar }: Pro
               >
                 Cancelar
               </button>
-              <button
+              <Boton
                 type="button"
-                disabled={descartando}
+                peso="peligro"
+                cargando={descartando}
+                textoCargando="Descartando…"
                 onClick={() => void confirmarDescarte(venta.token)}
-                className="btn-cayla btn-peligro h-7 px-2.5 text-xs leading-tight"
+                className="h-7 px-2.5 text-xs leading-tight"
               >
                 Sí, descartar
-              </button>
+              </Boton>
             </span>
           ) : (
             <span className="ml-auto flex shrink-0 items-center gap-2">
