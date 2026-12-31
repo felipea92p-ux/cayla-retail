@@ -1789,7 +1789,7 @@ export const GUIA_RECIBIR: Guia = {
       ancla: "recibir.envios-fila",
       opcional: true,
       titulo: "Cada envío",
-      texto: "Las fotos de lo que trae, sus marcas y su código. Su botón dice lo que toca: «Seguir», «Cerrar», «Abrir» si viene en camino, o «Anular» si nadie contó nada en días. Si hiciste la orden, la recibe otra persona.",
+      texto: "Las fotos de lo que trae, sus marcas y su código. Su botón dice lo que toca: «Seguir», «Cerrar», «Abrir» si viene en camino, o «Anular» si nadie contó nada en días. Uno completo trae dos: «Seguir», para sumarle prendas, y «Cerrar». Si hiciste la orden, la recibe otra persona.",
     },
     {
       // ADR-0393: con la base al día, la puerta es «Llegó sin aviso» (reemplaza a «Llegó mercadería»).

@@ -54,7 +54,7 @@ export function estadoBotonCierre({
   }
   return {
     nivel,
-    titulo: `La caja sigue abierta · pasó la hora de cierre hace ${formatoDuracion(r.minutos)}`,
+    titulo: `La caja sigue abierta. La hora de cierre pasó hace ${formatoDuracion(r.minutos)}`,
     bajada: "Si no la cierras, las ventas de hoy y de mañana se mezclan.",
   };
 }

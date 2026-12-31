@@ -66,6 +66,26 @@ export function EnElStock({
           <h2 title={y.prenda}>{y.prenda}</h2>
           <p className="rm-ligas">{y.marca && <span>{y.marca}</span>}</p>
         </div>
+        {/* A la altura del nombre (Felipe 2026-12-30): a la derecha sobraba lugar y el tablero sube. */}
+        <div className="rm-total">
+          <strong>{conMiles(buenasDe(y))}</strong>
+          <p>{buenasDe(y) === 1 ? "prenda" : "prendas"}</p>
+          <Chip tono="verde" versalitas={false}>
+            <Check aria-hidden className="h-3 w-3" />
+            En el stock
+          </Chip>
+          {y.danadas > 0 && (
+            <Chip tono="rojo" versalitas={false} title="Están en cuarentena, no a la venta">
+              {textoDanadasAparte(y.danadas)}
+            </Chip>
+          )}
+          {y.salida?.creadoEn && (
+            <span className="rl-cuando">
+              {cuandoEntro(y.salida.creadoEn, hoyLima())}
+              {y.salida.quien ? `, ${primerNombre(y.salida.quien)}` : ""}
+            </span>
+          )}
+        </div>
         {onNota && (
           <div className="rm-acc">
             <Boton type="button" peso="discreto" aria-label={`Anotar algo de ${y.prenda}`} onClick={onNota}>
@@ -89,25 +109,6 @@ export function EnElStock({
             )}
           </div>
           <div>
-            <div className="rm-total">
-              <strong>{conMiles(buenasDe(y))}</strong>
-              <p>{buenasDe(y) === 1 ? "prenda" : "prendas"}</p>
-              <Chip tono="verde" versalitas={false}>
-                <Check aria-hidden className="h-3 w-3" />
-                En el stock
-              </Chip>
-              {y.danadas > 0 && (
-                <Chip tono="rojo" versalitas={false} title="Están en cuarentena, no a la venta">
-                  {textoDanadasAparte(y.danadas)}
-                </Chip>
-              )}
-              {y.salida?.creadoEn && (
-                <span className="rl-cuando">
-                  {cuandoEntro(y.salida.creadoEn, hoyLima())}
-                  {y.salida.quien ? `, ${primerNombre(y.salida.quien)}` : ""}
-                </span>
-              )}
-            </div>
             <div
               className="rm-tablero"
               role="table"

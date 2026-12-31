@@ -20,10 +20,10 @@ export function MovimientosCajaModal({
   onClose: () => void;
 }) {
   return (
-    <Modal conCerrar titulo="Movimientos de la caja" subtitulo={`${ubicacionNombre} · ${eventos.length} en total`} onClose={onClose} tamano="ancha">
+    <Modal conCerrar titulo="Movimientos de la caja" subtitulo={`${eventos.length} ${eventos.length === 1 ? "movimiento" : "movimientos"} en ${ubicacionNombre}`} onClose={onClose} tamano="ancha">
       {/* El scroll es de la lista, no del modal: el título se queda a la vista. En el celular, en dvh (el alto que se ve con la
           barra del navegador): con 62vh la lista y la hoja se desplazaban las dos. */}
-      <div className="scroll-cayla mt-3 max-h-[55dvh] divide-y divide-sand overflow-y-auto sm:max-h-[62vh] pr-1">
+      <div className="scroll-cayla mt-3 max-h-[55dvh] overflow-y-auto sm:max-h-[62vh] pr-1">
         {eventos.map((e) => (
           <FilaMovimientoCaja key={e.id} e={e} nuevo={idsNuevos.has(e.id)} onAbrir={onAbrir} />
         ))}

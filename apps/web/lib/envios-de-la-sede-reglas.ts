@@ -265,10 +265,14 @@ export function cuentaPorVista(filas: readonly FilaDeEnvio[]): Record<VistaDeEnv
   return cuenta;
 }
 
-/** La tarjeta abre en la primera vista que tiene algo, en el orden de lo que toca hacer; sin nada de nada, en «Por terminar». */
+/**
+ * La tarjeta abre en «Por cerrar» (Felipe 2026-12-30: casi todo se recibe sin aviso, y lo que queda es cerrarlo); si ahí no hay nada, en la
+ * primera vista que tiene algo, en el orden de lo que toca hacer.
+ */
 export function vistaInicial(filas: readonly FilaDeEnvio[]): VistaDeEnvios {
   const cuenta = cuentaPorVista(filas);
-  return VISTAS_DE_ENVIOS.find((v) => cuenta[v.clave] > 0)?.clave ?? "terminar";
+  if (cuenta.cerrar > 0) return "cerrar";
+  return VISTAS_DE_ENVIOS.find((v) => cuenta[v.clave] > 0)?.clave ?? "cerrar";
 }
 
 /**

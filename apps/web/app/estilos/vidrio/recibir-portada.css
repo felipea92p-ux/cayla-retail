@@ -70,8 +70,10 @@
 .rp-puestos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--hilo-fila); }
 
 /* ---------- La fila ---------- */
+/* La última columna mide lo mismo en todas las filas (caben «Seguir» y «Cerrar»): cada fila es su propia grilla, y con `auto` las de un
+   solo botón corrían su fecha y su barra. */
 .rp-env {
-  position: relative; display: grid; grid-template-columns: 116px minmax(180px, 1fr) 110px minmax(200px, 1.1fr) 104px; align-items: center; gap: 18px;
+  position: relative; display: grid; grid-template-columns: 116px minmax(180px, 1fr) 110px minmax(200px, 1.1fr) 160px; align-items: center; gap: 18px;
   padding: 10px 18px; border-bottom: 1px solid var(--hilo-fila); transition: background var(--t-resp) var(--ease-cayla);
 }
 .rp-env:last-child { border-bottom: 0; }
@@ -89,7 +91,7 @@
 .rp-fecha b { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--color-tinta); }
 .rp-fecha .rp-sub, .rp-que .rp-sub { display: block; white-space: nowrap; }
 .rp-avance { display: grid; gap: 7px; font-size: var(--text-detalle); color: var(--color-secundario); }
-.rp-accion { position: relative; z-index: 1; justify-self: end; }
+.rp-accion { position: relative; z-index: 1; justify-self: end; display: flex; align-items: center; gap: 6px; }
 .rp-accion .btn-cayla { min-height: 40px; }
 :is(.rp-accion, .rp-hoja) .btn-sutil { border-color: transparent; color: var(--color-secundario); }
 .rp-abajo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; padding: 14px 18px; border-top: 1px solid var(--hilo-fila); }
@@ -118,7 +120,7 @@
   .rp-dos[data-dos] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 }
 @container rp (max-width: 999.98px) {
-  .rp-env { grid-template-columns: 116px minmax(130px, 1fr) 110px minmax(130px, 1fr) 96px; gap: 12px; }
+  .rp-env { grid-template-columns: 116px minmax(130px, 1fr) 110px minmax(130px, 1fr) 160px; gap: 12px; }
 }
 @container rp (max-width: 759.98px) {
   .rp-dos { gap: 12px; }

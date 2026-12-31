@@ -143,12 +143,13 @@ describe("las vistas: por lo que hay que hacer", () => {
     expect(enviosPorCerrar(todas).map((f) => f.clave)).toEqual(["cerrar"]);
     expect(enviosPorCerrar([fila({ contadas: 60, enStock: 60, creadoPorMi: true })])).toEqual([]);
   });
-  it("abre en la primera que tiene algo", () => {
-    expect(vistaInicial(todas)).toBe("terminar");
+  it("abre en «Por cerrar»; si ahí no hay nada, en la primera que tiene algo", () => {
+    expect(vistaInicial(todas)).toBe("cerrar");
     expect(vistaInicial([porCerrar, camino, cerrado])).toBe("cerrar");
+    expect(vistaInicial([porTerminar, camino, cerrado])).toBe("terminar");
     expect(vistaInicial([camino, cerrado])).toBe("camino");
     expect(vistaInicial([cerrado])).toBe("cerrados");
-    expect(vistaInicial([])).toBe("terminar");
+    expect(vistaInicial([])).toBe("cerrar");
   });
   it("«Sigue aquí» es el más nuevo que alguien ya empezó; después uno por terminar; después uno vacío", () => {
     const viejo = { ...porContar, clave: "viejo", instante: "2026-11-10T15:00:00Z" };
