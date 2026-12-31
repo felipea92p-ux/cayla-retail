@@ -17,11 +17,17 @@
  * 20261229224000 (ADR-0780, la venta tardía) cambió DESPUÉS dos líneas de `fn_asientos_dinero_y_caja`. Las dos piezas la llevan consigo: deshacer
  * empieza por esas líneas y rehacer termina con ellas (`SIN_VENTA_TARDIA`, `CON_VENTA_TARDIA`), también leídas de su migración.
  *
+ * 20261230230000 (ADR-0786, el cupo de las lecturas pesadas) les agregó DESPUÉS a `fn_asientos`, a `fn_resumen_finanzas_partes` y a
+ * `fn_costo_estimado_resumen` la llamada al cupo (y a otras dos que esta capa no toca). Igual: deshacer empieza por quitarlas y rehacer termina
+ * por ponerlas (`DESHACER_CUPO`, `REHACER_CUPO`, de `_deshacer_20261230230000.mjs`). Las demás capas del diario y la del libro del dinero pasan
+ * por esta, así que no las nombran.
+ *
  * Es también la vuelta atrás de producción: `node scripts/pruebas/_deshacer_20261224171000.mjs --imprimir` escribe el SQL para pegar.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESHACER_CUPO, REHACER_CUPO } from "./_deshacer_20261230230000.mjs";
 
 const MIGRACIONES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "supabase", "migrations");
 const leer = (archivo) => {
@@ -114,7 +120,7 @@ function deshacer() {
   const balance = mudada("fn_balance_por_tienda_de");
   const envoltorioBalance = /create or replace function retail\.fn_balance_por_tienda\([\s\S]*?\nas \$\$[\s\S]*?\$\$;/.exec(PARTE_1)?.[0] ?? falta("el envoltorio de fn_balance_por_tienda");
   return `reset role;
-${SIN_VENTA_TARDIA}do $deshacer_diario$
+${DESHACER_CUPO.replace(/^reset role;\n/, "")}${SIN_VENTA_TARDIA}do $deshacer_diario$
 declare
   v_cuerpo text;
   v_viejo text;
@@ -161,7 +167,7 @@ ${comoLista(md5DeAntes())}
 \\if :_diario_como_en_main
 ${sql}
 \\endif
-${CON_VENTA_TARDIA}reset lock_timeout;
+${CON_VENTA_TARDIA}${REHACER_CUPO.replace(/^reset role;\n/, "")}reset lock_timeout;
 select set_config('search_path', :'_sp_del_diario', false) \\g /dev/null
 `;
 }

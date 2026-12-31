@@ -2819,6 +2819,9 @@ export const AL_FINAL = [
   "pruebas:sunat-estado-no-retrocede-concurrencia",
   // Dos cierres de la cola de arranque a la vez, y regularizar mientras se cierra (ADR-0334).
   "pruebas:cola-arranque-concurrencia",
+  // El cupo de las lecturas pesadas, con varias sesiones a la vez: dos corren, la que no cabe espera su turno o recibe PT429, y el lugar se
+  // suelta solo. Enciende el cupo y, en su control, devuelve a su texto anterior las cinco funciones que piden turno; deja todo como estaba (ADR-0786).
+  "pruebas:cupo-de-lecturas-pesadas",
 ];
 
 /** Las de `AL_FINAL` que le tocan a la tanda `n` de `de`: una a cada una, por turno. */
