@@ -1,4 +1,6 @@
-# Auditoría al milímetro: la caja del sticker (Mis compras ▸ Anotar una compra)
+# Auditoría al milímetro — Mis compras ▸ Anotar una compra, la caja del sticker · 2026-12-30 · rama `claude/hopeful-bartik-dc9c2f`
+
+Resumen: 0 graves · 0 medias · 0 leves (1 corregida)
 
 Ruta: `/compras/mi-plata/bolsa`, bloque «¿A qué tienda va?» / «Una bolsa por tienda» (`components/mi-plata/mesa/FormularioDeCompra.tsx`).
 Alcance: auditoría corta de un cambio de textos y de valor inicial. No hay pieza, estilo ni movimiento nuevo.
