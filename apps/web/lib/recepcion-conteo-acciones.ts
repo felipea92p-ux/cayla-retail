@@ -5,7 +5,7 @@ import { firmar, type Firma } from "@/lib/responsable-reglas";
 import type { ErrorDeBase } from "@/lib/recepcion-envio-acciones";
 import { ultimaCompraDe, type UltimaCompra } from "@/lib/costo-de-antes-reglas";
 import { leerCostoPrenda } from "@/lib/costo-prenda-reglas";
-import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_LLEVAR_CON_PRECIO, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ArgsLlevarConPrecio, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import {
   leerConteosDelEnvio,
   leerCostoAnotado,
@@ -25,7 +25,6 @@ import {
   RPC_CORREGIR_GUIA,
   RPC_FOTO_PAPEL,
   RPC_PRECIO_RECEPCION,
-  RPC_PRECIOS_RECEPCION,
   resultadoDeLigar,
   RPC_GUARDAR_CONTEO,
   RPC_CAMBIAR_LINEA,
@@ -33,6 +32,7 @@ import {
   RPC_LIGAR_PRENDA,
   RPC_PONER_PROVEEDOR,
   RPC_PONER_PROVEEDOR_DE_MARCA,
+  ENCABEZADO_CONTADAS_VISTAS,
   RPC_CANCELAR_RECEPCION,
   RPC_CORREGIR_PROVEEDOR,
   RPC_REABRIR_ENVIO,
@@ -151,16 +151,6 @@ export async function validarPrecioEnRecepcion(
   return leerValidacionDePrecio(data, error);
 }
 
-/** El precio de varias combinaciones (color y talla) de una prenda de este envío, todo o nada: `todas` = el general de cada una, `sede` = el de la tienda
- *  que recibe (toda la prenda si se eligieron todas sus tallas al mismo precio; si no, una excepción por combinación). Con el envío abierto. */
-export async function cambiarPreciosEnRecepcion(
-  args: { p_despacho_id: string; p_producto_id: string; p_precios: Record<string, number>; p_alcance: "todas" | "sede" },
-  firma: Firma | null,
-): Promise<{ error: ErrorDeBase }> {
-  const { error } = (await firmar(createClient().rpc(RPC_PRECIOS_RECEPCION as never, args as never), firma)) as Respuesta;
-  return { error: error ?? null };
-}
-
 /**
  * Lo que valen hoy las combinaciones de estas prendas: el precio general de cada variante y el que se cobra en ESTA tienda (su excepción, el precio de la
  * prenda aquí o el general: `fn_precios_en_sede`, la misma regla que la caja), y cuántas tallas activas tiene cada prenda (para saber si «solo esta tienda»
@@ -242,9 +232,17 @@ export async function reabrirEnvio(
   return { abierto: error ? null : leerEnvioAbierto(data), error: error ?? null };
 }
 
-/** Cancela la recepción de un envío que llegó sin aviso y se abrió (ADR-0605): queda anulado, con quién, cuándo y por qué. */
-export async function cancelarRecepcion(args: { p_despacho_id: string; p_version: number; p_motivo: string }, firma: Firma | null): Promise<{ error: ErrorDeBase }> {
-  const { error } = (await firmar(createClient().rpc(RPC_CANCELAR_RECEPCION as never, args as never), firma)) as Respuesta;
+/**
+ * Cancela la recepción de un envío que llegó sin aviso y se abrió (ADR-0605): queda anulado, con quién, cuándo y por qué. `contadasVistas` es lo
+ * que la hoja dijo que se descartaba: si en la base ya es otro número, alguien contó mientras tanto y no se anula (`envio_conteo_cambiado`).
+ */
+export async function cancelarRecepcion(
+  args: { p_despacho_id: string; p_version: number; p_motivo: string },
+  firma: Firma | null,
+  contadasVistas: number,
+): Promise<{ error: ErrorDeBase }> {
+  const consulta = createClient().rpc(RPC_CANCELAR_RECEPCION as never, args as never).setHeader(ENCABEZADO_CONTADAS_VISTAS, String(Math.max(0, Math.trunc(contadasVistas))));
+  const { error } = (await firmar(consulta, firma)) as Respuesta;
   return { error: error ?? null };
 }
 
@@ -321,6 +319,15 @@ export async function agregarFotoPapel(args: { p_despacho_id: string; p_papel_id
 /** Mete al stock lo repartido de una prenda sin cerrar el envío. */
 export async function llevarAlStock(args: ArgsLlevarAlStock, firma: Firma | null, duenoId: string | null = null): Promise<{ resultado: ResultadoDeSalida | null; error: ErrorDeBase }> {
   const { data, error } = (await firmar(conDueno(createClient().rpc(RPC_LLEVAR_AL_STOCK as never, args as never), duenoId), firma)) as Respuesta;
+  return { resultado: error ? null : leerResultadoDeSalida(data), error: error ?? null };
+}
+
+/**
+ * Lleva al stock y cambia el precio de venta en UNA transacción: si el stock no entra, el precio no cambia (antes eran dos llamadas, y un fallo de la
+ * segunda dejaba el precio cambiado sin decirlo). La misma marca hace seguro el reintento.
+ */
+export async function llevarAlStockConPrecio(args: ArgsLlevarConPrecio, firma: Firma | null, duenoId: string | null = null): Promise<{ resultado: ResultadoDeSalida | null; error: ErrorDeBase }> {
+  const { data, error } = (await firmar(conDueno(createClient().rpc(RPC_LLEVAR_CON_PRECIO as never, args as never), duenoId), firma)) as Respuesta;
   return { resultado: error ? null : leerResultadoDeSalida(data), error: error ?? null };
 }
 

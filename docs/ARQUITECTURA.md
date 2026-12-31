@@ -301,7 +301,7 @@ flowchart TB
   `TableroDeTallas` y `PieDeLlevar`; `CualEs` (`fn_catalogo_para_recibir`, `lib/recepcion-cual-es-reglas.ts`), `PrendaNueva`
   (`lib/recepcion-prenda-nueva-reglas.ts`) y `SinDecirCual`; `EnElStock` lo que ya entró; `TodoEnElStock` cuando no queda nada. Los colores, las
   tallas, la categoría y la marca se eligen con `CampoDeLista` / `PanelDeCampo` (`lib/recepcion-campo-lista-reglas.ts`).
-  **Llevar al stock.** `useLlevarAlStock.ts` → `cambiar_precios_en_recepcion` y `llevar_al_stock_ahora`. «Distinto por color o talla»
+  **Llevar al stock.** `useLlevarAlStock.ts` → `llevar_al_stock_con_precio` cuando cambia un precio (precio y stock en una transacción) y `llevar_al_stock_ahora` cuando no. «Distinto por color o talla»
   (`mesa/DistintoPor.tsx`, `lib/recepcion-distinto-reglas.ts`) manda una tanda por cada costo. El aviso de lo que entró (`SalidaHecha`, en
   `LlevarAlStock.tsx`) imprime sin salir: `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda` (ADR-0180 act.).
   **Costo y precio.** La regla es una, `lib/costo-y-precio-al-recibir.ts` (ADR-0699 act. b), y la preguntan `PieDeLlevar`, `DistintoPor` y

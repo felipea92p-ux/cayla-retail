@@ -45,7 +45,10 @@ export type FilaDeEnvio = {
   /** Las prendas del envío; `null` si todavía no se sabe (uno que llegó sin aviso y nadie contó, o uno por terminar). */
   unidades: number | null;
   contadas: number;
+  /** Lo que ya entró, dañadas incluidas (entran aparte): con esto se mide si el envío calza. */
   enStock: number;
+  /** De lo que entró, las dañadas: no están a la venta y no se dicen «en el stock». */
+  danadas: number;
   /** Prendas del envío que todavía no están en el stock (contadas o de la guía). */
   faltan: number;
   /** Se cierra sin decidir nada (`EnvioEnPortada.calza`). */
@@ -127,6 +130,7 @@ export function filasDeLaSede(o: {
       unidades: sinAviso ? (contadas > 0 ? contadas : null) : e.unidades,
       contadas,
       enStock,
+      danadas: Math.min(enStock, p?.danadas ?? 0),
       faltan,
       calza: p ? p.calza : contadas > 0 && faltan === 0 && (sinAviso || contadas === e.unidades),
       sinProveedor: p?.sinProveedor ?? [],
@@ -150,6 +154,7 @@ export function filasDeLaSede(o: {
     unidades: orden.unidadesPorEnviar,
     contadas: 0,
     enStock: 0,
+    danadas: 0,
     faltan: orden.unidadesPorEnviar,
     calza: false,
     sinProveedor: [],
@@ -174,6 +179,7 @@ export function filasDeLaSede(o: {
       unidades: null,
       contadas: 0,
       enStock: grupo?.unidades ?? 0,
+      danadas: 0,
       faltan: prendasPorTerminar(e),
       calza: false,
       sinProveedor: [],
@@ -196,6 +202,7 @@ export function filasDeLaSede(o: {
     unidades: e.unidades,
     contadas: e.unidades,
     enStock: e.unidades,
+    danadas: 0,
     faltan: 0,
     calza: false,
     sinProveedor: [],
@@ -354,6 +361,21 @@ export function parteEnStock(f: FilaDeEnvio): number | null {
 const n = (x: number) => x.toLocaleString("es-PE");
 const prendas = (x: number) => `${n(x)} ${x === 1 ? "prenda" : "prendas"}`;
 
+/** Las que quedaron a la venta: lo que entró menos las dañadas, que entran aparte. */
+export const aLaVenta = (f: Pick<FilaDeEnvio, "enStock" | "danadas">): number => Math.max(0, f.enStock - f.danadas);
+const dichasAparte = (x: number): string | null => (x > 0 ? `${n(x)} ${x === 1 ? "dañada" : "dañadas"} aparte` : null);
+
+/** «36 prendas en el stock y 3 dañadas aparte»: lo que entró de uno o varios envíos, sin llamar «en el stock» a lo dañado. */
+export function textoEnElStock(filas: readonly Pick<FilaDeEnvio, "enStock" | "danadas">[]): string {
+  const buenas = filas.reduce((a, f) => a + aLaVenta(f), 0);
+  return listaDicha([`${prendas(buenas)} en el stock`, dichasAparte(filas.reduce((a, f) => a + Math.min(f.enStock, f.danadas), 0))]);
+}
+
+/** «36 de 51 en el stock y 3 dañadas aparte»: cómo va uno que se está contando. */
+export function textoVaEnElStock(f: Pick<FilaDeEnvio, "enStock" | "danadas" | "faltan">): string {
+  return listaDicha([`${n(aLaVenta(f))} de ${n(f.enStock + f.faltan)} en el stock`, dichasAparte(Math.min(f.enStock, f.danadas))]);
+}
+
 /** Lo que dice la fila de cómo va, en una línea corta. */
 export function textoAvance(f: FilaDeEnvio): string {
   if (f.estado === "por_terminar") return listaDicha([f.enStock > 0 ? `${n(f.enStock)} en el stock` : null, ...f.queFalta]) || "Falta terminarlo";
@@ -361,7 +383,7 @@ export function textoAvance(f: FilaDeEnvio): string {
   if (f.estado !== "contando") return f.unidades ? `Compras anotó ${prendas(f.unidades)}` : "Sin cantidad anotada";
   if (sinNadaContado(f)) return "Nadie contó nada";
   if (f.faltan > 0) return `${f.faltan === 1 ? "Falta" : "Faltan"} ${n(f.faltan)} de ${n(f.enStock + f.faltan)}`;
-  return `${prendas(f.enStock)} en el stock`;
+  return textoEnElStock([f]);
 }
 
 /** El titular de «Sigue aquí»: qué falta, en pocas palabras. */

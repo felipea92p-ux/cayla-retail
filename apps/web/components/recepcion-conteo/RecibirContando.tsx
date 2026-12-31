@@ -33,14 +33,17 @@ import {
   type ConteosDelEnvio,
   type LineaParaContar,
   type Separado,
+  HINT_YA_ENTRO,
   mensajeAlGuardar,
   mensajeDelConteo,
+  TEXTO_YA_ENTRO,
   argsMoverModelo,
 } from "@/lib/recepcion-conteo-reglas";
 import { agregarFotoPapel, anotarCosto, guardarConteo, leerConteos, moverModeloAlContar } from "@/lib/recepcion-conteo-acciones";
-import { conLoMasNuevo, conteosRecordados, conteoTrasLlevar, loQueLaLecturaNoTrae, recordarConteos } from "@/lib/recepcion-conteo-memoria";
+import { conLoMasNuevo, conteosRecordados, conteoTrasLlevar, lineaRecienCreada, loQueLaLecturaNoTrae, recordarConteos } from "@/lib/recepcion-conteo-memoria";
 import { anotarCarga } from "@/lib/copia-de-pagina";
 import { navegacionSinEspera } from "@/components/ui/Espera";
+import { esRespuestaIncierta } from "@/lib/error-escritura";
 import { subirFotoPapel } from "@/lib/papel-de-compra-acciones";
 import { EmpezarARecibir } from "@/components/recepcion-envio/EmpezarARecibir";
 import { LoQueTrae, origenDelEnvio } from "@/components/recepcion-envio/PiezasEnvio";
@@ -224,6 +227,8 @@ export function RecibirContando({
   const misVersiones = useRef(new Map<string, number>());
   // Un guardado a la vez por línea: dos en vuelo podían llegar en desorden y quedaba guardado el más viejo.
   const colas = useRef(new Map<string, Promise<unknown>>());
+  // `releer` se declara más abajo (usa lo que sale de aquí): lo que guarda lo llama por esta referencia, nunca por su nombre.
+  const releerLoContado = useRef<() => Promise<boolean>>(async () => false);
 
   /** Guarda una línea en la base con lo último que se escribió. Con `alFallar`, el motivo lo dice quien llama. */
   const guardarYa = useCallback(
@@ -236,7 +241,7 @@ export function RecibirContando({
         setBorradores((bs) => ((bs[linea.clave]?.enStock ?? enStock) < enStock ? sinClave(bs, linea.clave) : bs));
         setErrores((e) => sinClave(e, linea.clave));
         setGuardados((g) => sinClave(g, linea.clave));
-        avisar.aviso("Una parte de esta línea ya entró al stock. Revisa lo que falta contar.");
+        avisar.aviso(TEXTO_YA_ENTRO);
         return null;
       }
       const { contadas, subio } = contadasParaGuardar(b.contadas, b.separado, enStock);
@@ -244,11 +249,35 @@ export function RecibirContando({
       const vistas = conocida?.separado ?? SEPARADO_VACIO;
       const mia = misVersiones.current.get(linea.clave) ?? 0;
       const alDia = linea.conteo && mia > linea.conteo.version ? { ...linea, conteo: { ...linea.conteo, version: mia } } : linea;
-      const { guardado, error } = await guardarConteo(
+      // Las líneas que esta pestaña ya conocía, antes de mandar: sirve para reconocer la que se crea ahora si su respuesta se pierde.
+      const clavesDeAntes = new Set((conocidos.current?.conteos ?? []).map(claveDe));
+      const respuesta = await guardarConteo(
         argsGuardarConteo({ despachoId: detalle.id, linea: alDia, contadas, separado: b.separado, nuevo }),
         responsable.firma(),
       );
+      let { guardado, error } = respuesta;
       responsable.despues(error);
+      // Crear una línea fuera de la guía no lleva marca de intento: si la respuesta se perdió, pudo crearse, y volver a tocar crearía otra
+      // igual. Antes de dejar reintentar se mira si ya está: si está, se adopta como si hubiera respondido.
+      if (!guardado && nuevo && !linea.linea && !linea.conteo && esRespuestaIncierta(error)) {
+        const { conteos: leidos } = await leerConteos(detalle.id);
+        const creada = leidos ? lineaRecienCreada(clavesDeAntes, leidos.conteos, { contadas, separado: b.separado, ...nuevo }) : null;
+        if (creada) {
+          guardado = { conteo: creada, pisaste: null };
+          error = null;
+        }
+      }
+      // La base lo frenó por lo mismo que la guarda de arriba, que esta pantalla no alcanzó a ver (otra persona u otro aparato llevó al stock):
+      // lo escrito se suelta, no queda un «Reintentar» que volvería a fallar, y se vuelve a leer lo que hay.
+      if (error?.hint === HINT_YA_ENTRO) {
+        setBorradores((bs) => (bs[linea.clave] === b ? sinClave(bs, linea.clave) : bs));
+        setErrores((e) => sinClave(e, linea.clave));
+        setGuardados((g) => sinClave(g, linea.clave));
+        void releerLoContado.current();
+        if (alFallar) alFallar(TEXTO_YA_ENTRO);
+        else avisar.aviso(TEXTO_YA_ENTRO);
+        return null;
+      }
       if (error || !guardado) {
         const motivo = (alFallar ? mensajeAlGuardar(error, "guardar lo contado") : mensajeDelConteo(error)).replace("«Responsable»", "«Quién cuenta»");
         // Quien lo dice en su propio lugar (la hoja que cierra) no deja la línea marcada como sin guardar: no hay nada escrito que reintentar.
@@ -428,6 +457,9 @@ export function RecibirContando({
     router.refresh();
     return !!c;
   }, [detalle.id, router]);
+  useEffect(() => {
+    releerLoContado.current = releer;
+  }, [releer]);
 
   /** Sube la foto de un papel que llegó sin ella y se la pone a la compra. Devuelve por qué no se pudo, o `null` si quedó. */
   const subirFotoDelPapel = useCallback(
@@ -690,6 +722,7 @@ export function RecibirContando({
           detalle={{ ...detalle, version }}
           contadas={cifras.contadas}
           responsable={responsable}
+          onCambio={() => void releer()}
           onCancelado={() => {
             setCancelando(false);
             router.push("/recibir");
