@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { costoDelGrupo as costoDelGrupoStock, costoDeLoQueYaEntro, filasDeCostoEnStock, leerConteosDelEnvio as leerConteosStock, textoCostoEnStock, unidadesSinIdentificar as sinIdentificarStock } from "./recepcion-conteo-reglas";
+import { costoDeLoQueYaEntro } from "./recepcion-conteo-reglas";
 import { sePuedeCambiarCategoria, costoDeCatalogo, DECISION_VACIA, argsMoverModelo, leerMovido } from "./recepcion-conteo-reglas";
-import { filasDeLaFirma, lineaDelAviso, matrizDeLoQueEntro, noCuadroAgrupado, pideFirmaAlCerrar } from "./recepcion-conteo-reglas";
-import type { DiferenciaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 import {
   lineasSinModelosEnCero,
   modelosEnCeroDe,
@@ -10,12 +8,6 @@ import {
   textoModelosEnCero,
   leerSeparado,
   SEPARADO_VACIO,
-  claveCostoDeNueva,
-  costoDePrendaTexto,
-  costosDePrendaConProblema,
-  prendasConCosto,
-  unidadesSinIdentificar,
-  costosPropiosParaCerrar,
   argsAnotarCosto,
   argsGuardarConteo,
   argsLigarPrenda,
@@ -37,7 +29,6 @@ import {
   resultadoDeLigar,
   resultadoDelPrecio,
   cambiarCantidadPrenda,
-  camposDelCierre,
   cambiarNuevasSinDescribir,
   conteoDeVariantes,
   causasDe,
@@ -54,7 +45,6 @@ import {
   leerCostoCierre,
   leerPrecioNuevo,
   cambioDePrecioDeCompra,
-  conCostoDeHoy,
   cambioDePrecioDeVenta,
   textoCambioDePrecio,
   textoIgualaTallas,
@@ -69,8 +59,9 @@ import {
   ponerTallas,
   separadoParaBase,
   sumarPrenda,
-  textoBotonCerrar,
   textoNoSeReabre,
+  loQueSePiso,
+  textoConteoCambiado,
   textoPisaste,
   textoResuelto,
   totalSeparado,
@@ -82,24 +73,19 @@ import {
   necesitaCatalogoAlCerrar,
   resumenDelCierre,
   loQueEntroPorPrenda,
-  detalleDelModelo,
-  costoDelGrupo,
   deQuienLlego,
   ejesQuitables,
   leerQuitables,
-  urlEtiquetasDeLoQueEntro,
-  detalleParaDespues,
   describirNuevas,
   quitarNuevaDescrita,
   cambiarCantidadNuevaDescrita,
   prendaCreadaDeNueva,
-  BOTON_DE_PENDIENTE,
   insigniaDelEnvio,
   textoResumenDelCierre,
-  veredictoDelCerrado,
   lineasALaVista,
   leerContadas,
   mensajeAlGuardar,
+  mensajeDelConteo,
   esEnvioSinAviso,
   marcaDeLinea,
   nombreDeLinea,
@@ -110,8 +96,6 @@ import {
   type ConteoDeLinea,
 } from "./recepcion-conteo-reglas";
 import type { LineaEnvio } from "./recepcion-envio-reglas";
-
-const DECISION_PARA_PRUEBA: DecisionCierre = { costo: "30.00", confirmaCosto: false, faltanteCausa: null, sobranteCausa: null, nota: "" };
 
 const CAT = { id: "c1", nombre: "Chompas", prefijo: "CHO", familia: "tejidos" };
 const MARCA = { id: "m1", nombre: "Lima Knit" };
@@ -335,10 +319,53 @@ describe("guardar una línea", () => {
 
   it("lee lo guardado y lo que se pisó: «Lucía había puesto 38: quedó tu 40»", () => {
     const g = leerGuardado(conteoCrudo({ despacho_item_id: "i1", contadas: 40, pisaste: { contadas: 38, contado_por: { id: "x", nombre: "Lucía Paredes" } } }));
-    expect(g?.pisaste).toEqual({ contadas: 38, quien: "Lucía Paredes" });
-    expect(textoPisaste(g!.pisaste!, 40)).toBe("Lucía había puesto 38: quedó tu 40");
-    expect(textoPisaste({ contadas: 3, quien: null }, 5)).toBe("Otra persona había puesto 3: quedó tu 5");
+    expect(g?.pisaste).toEqual({ contadas: 38, quien: "Lucía Paredes", separado: SEPARADO_VACIO });
+    expect(textoPisaste(g!.pisaste!, { contadas: 40, separado: SEPARADO_VACIO }, SEPARADO_VACIO)).toBe("Lucía había puesto 38: quedó tu 40");
+    expect(textoPisaste({ contadas: 3, quien: null, separado: SEPARADO_VACIO }, { contadas: 5, separado: SEPARADO_VACIO }, SEPARADO_VACIO)).toBe("Otra persona había puesto 3: quedó tu 5");
     expect(leerGuardado(conteoCrudo({ despacho_item_id: "i1" }))?.pisaste).toBeNull();
+  });
+
+  it("si alguien guardó mientras se llevaba al stock, dice quién y qué hacer, sin la línea ni sus signos", () => {
+    expect(textoConteoCambiado("Vestidos · Boreal (fuera de la guía) cambió mientras lo llevabas al stock (lo guardó Micaela Vendedora): revisa y vuelve a intentar")).toBe(
+      "Micaela contó a la vez: revisa las cantidades y vuelve a llevarla",
+    );
+    expect(textoConteoCambiado("cambió (lo guardó otra persona)")).toMatch(/^Otra persona contó a la vez/);
+    expect(textoConteoCambiado(null)).toMatch(/^Otra persona contó a la vez/);
+  });
+
+  describe("dos personas en la misma línea: el aviso dice qué se perdió, no solo el total", () => {
+    const v = (varianteId: string, talla: string, cantidad: number) => ({ varianteId, cantidad, danadas: 0, solucion: null, talla, color: "Negro", codigo: null });
+    const vestido = (...variantes: ReturnType<typeof v>[]): Separado => ({
+      prendas: [{ productoId: "p1", nombre: "Vestido Floreado", codigo: null, cantidad: variantes.reduce((a, x) => a + x.cantidad, 0), variantes }],
+      nuevas: [],
+    });
+    const vistas = vestido(v("m", "M", 4));
+    const lucia = (separado: Separado, contadas: number) => ({ contadas, quien: "Lucía Paredes", separado });
+
+    it("cada una sumó una talla: mismo total, y se nombra la que se perdió", () => {
+      const suyas = vestido(v("m", "M", 4), v("s", "S", 1));
+      const quedaron = vestido(v("m", "M", 4), v("l", "L", 1));
+      expect(loQueSePiso(vistas, suyas, quedaron)).toEqual([{ que: "Vestido Floreado, negro, talla S", puso: 1 }]);
+      expect(textoPisaste(lucia(suyas, 5), { contadas: 5, separado: quedaron }, vistas)).toBe(
+        "Lucía contó a la vez y quedó lo tuyo. Revisa: había puesto 1 en Vestido Floreado, negro, talla S",
+      );
+    });
+
+    it("lo que cambiaste tú no se cuenta como perdido, ni lo que las dos dejaron igual", () => {
+      expect(loQueSePiso(vistas, vistas, vestido(v("m", "M", 3)))).toEqual([]);
+      const igual = vestido(v("m", "M", 6));
+      expect(loQueSePiso(vistas, igual, igual)).toEqual([]);
+    });
+
+    it("también lo que ella quitó, otra prenda de la misma línea y un modelo sin ficha", () => {
+      expect(loQueSePiso(vistas, vestido(), vistas)).toEqual([{ que: "Vestido Floreado, negro, talla M", puso: 0 }]);
+      const conOtra: Separado = { prendas: [...vistas.prendas, { productoId: "p2", nombre: "Vestido Angelino", codigo: null, cantidad: 3, variantes: null }], nuevas: [{ cantidad: 2, descripcion: "Vestido 1" }] };
+      expect(loQueSePiso(vistas, conOtra, vistas)).toEqual([
+        { que: "Vestido Angelino", puso: 3 },
+        { que: "Vestido 1", puso: 2 },
+      ]);
+      expect(textoPisaste(lucia(conOtra, 9), { contadas: 4, separado: vistas }, vistas)).toMatch(/había puesto 3 en Vestido Angelino, y otro cambio$/);
+    });
   });
 });
 
@@ -368,7 +395,7 @@ describe("cerrar", () => {
       ["costo", "extra:1"],
       ["responsable", null],
     ]);
-    expect(f[0].texto).toBe("Di por qué faltan 2 de Chompas · Lima Knit");
+    expect(f[0].texto).toBe("Di por qué faltan 2 de Chompas de Lima Knit");
   });
 
   it("sin aviso: lo de fuera de la guía no pide causa ni costo; separar y detallar nunca frenan", () => {
@@ -392,16 +419,14 @@ describe("cerrar", () => {
   });
 
   it("ADR-0668 (A4): los montos confirmados viajan con su línea — el «sí» del aviso de la base confirma los que la línea tiene en ese momento", () => {
-    const [conSi, conHoja, nada] = lineasParaCerrar(
+    const [conSi, conPropio, nada] = lineasParaCerrar(
       [contada("i1", 10, 10), contada("i2", 4, 4), contada("i3", 4, 4)],
-      { "item:i1": dec({ costo: "440", confirmaCosto: true }), "item:i2": dec({ costo: "18.5" }), "item:i3": dec({ costo: "30" }) },
+      { "item:i1": dec({ costo: "440", confirmaCosto: true }), "item:i2": dec({ costo: "18.5", confirmaCosto: true }), "item:i3": dec({ costo: "30" }) },
       false,
-      {},
-      {},
-      { "item:i2": [18.5, 18.5] },
+      { "item:i2": { "p-sofia": 200 } },
     );
     expect(conSi).toMatchObject({ costo_unitario: 440, confirma_costo: true, confirma_montos: [440] });
-    expect(conHoja).toMatchObject({ costo_unitario: 18.5, confirma_costo: false, confirma_montos: [18.5] });
+    expect(new Set(conPropio.confirma_montos)).toEqual(new Set([18.5, 200]));
     expect(nada).not.toHaveProperty("confirma_montos");
   });
 
@@ -415,7 +440,7 @@ describe("cerrar", () => {
     expect(causasDe(contada("i1", 10, 12), 2)?.opciones.map((o) => o.valor)).toEqual(["regalo", "cobra_aparte", "proxima_compra", "reposicion_faltante", "otro"]);
     // Lo que falta también lo ofrece desde el 2026-11-16 (abajo, en su prueba).
     const sin = faltaParaCerrar({ lineas: [extra(1, 3)], decisiones: { "extra:1": dec({ sobranteCausa: "otro" }) }, sinAviso: false, responsable: true });
-    expect(sin.map((x) => x.texto)).toEqual(["Cuenta qué fue lo de más de Camisas · Marca Uno (fuera de la guía)"].map((t) => expect.stringContaining("Cuenta qué fue lo de más de")) as never);
+    expect(sin.map((x) => x.texto)).toEqual([expect.stringContaining("Cuenta qué fue lo de más de")]);
     const con = faltaParaCerrar({ lineas: [extra(1, 3)], decisiones: { "extra:1": dec({ sobranteCausa: "otro", nota: "Muestra del proveedor" }) }, sinAviso: false, responsable: true });
     expect(con).toEqual([]);
     const [l] = lineasParaCerrar([extra(1, 3)], { "extra:1": dec({ sobranteCausa: "otro", nota: "  Muestra del proveedor " }) }, false);
@@ -444,11 +469,7 @@ describe("cerrar", () => {
     expect(faltaParaCerrar({ lineas: [extra(1, 3)], decisiones: { "extra:1": r }, sinAviso: false, responsable: true })).toEqual([]);
     // Un costo mal escrito de un regalo tampoco frena: no se lee.
     expect(faltaParaCerrar({ lineas: [extra(1, 3)], decisiones: { "extra:1": { ...r, costo: "doce" } }, sinAviso: false, responsable: true })).toEqual([]);
-    // La guía de foco no ofrece la caja de costo de un regalo, y sí la de otra causa.
-    const ids = (d: DecisionCierre) => camposDelCierre({ lineas: [extra(1, 3)], decisiones: { "extra:1": d }, sinAviso: false, responsable: true }).map((c) => c.id);
-    expect(ids(r).some((i) => i.includes("costo"))).toBe(false);
-    expect(ids(dec({ costo: "", sobranteCausa: "cobra_aparte" })).some((i) => i.includes("costo"))).toBe(true);
-    const [l] = lineasParaCerrar([extra(1, 3)], { "extra:1": { ...r, costo: "99", confirmaCosto: true } }, false, { "extra:1": { "prod-1": "55" } });
+    const [l] = lineasParaCerrar([extra(1, 3)], { "extra:1": { ...r, costo: "99", confirmaCosto: true } }, false, { "extra:1": { "prod-1": 55 } });
     expect(l).toMatchObject({ costo_unitario: 0, confirma_costo: false, sobrante_causa: "regalo" });
     expect(l).not.toHaveProperty("costos_prendas");
     const [g] = lineasParaCerrar([contada("i1", 10, 12)], { "item:i1": dec({ sobranteCausa: "regalo" }) }, false);
@@ -471,11 +492,6 @@ describe("cerrar", () => {
     expect(leerCostoCierre("doce").problema).not.toBeNull();
     expect(decisionInicial(contada("i1", 10, 8)).costo).toBe("30.00");
   });
-
-  it("el botón dice cuántas y dónde", () => {
-    expect(textoBotonCerrar(40, "Tienda Trujillo", false)).toBe("Cerrar el envío · 40 contadas en Tienda Trujillo");
-    expect(textoBotonCerrar(1, null, true)).toBe("Cerrar de nuevo · 1 contada");
-  });
 });
 
 describe("lo que queda para después", () => {
@@ -495,8 +511,8 @@ describe("lo que queda para después", () => {
     const ls = lineasParaContar({ lineas: [linea("i1", 12)] }, c);
     expect(paraDespues(ls).map((p) => [p.tipo, p.cantidad, p.titulo])).toEqual([
       ["separar", 1, "Separar 1 prenda"],
-      ["detalle", 2, "Blusa Aurora · 2 sin tallas"],
-      ["crear", 2, "2 prendas nuevas · con lazo"],
+      ["detalle", 2, "Blusa Aurora: 2 sin tallas"],
+      ["crear", 2, "2 prendas nuevas: con lazo"],
       ["crear", 1, "1 prenda nueva"],
     ]);
     expect(cifrasDelEnvio(ls)).toEqual({ contadas: 10, enStock: 4, porDetallar: 6, dijeron: 12 });
@@ -509,7 +525,7 @@ describe("«Hacer ahora», reabrir y el aviso de la sede", () => {
     expect(a).toMatchObject({ p_despacho_item_id: "i1", p_extra_posicion: null, p_pendiente_id: "pe1", p_confirma_costo: false, p_token: "t" });
     const r = leerResuelto({ entraron: 4, quedaron_pendientes: 1, repetido: false, linea: conteoCrudo({ despacho_item_id: "i1", contadas: 10 }) });
     expect(r?.conteo?.contadas).toBe(10);
-    expect(textoResuelto(r!)).toBe("4 prendas entraron al stock · 1 quedó para después");
+    expect(textoResuelto(r!)).toBe("4 prendas entraron al stock y 1 quedó para después");
     expect(textoResuelto({ entraron: 0, quedaronPendientes: 0 })).toBe("Listo");
   });
 
@@ -533,8 +549,8 @@ describe("«Hacer ahora», reabrir y el aviso de la sede", () => {
     it("la lista deja de decir «por crear» cuando la base ya tiene la prenda ligada", () => {
       const antes = lista([{ id: "pe2", tipo: "crear", cantidad: 6, quedan: 6, descripcion: "jean", estado: "pendiente" }]).filter((p) => p.tipo !== "separar");
       const despues = lista([{ id: "pe2", tipo: "detalle", cantidad: 6, quedan: 6, producto: { id: "prod-jean", nombre: "Jean recto" }, estado: "pendiente" }]).filter((p) => p.tipo !== "separar");
-      expect(antes.map((p) => [p.tipo, p.titulo, p.sub.endsWith("por crear en el catálogo")])).toEqual([["crear", "6 prendas nuevas · jean", true]]);
-      expect(despues.map((p) => [p.tipo, p.titulo, p.sub.endsWith("faltan tallas y colores")])).toEqual([["detalle", "Jean recto · 6 sin tallas", true]]);
+      expect(antes.map((p) => [p.tipo, p.titulo, p.sub.endsWith("por crear en el catálogo")])).toEqual([["crear", "6 prendas nuevas: jean", true]]);
+      expect(despues.map((p) => [p.tipo, p.titulo, p.sub.endsWith("faltan tallas y colores")])).toEqual([["detalle", "Jean recto: 6 sin tallas", true]]);
     });
 
     it("lee qué pasó al ligar: ligado, sin cambio, función ausente (migración sin pegar) o fallo", () => {
@@ -794,51 +810,6 @@ describe("«Crear ahora» una nueva ya descrita: de «por crear» a prenda conoc
   });
 });
 
-describe("el botón de cada fila de «Para después»", () => {
-  it("cada tipo dice lo que hace: crear, tallas y colores, o el genérico de separar", () => {
-    expect(BOTON_DE_PENDIENTE).toEqual({ separar: "Hacer ahora", detalle: "Tallas y colores ahora", crear: "Crear o asociar" });
-  });
-
-  it("cubre todos los tipos que paraDespues puede devolver", () => {
-    const l = {
-      clave: "item:1",
-      linea: { id: "1" },
-      categoria: { nombre: "Blusas" },
-      marca: { nombre: "CAYLA" },
-      conteo: {
-        sinSeparar: 2,
-        pendientes: [
-          { id: "p1", tipo: "detalle", estado: "pendiente", quedan: 3, producto: { id: "x", nombre: "Emma" }, descripcion: null },
-          { id: "p2", tipo: "crear", estado: "pendiente", quedan: 1, producto: null, descripcion: "Top" },
-        ],
-      },
-    } as unknown as LineaParaContar;
-    const tipos = paraDespues([l]).map((p) => p.tipo);
-    expect(new Set(tipos)).toEqual(new Set(["separar", "detalle", "crear"]));
-    for (const t of tipos) expect(BOTON_DE_PENDIENTE[t]).toBeTruthy();
-  });
-});
-
-describe("maqueta A: lo que queda para después, línea por línea", () => {
-  it("una frase por cosa: la prenda sin tallas, las nuevas y lo sin separar; nada si todo entra", () => {
-    const l = (o: Record<string, unknown>): LineaParaContar => ({
-      clave: "item:i1",
-      linea: linea("i1", 40),
-      conteo: leerConteosDelEnvio({ despacho_id: "d", conteos: [conteoCrudo({ despacho_item_id: "i1", ...o })] })?.conteos[0] ?? null,
-      categoria: CAT,
-      marca: MARCA,
-      proveedor: PROV,
-      dijeron: 40,
-    });
-    const r = detalleParaDespues(
-      l({ contadas: 40, separado: { prendas: [{ producto_id: "pa", nombre: "Blusa Lía", cantidad: 12, variantes: null }], nuevas: [{ cantidad: 6, descripcion: null }, { cantidad: 2, descripcion: "Top corto" }] } }),
-    );
-    expect(r).toEqual(["Blusa Lía · 12 sin tallas ni colores", `6 ${CAT.nombre.toLowerCase()} nuevas por crear`, "Top corto · 2 por crear", `20 ${CAT.nombre.toLowerCase()} sin separar`]);
-    expect(detalleParaDespues(l({ contadas: 3, en_stock: 3 }))).toEqual([]);
-    expect(detalleParaDespues({ ...l({}), conteo: null })).toEqual([]);
-  });
-});
-
 describe("lo que entró al stock, prenda por prenda y talla por talla (Felipe 2026-11-07)", () => {
   const r = (prenda: string, varianteId: string, talla: string | null, color: string | null, cantidad: number, danadas = 0) => ({ prenda, varianteId, talla, color, cantidad, danadas });
   it("junta cada combinación, sin las dañadas, de la prenda que más entró a la que menos", () => {
@@ -858,11 +829,6 @@ describe("lo que entró al stock, prenda por prenda y talla por talla (Felipe 20
       ["M", 8],
     ]);
     expect(loQueEntroPorPrenda(null)).toEqual([]);
-  });
-  it("el enlace lleva una etiqueta por prenda de cada combinación marcada, y vuelve al envío", () => {
-    const prendas = loQueEntroPorPrenda([r("Blusa Aurora", "a-m", "M", "Azul", 6), r("Blusa Aurora", "a-s", "S", "Azul", 4)]);
-    expect(urlEtiquetasDeLoQueEntro("env", prendas, new Set(["a-s"]))).toEqual({ href: "/etiquetas-de-precio?unidades=a-s:4&envio=env", etiquetas: 4 });
-    expect(urlEtiquetasDeLoQueEntro("env", prendas, new Set())).toBeNull();
   });
 });
 
@@ -888,44 +854,13 @@ describe("formidable 2026-10-13: el veredicto al cerrar y lo que pasa al cerrar"
     dijeron: null,
   });
 
-  it("cambio 1: sin nada en el stock, dice que están guardadas pero no se pueden vender y qué falta; con un solo pendiente, sin botón propio", () => {
-    const l = extra({ contadas: 5, en_stock: 0, sin_separar: 5 });
-    const v = veredictoDelCerrado([l], paraDespues([l]));
-    expect(v).toEqual({
-      titulo: "Las 5 prendas están guardadas, pero todavía no se pueden vender",
-      texto: "Están en el almacén. Para venderlas falta decir qué modelo es cada una, con su talla y su color. Se hace abajo, con «Hacer ahora».",
-      chip: null,
-      accion: null,
-    });
-    const una = extra({ contadas: 1, en_stock: 0, pendientes: [{ id: "p", tipo: "crear", cantidad: 1, quedan: 1, estado: "pendiente" }] });
-    expect(veredictoDelCerrado([una], paraDespues([una]))).toMatchObject({
-      titulo: "La prenda está guardada, pero todavía no se puede vender",
-      texto: "Está en el almacén. Para venderla falta crearla en el catálogo, con su talla y su color. Se hace abajo, con «Hacer ahora».",
-      accion: null,
-    });
-  });
-
-  it("lista aparte (2026-10-14): con dos o más pendientes, el botón lleva al primero", () => {
-    const dos = extra({ contadas: 6, en_stock: 0, sin_separar: 4, pendientes: [{ id: "p", tipo: "crear", cantidad: 2, quedan: 2, estado: "pendiente" }] });
-    const v = veredictoDelCerrado([dos], paraDespues([dos]));
-    expect(paraDespues([dos]).length).toBe(2);
-    expect(v.accion).not.toBeNull();
-    expect(v.texto).not.toMatch(/Se hace abajo/);
-  });
-
-  it("cambio 1: con algo en el stock, listas para etiquetar; sin nada contado, lo dice", () => {
-    const l = extra({ contadas: 5, en_stock: 3, sin_separar: 2 });
-    expect(veredictoDelCerrado([l], paraDespues([l]))).toMatchObject({ titulo: "3 prendas ya están en el stock del almacén", chip: { tono: "verde" }, accion: null });
-    expect(veredictoDelCerrado([], [])).toMatchObject({ titulo: "Nada entró al stock", accion: null });
-  });
-
 
   it("cambio 3: al cerrar, cuántas se pueden vender ya y cuántas quedan guardadas", () => {
     const l = extra({ contadas: 5, en_stock: 0, sin_separar: 5 });
     expect(resumenDelCierre([l])).toEqual({ sePuedenVender: 0, guardadas: 5 });
     expect(textoResumenDelCierre({ sePuedenVender: 0, guardadas: 0 })).toBe("Al cerrar: todavía no hay nada contado.");
     expect(textoResumenDelCierre({ sePuedenVender: 0, guardadas: 5 })).toBe("Al cerrar: 5 quedan guardadas para terminar después.");
-    expect(textoResumenDelCierre({ sePuedenVender: 1, guardadas: 1 })).toBe("Al cerrar: 1 queda en el almacén; bájala al piso para venderla · 1 queda guardada para terminar después.");
+    expect(textoResumenDelCierre({ sePuedenVender: 1, guardadas: 1 })).toBe("Al cerrar: 1 queda en el almacén; bájala al piso para venderla. 1 queda guardada para terminar después.");
     expect(textoResumenDelCierre({ sePuedenVender: 4, guardadas: 0 })).toBe("Al cerrar: 4 quedan en el almacén; bájalas al piso para venderlas.");
   });
 });
@@ -989,57 +924,16 @@ describe("chaos 2026-10-13 (semilla 393): lo que la persona escribe es lo que se
     expect(lineasALaVista(ls, new Set(["extra:2"]), null).map((l) => l.clave)).toEqual(["extra:2", "extra:3"]);
   });
 
-  it("ENT-07: sin aviso, un costo mal escrito frena el cierre (no se descarta en silencio)", () => {
-    const l: LineaParaContar = {
-      clave: "extra:1",
-      linea: null,
-      conteo: leerConteosDelEnvio({ despacho_id: "d", conteos: [conteoCrudo({ extra_posicion: 1, contadas: 3, proveedor: PROV, categoria: CAT, marca: MARCA })] })?.conteos[0] ?? null,
-      categoria: CAT,
-      marca: MARCA,
-      proveedor: PROV,
-      dijeron: null,
-    };
-    const campos = camposDelCierre({ lineas: [l], decisiones: { "extra:1": { ...DECISION_PARA_PRUEBA, costo: "1.299,50" } }, sinAviso: true, responsable: true });
-    expect(campos.find((c) => c.id === "costo-extra-1")).toMatchObject({ requerido: true, hecho: false });
-    const faltan = faltaParaCerrar({ lineas: [l], decisiones: { "extra:1": { ...DECISION_PARA_PRUEBA, costo: "1.299,50" } }, sinAviso: true, responsable: true });
-    expect(campos.filter((c) => c.requerido && !c.hecho).length).toBe(faltan.length);
-  });
-
   it("RS-01/RS-03: la red caída no se muestra cruda; como cada guardado lleva su token, se puede volver a intentar sin repetir", () => {
     const red = mensajeAlGuardar({ message: "TypeError: Failed to fetch" }, "cerrar el envío");
     expect(red).not.toMatch(/TypeError|fetch/);
     expect(red).toMatch(/no se repite/);
     expect(mensajeAlGuardar({ message: "De este pendiente quedan 1 y pusiste 2", hint: "recepcion_pendiente_excede" }, "guardar")).toMatch(/quedan 1/);
   });
-});
 
-describe("la guía de foco del conteo y del cierre", () => {
-  const crudo = (o: Record<string, unknown>) => leerConteosDelEnvio({ despacho_id: "d", conteos: [conteoCrudo(o)] })?.conteos[0] ?? null;
-  const ls: LineaParaContar[] = [
-    { clave: "item:i1", linea: linea("i1", 10), conteo: crudo({ despacho_item_id: "i1", contadas: 8 }), categoria: CAT, marca: MARCA, proveedor: PROV, dijeron: 10 },
-    { clave: "item:i2", linea: linea("i2", 4), conteo: null, categoria: CAT, marca: MARCA, proveedor: PROV, dijeron: 4 },
-    { clave: "extra:1", linea: null, conteo: crudo({ extra_posicion: 1, contadas: 3, proveedor: PROV, categoria: CAT, marca: MARCA }), categoria: CAT, marca: MARCA, proveedor: PROV, dijeron: null },
-  ];
-
-  it("cierre: los mismos campos que lo que frena, y los hechos con su ✓; lo pendiente coincide con faltaParaCerrar", () => {
-    const decisiones = { "item:i1": { ...DECISION_PARA_PRUEBA, faltanteCausa: "no_vino" as const }, "extra:1": { ...DECISION_PARA_PRUEBA, costo: "" } };
-    const campos = camposDelCierre({ lineas: ls, decisiones, sinAviso: false, responsable: true });
-    expect(campos.map((c) => [c.id, c.requerido, c.hecho])).toEqual([
-      ["causa-item-i1", true, true],
-      ["contar-item-i2", true, false],
-      ["causa-extra-1", true, false],
-      ["costo-extra-1", true, false],
-      ["responsable", true, true],
-    ]);
-    const faltan = faltaParaCerrar({ lineas: ls, decisiones, sinAviso: false, responsable: true });
-    expect(campos.filter((c) => c.requerido && !c.hecho).length).toBe(faltan.length);
-  });
-
-  it("sin aviso no se pide el costo de la línea: cada prenda que entra lleva el suyo (`camposDeCostoAlCerrar`)", () => {
-    const campos = camposDelCierre({ lineas: [ls[2]], decisiones: { "extra:1": { ...DECISION_PARA_PRUEBA, costo: "" } }, sinAviso: true, responsable: false });
-    expect(campos.map((c) => [c.id, c.requerido, c.hecho])).toEqual([
-      ["responsable", true, false],
-    ]);
+  it("mientras se cuenta, el corte de red se dice en una línea y lo que rechaza la base, entero", () => {
+    expect(mensajeDelConteo({ message: "TypeError: Failed to fetch" })).toBe("No se guardó. Revisa el internet.");
+    expect(mensajeDelConteo({ message: "De este pendiente quedan 1 y pusiste 2", hint: "recepcion_pendiente_excede" })).toMatch(/quedan 1/);
   });
 });
 
@@ -1097,24 +991,7 @@ describe("Felipe 2026-10-14: sin proveedor y sin marca", () => {
   it("una línea sin marca se nombra «Sin marca» y lleva su id vacío (la base recibe null)", () => {
     expect(marcaDeLinea(sinMarca)).toEqual({ id: null, nombre: "Sin marca" });
     expect(marcaDeLinea({ marca: MARCA })).toEqual(MARCA);
-    expect(nombreDeLinea(sinMarca)).toMatch(/Sin marca/);
-  });
-
-  it("el número de guía es opcional en la guía de foco: hecho si tiene algo escrito, nunca un candado", () => {
-    const base = { lineas: [sinMarca], decisiones: {}, sinAviso: true, responsable: true };
-    expect(camposDelCierre({ ...base, guia: "" }).find((c) => c.id === "guia")).toMatchObject({ requerido: false, hecho: false });
-    expect(camposDelCierre({ ...base, guia: "T001-9" }).find((c) => c.id === "guia")).toMatchObject({ requerido: false, hecho: true });
-    expect(camposDelCierre(base).some((c) => c.id === "guia")).toBe(false);
-  });
-
-  it("al cerrar, «De quién llegó» se pide solo si se abrió sin saberlo, y la guía coincide con lo que frena la base", () => {
-    const base = { lineas: [sinMarca], decisiones: {}, sinAviso: true, responsable: true };
-    expect(camposDelCierre(base).some((c) => c.id.startsWith("proveedor"))).toBe(false);
-    const fila = (proveedor: { id: string; nombre: string } | null) => ({ clave: "m1", marca: { id: "m1", nombre: "AELO" }, prendas: 3, proveedor, varios: false, sugerido: false });
-    expect(camposDelCierre({ ...base, deQuien: [fila(null)] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ requerido: true, hecho: false });
-    expect(camposDelCierre({ ...base, deQuien: [fila({ id: "p", nombre: "P" })] }).find((c) => c.id === "proveedor-m1")).toMatchObject({ hecho: true });
-    // Lo sin marca no frena (ADR-0752): se ofrece, y si no se sabe lo completa Compras.
-    expect(camposDelCierre({ ...base, deQuien: [{ ...fila(null), clave: "", marca: null }] }).find((c) => c.nombre === "De quién llegó · Sin marca")).toMatchObject({ requerido: false, hecho: false });
+    expect(nombreDeLinea(sinMarca)).toMatch(/sin marca/);
   });
 });
 
@@ -1134,37 +1011,24 @@ describe("precio de venta desde la recepción", () => {
     expect(cambioDePrecioDeCompra("Blusas", "", "19.80")).toMatchObject({ antes: null, despues: 19.8 });
     expect(cambioDePrecioDeCompra("Blusas", "18.50", "abc")).toBeNull();
   });
-  it("un costo de fuera de la guía se compara con lo que cuesta hoy la prenda, no con «sin costo»", () => {
-    const nuevo = { tipo: "compra" as const, nombre: "Vestidos", antes: null, despues: 9999, alcance: null };
-    expect(textoCambioDePrecio(nuevo, "Tienda Lima")).toBe("sin costo → S/\u00a09,999.00");
-    const conHoy = conCostoDeHoy(nuevo, ["a"], { a: 58 });
-    expect(textoCambioDePrecio(conHoy!, "Tienda Lima")).toBe("S/\u00a058.00 → S/\u00a09,999.00");
-    expect(conCostoDeHoy(nuevo, ["a", "b"], { a: 58, b: 60 })).toMatchObject({ rango: { desde: 58, hasta: 60 } });
-    // Sin costo conocido (una prenda nueva, o no se pudo leer): sigue diciendo que no tenía.
-    expect(conCostoDeHoy(nuevo, ["a"], {})).toBe(nuevo);
-    // Igual a lo que ya cuesta: no hay nada que confirmar.
-    expect(conCostoDeHoy({ ...nuevo, despues: 58 }, ["a"], { a: 58 })).toBeNull();
-    // Lo que ya traía su costo (de la orden) no se toca, y un precio de venta tampoco.
-    const deOrden = { ...nuevo, antes: 20 };
-    expect(conCostoDeHoy(deOrden, ["a"], { a: 58 })).toBe(deOrden);
-    const venta = { tipo: "venta" as const, nombre: "Ivana", antes: null, despues: 90, alcance: "todas" as const };
-    expect(conCostoDeHoy(venta, ["a"], { a: 58 })).toBe(venta);
+
+  it("el cambio de venta: igual o vacío no es un cambio; el texto dice de cuánto a cuánto y dónde vale", () => {
     expect(cambioDePrecioDeVenta("Ivana", { desde: 149.9, hasta: 149.9 }, "149.90", "todas")).toBeNull();
     expect(cambioDePrecioDeVenta("Ivana", { desde: 149.9, hasta: 149.9 }, "159.90", "sede")).toMatchObject({ tipo: "venta", antes: 149.9, despues: 159.9, alcance: "sede" });
     expect(cambioDePrecioDeVenta("Ivana", { desde: 69.9, hasta: 79.9 }, "", "todas")).toBeNull();
-    expect(cambioDePrecioDeVenta("Ivana", { desde: 69.9, hasta: 79.9 }, "75", "todas")).toMatchObject({ antes: null, despues: 75 });
     expect(cambioDePrecioDeVenta("Ivana", undefined, "75", "todas")).toBeNull();
-    expect(textoCambioDePrecio({ tipo: "venta", nombre: "Ivana", antes: 149.9, despues: 159.9, alcance: "todas" }, "Tienda Lima")).toBe("S/\u00a0149.90 → S/\u00a0159.90 · todas las sedes");
-    expect(textoCambioDePrecio({ tipo: "venta", nombre: "Ivana", antes: null, despues: 89.9, alcance: "sede" }, "Tienda Lima")).toBe("sin precio → S/\u00a089.90 · solo Tienda Lima");
+    expect(textoCambioDePrecio({ tipo: "venta", nombre: "Ivana", antes: 149.9, despues: 159.9, alcance: "todas" }, "Tienda Lima")).toBe("S/\u00a0149.90 → S/\u00a0159.90 en todas las sedes");
+    expect(textoCambioDePrecio({ tipo: "venta", nombre: "Ivana", antes: null, despues: 89.9, alcance: "sede" }, "Tienda Lima")).toBe("sin precio → S/\u00a089.90 solo en Tienda Lima");
+    expect(textoCambioDePrecio({ tipo: "compra", nombre: "Blusas", antes: null, despues: 9999, alcance: null }, "Tienda Lima")).toBe("sin costo → S/\u00a09,999.00");
     expect(textoCambioDePrecio({ tipo: "compra", nombre: "Blusas", antes: 18.5, despues: 19.8, alcance: null }, "Tienda Lima")).toBe("S/\u00a018.50 → S/\u00a019.80");
   });
   it("con tallas de precios distintos dice el rango (no «sin precio») y avisa que el precio nuevo las iguala", () => {
     const rango = cambioDePrecioDeVenta("Ivana", { desde: 69.9, hasta: 79.9 }, "75", "todas");
     expect(rango).toMatchObject({ antes: null, despues: 75, rango: { desde: 69.9, hasta: 79.9 } });
-    expect(textoCambioDePrecio(rango!, "Tienda Lima")).toBe("S/\u00a069.90 a S/\u00a079.90 → S/\u00a075.00 · todas las sedes");
+    expect(textoCambioDePrecio(rango!, "Tienda Lima")).toBe("S/\u00a069.90 a S/\u00a079.90 → S/\u00a075.00 en todas las sedes");
     expect(textoIgualaTallas(rango!, "Tienda Lima")).toBe("Hoy las tallas valen distinto: todas pasan a valer este precio.");
     const enSede = cambioDePrecioDeVenta("Ivana", { desde: 69.9, hasta: 79.9 }, "75", "sede");
-    expect(textoCambioDePrecio(enSede!, "Tienda Lima")).toBe("S/\u00a069.90 a S/\u00a079.90 → S/\u00a075.00 · solo Tienda Lima");
+    expect(textoCambioDePrecio(enSede!, "Tienda Lima")).toBe("S/\u00a069.90 a S/\u00a079.90 → S/\u00a075.00 solo en Tienda Lima");
     expect(textoIgualaTallas(enSede!, "Tienda Lima")).toBe("Hoy las tallas valen distinto: en Tienda Lima todas pasan a venderse a este precio.");
     // Un precio de hoy único, sin precio o el de compra: nada que avisar, y el cambio no trae rango.
     const unico = cambioDePrecioDeVenta("Ivana", { desde: 149.9, hasta: 149.9 }, "159.90", "todas");
@@ -1239,79 +1103,13 @@ describe("ADR-0519: el costo propio de cada prenda al cerrar", () => {
     expect(lineaCon({ costos_prendas: [1, 2] }).conteo?.costosPrendas).toEqual({});
   });
 
-  it("lo que dice el campo de una prenda: lo suyo si lo tocó (aunque sea vacío); si no, el de su línea", () => {
-    expect(costoDePrendaTexto("58.00", undefined, "p-sofia")).toBe("58.00");
-    expect(costoDePrendaTexto("58.00", { "p-sofia": "55.50" }, "p-sofia")).toBe("55.50");
-    expect(costoDePrendaTexto("58.00", { "p-sofia": "55.50" }, "p-antonella")).toBe("58.00");
-    expect(costoDePrendaTexto("58.00", { "p-sofia": "" }, "p-sofia")).toBe("");
-  });
-
-  it("lo que se manda: solo lo que cuesta distinto de la línea y es un monto; vacío, igual a la línea o mal escrito, no", () => {
+  it("p_lineas lleva costos_prendas solo si hay algo propio, por prenda o por combinación, y no cambia lo demás", () => {
     const l = lineaCon();
-    expect(costosPropiosParaCerrar(l, "58.00", { "p-sofia": "55.5", "p-antonella": "58" })).toEqual({ "p-sofia": 55.5 });
-    expect(costosPropiosParaCerrar(l, "58.00", { "p-sofia": "", "p-antonella": "doce" })).toEqual({});
-    expect(costosPropiosParaCerrar(l, "58.00", undefined)).toEqual({});
-    // Una prenda que ya no está separada en la línea no se manda (la base también la ignora).
-    expect(costosPropiosParaCerrar(l, "58.00", { "p-otra": "10" })).toEqual({});
-  });
-
-  it("p_lineas lleva costos_prendas solo si hay algo propio, y no cambia lo demás", () => {
-    const l = lineaCon();
-    const sin = lineasParaCerrar([l], { "item:i1": dec() }, false);
-    expect(sin[0]).not.toHaveProperty("costos_prendas");
-    const con = lineasParaCerrar([l], { "item:i1": dec() }, false, { "item:i1": { "p-sofia": "55.50" } });
-    expect(con[0]).toMatchObject({ despacho_item_id: "i1", costo_unitario: 58, costos_prendas: { "p-sofia": 55.5 } });
-    // Si la línea cambia de costo, lo propio sigue siendo lo propio y las demás siguen a la línea.
-    const nueva = lineasParaCerrar([l], { "item:i1": dec({ costo: "60" }) }, false, { "item:i1": { "p-sofia": "55.50", "p-antonella": "60" } });
-    expect(nueva[0]).toMatchObject({ costo_unitario: 60, costos_prendas: { "p-sofia": 55.5 } });
-  });
-
-  it("p_lineas suma el costo de las COMBINACIONES (color y talla) al de las prendas: la combinación va por su variante_id y gana a la prenda", () => {
-    const l = lineaCon();
-    const r = lineasParaCerrar([l], { "item:i1": dec() }, false, { "item:i1": { "p-sofia": "55.50" } }, { "item:i1": { "v-negro-s": 52, "p-sofia": 50 } });
-    expect(r[0].costos_prendas).toEqual({ "p-sofia": 50, "v-negro-s": 52 });
-    // Solo combinaciones, sin costos de prenda escritos.
-    expect(lineasParaCerrar([l], { "item:i1": dec() }, false, {}, { "item:i1": { "v-negro-s": 52 } })[0].costos_prendas).toEqual({ "v-negro-s": 52 });
-    // Otra línea no se mezcla, y sin nada no hay costos_prendas.
-    expect(lineasParaCerrar([l], { "item:i1": dec() }, false, {}, { "item:otra": { "v-x": 9 } })[0]).not.toHaveProperty("costos_prendas");
-  });
-
-  it("solo se costea lo que tiene nombre: las prendas identificadas y las nuevas ya descritas; lo demás se cuenta aparte como «sin identificar»", () => {
-    // 12 contadas: Sofía 6 + Antonella 4 identificadas, «holaa» 2 nuevas descritas, 0 sin describir… y 0 sueltas.
-    const l = lineaCon({ contadas: 12, separado: { prendas: [sofia, antonella], nuevas: [{ cantidad: 2, descripcion: "holaa" }] } });
-    expect(prendasConCosto(l).map((p) => [p.clave, p.nombre, p.unidades, p.nueva])).toEqual([
-      ["p-sofia", "Vestido Sofía", 6, false],
-      ["p-antonella", "Vestido Antonella", 4, false],
-      [claveCostoDeNueva("holaa"), "holaa", 2, true],
-    ]);
-    expect(unidadesSinIdentificar(l)).toBe(0);
-    // Las nuevas sin describir y lo sin separar NO tienen fila: entran con el costo de la línea y se avisan como «sin identificar».
-    const sueltas = lineaCon({ contadas: 14, separado: { prendas: [sofia], nuevas: [{ cantidad: 4, descripcion: "holaa" }, { cantidad: 2, descripcion: null }] } });
-    expect(prendasConCosto(sueltas).map((p) => p.nombre)).toEqual(["Vestido Sofía", "holaa"]);
-    expect(unidadesSinIdentificar(sueltas)).toBe(4);
-    expect(unidadesSinIdentificar(lineaCon({ contadas: 7, separado: { prendas: [], nuevas: [] } }))).toBe(7);
-    expect(unidadesSinIdentificar({ conteo: null })).toBe(0);
-  });
-
-  it("el costo de una prenda nueva descrita viaja por su descripción, igual que lo lee la base", () => {
-    const l = lineaCon({ contadas: 10, separado: { prendas: [sofia], nuevas: [{ cantidad: 4, descripcion: "Chompa con capucha" }] } });
-    expect(costosPropiosParaCerrar(l, "58.00", { [claveCostoDeNueva("Chompa con capucha")]: "41.5", "p-sofia": "58" })).toEqual({ "nueva:Chompa con capucha": 41.5 });
-    // Una descripción que ya no está en la línea no se manda.
-    expect(costosPropiosParaCerrar(l, "58.00", { "nueva:Otra": "10" })).toEqual({});
-    const sin = lineasParaCerrar([l], { "item:i1": dec() }, false, { "item:i1": { "nueva:Chompa con capucha": "41.50" } });
-    expect(sin[0]).toMatchObject({ costos_prendas: { "nueva:Chompa con capucha": 41.5 } });
-    const malos = costosDePrendaConProblema([l], { "item:i1": { "nueva:Chompa con capucha": "mucho" } });
-    expect(malos).toHaveLength(1);
-    expect(malos[0]).toMatchObject({ productoId: "nueva:Chompa con capucha", nombre: "Chompa con capucha" });
-  });
-
-  it("un costo mal escrito se avisa antes de ir a la base, con el nombre de la prenda", () => {
-    const l = lineaCon();
-    expect(costosDePrendaConProblema([l], { "item:i1": { "p-sofia": "55.50" } })).toEqual([]);
-    const malos = costosDePrendaConProblema([l], { "item:i1": { "p-antonella": "-3", "p-sofia": "" } });
-    expect(malos).toHaveLength(1);
-    expect(malos[0]).toMatchObject({ linea: "item:i1", productoId: "p-antonella", nombre: "Vestido Antonella" });
-    expect(malos[0].problema).toMatch(/negativo/);
+    expect(lineasParaCerrar([l], { "item:i1": dec() }, false)[0]).not.toHaveProperty("costos_prendas");
+    const con = lineasParaCerrar([l], { "item:i1": dec() }, false, { "item:i1": { "p-sofia": 55.5, "v-negro-s": 52 } });
+    expect(con[0]).toMatchObject({ despacho_item_id: "i1", costo_unitario: 58, costos_prendas: { "p-sofia": 55.5, "v-negro-s": 52 } });
+    // Otra línea no se mezcla.
+    expect(lineasParaCerrar([l], { "item:i1": dec() }, false, { "item:otra": { "v-x": 9 } })[0]).not.toHaveProperty("costos_prendas");
   });
 });
 
@@ -1467,6 +1265,7 @@ describe("Cerrar no ve lo que quedó en 0, y avisa cuál fue", () => {
     expect(modelosEnCeroDe(lineas)).toEqual(["Blusa Emma", "Blusa 1"]);
     expect(textoModelosEnCero(["Blusa 1"])).toBe("Blusa 1 quedó en 0: no se guarda.");
     expect(textoModelosEnCero(["Blusa 1", "Blusa 2"])).toBe("Blusa 1 y Blusa 2 quedaron en 0: no se guardan.");
+    expect(textoModelosEnCero(["Blusa 1", "Blusa 2", "Top", "Falda"])).toBe("Blusa 1 y 3 más quedaron en 0: no se guardan.");
   });
 });
 
@@ -1559,69 +1358,6 @@ describe("de quién llegó, marca por marca, en un envío sin aviso (Felipe 2026
   });
 });
 
-describe("«Revisa y cierra» B: el detalle de cada modelo y el costo de cada grupo (Felipe 2026-11-07)", () => {
-  const conteo = (o: { nuevas?: { cantidad: number; descripcion: string | null; nota?: string; porDefecto?: boolean }[]; prendas?: { productoId: string; cantidad: number }[]; por?: string; en?: string }) =>
-    ({
-      conteo: {
-        separado: { nuevas: o.nuevas ?? [], prendas: (o.prendas ?? []).map((p) => ({ ...p, nombre: null, codigo: null, variantes: [] })) },
-        contadoPor: o.por ? { id: "x", nombre: o.por } : null,
-        contadoEn: o.en ?? null,
-      },
-    }) as unknown as Pick<LineaParaContar, "conteo">;
-  it("una nueva trae lo que se anotó, si su nombre es provisional, y quién la contó y cuándo (lo más reciente)", () => {
-    const lineas = [
-      conteo({ nuevas: [{ cantidad: 5, descripcion: "Casaca 1", nota: " Cierre frontal ", porDefecto: true }], por: "Felipe", en: "2026-11-07T14:20:00Z" }),
-      conteo({ nuevas: [{ cantidad: 2, descripcion: "Casaca 1" }], por: "Micaela", en: "2026-11-07T14:25:00Z" }),
-      conteo({ nuevas: [{ cantidad: 1, descripcion: "Otra" }], por: "Sandra", en: "2026-11-07T15:00:00Z" }),
-    ];
-    expect(detalleDelModelo(lineas, { nueva: true, nombre: "Casaca 1", clave: "nueva:Casaca 1" })).toEqual({
-      nota: "Cierre frontal",
-      provisional: true,
-      contaron: ["Felipe", "Micaela"],
-      contadoEn: "2026-11-07T14:25:00Z",
-    });
-  });
-  it("una prenda que ya existe no trae nota; sin quién ni cuándo, vacío", () => {
-    const d = detalleDelModelo([conteo({ prendas: [{ productoId: "p1", cantidad: 3 }] })], { nueva: false, nombre: "Blusa", clave: "p1" });
-    expect(d).toEqual({ nota: null, provisional: false, contaron: [], contadoEn: null });
-  });
-  it("el costo del grupo suma lo que tiene costo y cuenta lo que entra sin él", () => {
-    expect(costoDelGrupo([{ unidades: 5, costo: 50 }, { unidades: 10, costo: null }, { unidades: 2, costo: 12.5 }])).toEqual({ total: 275, conCosto: 7, sinCosto: 10 });
-    expect(costoDelGrupo([])).toEqual({ total: 0, conCosto: 0, sinCosto: 0 });
-  });
-});
-
-// 2026-11-08, envío n.º 7: las 113 prendas ya habían entrado al stock con su costo y «Revisa y cierra» decía «Sin costo: 98».
-
-describe("lo que ya entró al stock en «Revisa y cierra»", () => {
-  const envio = (enStock: number, enStockCosto: unknown) =>
-    leerConteosStock({
-      despacho_id: "d",
-      estado: "abierto",
-      conteos: [{ extra_posicion: 2, contadas: 15, en_stock: enStock, separado: { prendas: [], nuevas: [] }, costo_unitario: null, en_stock_costo: enStockCosto }],
-    })!.conteos[0];
-
-  it("lee el costo con que entró y lo cuenta con costo, no «sin costo» ni «sin identificar»", () => {
-    const c = envio(15, { con_costo: 15, sin_costo: 0, monto: 610.2, minimo: 40.68, maximo: 40.68 });
-    expect(c.costoEnStock).toEqual({ conCosto: 15, sinCosto: 0, monto: 610.2, minimo: 40.68, maximo: 40.68 });
-    expect(sinIdentificarStock({ conteo: c })).toBe(0);
-    expect(costoDelGrupoStock(filasDeCostoEnStock(15, c.costoEnStock))).toEqual({ total: 610.2, conCosto: 15, sinCosto: 0 });
-    expect(textoCostoEnStock(c.costoEnStock)).toBe("S/ 40.68");
-  });
-
-  it("con costos distintos dice el rango, y lo que entró sin costo sigue sin costo", () => {
-    const c = envio(11, { con_costo: 8, sin_costo: 3, monto: 261, minimo: 15, maximo: 39 });
-    expect(textoCostoEnStock(c.costoEnStock)).toBe("S/ 15.00 a S/ 39.00");
-    expect(costoDelGrupoStock(filasDeCostoEnStock(11, c.costoEnStock))).toEqual({ total: 261, conCosto: 8, sinCosto: 3 });
-  });
-
-  it("con la base de antes (sin en_stock_costo) no inventa un costo", () => {
-    const c = envio(15, undefined);
-    expect(c.costoEnStock).toBeNull();
-    expect(costoDelGrupoStock(filasDeCostoEnStock(15, c.costoEnStock))).toEqual({ total: 0, conCosto: 0, sinCosto: 15 });
-  });
-});
-
 // 2026-11-15, ENV-000023 (Tienda TRU): 7 vestidos de fuera de la guía ya estaban en el stock a S/ 48, pero «Revisa y cierra» decía «Falta: costo»
 // sin caja donde escribirlo (desde el 2026-11-08 la caja solo pide lo que falta entrar) y `cerrar_conteo_envio` exige el costo de la línea.
 
@@ -1648,10 +1384,9 @@ describe("lo de fuera de la guía que ya entró entero al stock: su costo llega 
     expect(decisionInicial(mezcla).costo).toBe("33.33");
   });
 
-  it("ya no pide el costo y lo manda a la base, con las mismas reglas que cerrar_conteo_envio", () => {
-    const d = { ...decisionInicial(vestidos), sobranteCausa: "otro" as const, nota: "envio de taller" };
+  it("ese costo viaja a la base con las mismas reglas que cerrar_conteo_envio, sin pedirlo", () => {
+    const d = { ...decisionInicial(vestidos), sobranteCausa: "otro" as const, nota: "envío de taller" };
     expect(faltaParaCerrar({ lineas: [vestidos], decisiones: { "extra:1": d }, sinAviso: false, responsable: true })).toEqual([]);
-    expect(camposDelCierre({ lineas: [vestidos], decisiones: { "extra:1": d }, sinAviso: false, responsable: true }).find((c) => c.id === "costo-extra-1")).toMatchObject({ hecho: true });
     expect(lineasParaCerrar([vestidos], { "extra:1": d }, false)[0]).toMatchObject({ extra_posicion: 1, costo_unitario: 48, sobrante_causa: "otro" });
   });
 
@@ -1663,111 +1398,13 @@ describe("lo de fuera de la guía que ya entró entero al stock: su costo llega 
     expect(costoDeLoQueYaEntro({ ...vestidos, clave: "item:i1", linea: linea("i1", 7) })).toBeNull();
   });
 
-  it("sin aviso no lo pone (solo quien ve el dinero de Compras pone un costo) y la guía no sugiere una caja que no existe", () => {
+  it("sin aviso no lo pone: solo quien ve el dinero de Compras pone un costo", () => {
     expect(decisionInicial(vestidos, true).costo).toBe("");
-    const campos = camposDelCierre({ lineas: [vestidos], decisiones: { "extra:1": DECISION_VACIA }, sinAviso: true, responsable: true });
-    expect(campos.some((c) => c.id === "costo-extra-1")).toBe(false);
     expect(faltaParaCerrar({ lineas: [vestidos], decisiones: { "extra:1": DECISION_VACIA }, sinAviso: true, responsable: true })).toEqual([]);
   });
-});
 
-describe("lo que no cuadró, una fila por respuesta (maqueta recibir-cierre-recibo-2026-11)", () => {
-  const dif = (o: Partial<DiferenciaEnvio>): DiferenciaEnvio => ({ despachoItemId: null, extra: null, tipo: "sobrante", causa: "otro", cantidad: 1, categoria: null, marca: null, nota: null, ...o });
-  const entro = (o: Partial<RecibidoEnvio>): RecibidoEnvio => ({ despachoItemId: null, extra: null, varianteId: "v", productoId: null, prenda: null, talla: null, color: null, cantidad: 1, danadas: 0, costoUnitario: null, categoria: null, marca: null, ...o });
-
-  it("ENV-000023: tres extras con «Otro» y la misma nota son UNA fila de 203 con sus tres prendas", () => {
-    const c = leerConteosDelEnvio({
-      despacho_id: "d1",
-      estado: "cerrado",
-      conteos: [conteoCrudo({ extra_posicion: 1, contadas: 138 }), conteoCrudo({ extra_posicion: 2, contadas: 58 }), conteoCrudo({ extra_posicion: 3, contadas: 7 })],
-    });
-    const ls = lineasParaContar(
-      { lineas: [], recibidos: [entro({ extra: 1, prenda: "Polo Básico Cayla", cantidad: 138 }), entro({ extra: 2, prenda: "Pantalón Cayla Lino", cantidad: 58 }), entro({ extra: 3, prenda: "Vestido Amapola", cantidad: 7 })] },
-      c,
-    );
-    const nota = "Se mando a otra sede";
-    const g = noCuadroAgrupado([dif({ extra: 1, cantidad: 138, nota }), dif({ extra: 2, cantidad: 58, nota }), dif({ extra: 3, cantidad: 7, nota })], ls);
-    expect(g).toEqual([{ tipo: "sobrante", causa: "otro", nota, cantidad: 203, que: ["Polo Básico Cayla", "Pantalón Cayla Lino", "Vestido Amapola"] }]);
-  });
-
-  it("separa por clase, causa y nota; sin prendas que entraron, dice categoría y marca; descarta lo que viene en 0", () => {
-    const g = noCuadroAgrupado(
-      [
-        dif({ despachoItemId: "i1", tipo: "faltante", causa: "no_vino", cantidad: 3, categoria: "Faldas", marca: "Lima Knit" }),
-        dif({ extra: 1, causa: "regalo", cantidad: 2, categoria: "Polos" }),
-        dif({ extra: 2, causa: "otro", cantidad: 1, nota: "Una muestra" }),
-        dif({ extra: 3, causa: "otro", cantidad: 4, nota: "Otra cosa" }),
-        dif({ extra: 4, causa: "regalo", cantidad: 0 }),
-      ],
-      [],
-    );
-    expect(g.map((x) => [x.tipo, x.causa, x.nota, x.cantidad, x.que])).toEqual([
-      ["faltante", "no_vino", null, 3, ["Faldas · Lima Knit"]],
-      ["sobrante", "regalo", null, 2, ["Polos"]],
-      ["sobrante", "otro", "Una muestra", 1, ["Sin categoría"]],
-      ["sobrante", "otro", "Otra cosa", 4, ["Sin categoría"]],
-    ]);
-  });
-});
-
-describe("la firma del cierre (maqueta recibir-cierre-recibo-2026-11)", () => {
-  it("solo se pide si algo no cuadró: lo exacto se cierra de un toque", () => {
-    expect(pideFirmaAlCerrar({ faltan: 0, sobran: 0 })).toBe(false);
-    expect(pideFirmaAlCerrar({ faltan: 0, sobran: 203 })).toBe(true);
-    expect(pideFirmaAlCerrar({ faltan: 3, sobran: 0 })).toBe(true);
-  });
-
-  it("una palabra y un número por fila; solo las que tienen cifra, salvo «Al almacén»", () => {
-    expect(filasDeLaFirma({ alAlmacen: 227, sobran: 203, faltan: 0, paraDespues: 0 })).toEqual([
-      { texto: "Al almacén", cifra: "227", tono: "neutro" },
-      { texto: "De más · a Compras", cifra: "+203", tono: "ambar" },
-    ]);
-    expect(filasDeLaFirma({ alAlmacen: 30, sobran: 0, faltan: 3, paraDespues: 6 }).map((f) => [f.texto, f.cifra])).toEqual([
-      ["Al almacén", "30"],
-      ["Faltan · a Compras", "−3"],
-      ["Para después", "6"],
-    ]);
-    expect(filasDeLaFirma({ alAlmacen: 1234, sobran: 0, faltan: 0, paraDespues: 0 })).toEqual([{ texto: "Al almacén", cifra: "1,234", tono: "neutro" }]);
-  });
-});
-
-describe("la línea del aviso «ENV-… recibido» (maqueta recibir-cierre-recibo-2026-11)", () => {
-  it("qué entró y qué no cuadró; con guía y sin diferencias dice «llegó completo»", () => {
-    expect(lineaDelAviso({ alAlmacen: 227, paraDespues: 0, sobran: 203, faltan: 0, conGuia: true })).toBe("227 al almacén · 203 de más a Compras");
-    expect(lineaDelAviso({ alAlmacen: 90, paraDespues: 0, sobran: 0, faltan: 0, conGuia: true })).toBe("90 al almacén · llegó completo");
-    expect(lineaDelAviso({ alAlmacen: 30, paraDespues: 6, sobran: 0, faltan: 3, conGuia: true })).toBe("30 al almacén · 6 para después · faltan 3");
-    expect(lineaDelAviso({ alAlmacen: 4, paraDespues: 0, sobran: 0, faltan: 1, conGuia: true })).toBe("4 al almacén · falta 1");
-  });
-  it("sin guía nunca dice «llegó completo»; sin nada en el almacén lo dice", () => {
-    expect(lineaDelAviso({ alAlmacen: 22, paraDespues: 0, sobran: 0, faltan: 0, conGuia: false })).toBe("22 al almacén");
-    expect(lineaDelAviso({ alAlmacen: 0, paraDespues: 5, sobran: 0, faltan: 0, conGuia: false })).toBe("5 para después");
-    expect(lineaDelAviso({ alAlmacen: 0, paraDespues: 0, sobran: 0, faltan: 0, conGuia: false })).toBe("Nada entró al almacén");
-  });
-});
-
-describe("lo que entró, en tabla color × talla (maqueta recibir-cierre-recibo-2026-11)", () => {
-  it("las tallas en su orden de tienda; un color por fila con sus celdas y su total; el hueco queda vacío", () => {
-    const m = matrizDeLoQueEntro({
-      combinaciones: [
-        { varianteId: "b-s", talla: "S", color: "Blanco", cantidad: 5 },
-        { varianteId: "b-est", talla: "Estándar", color: "Blanco", cantidad: 5 },
-        { varianteId: "b-m", talla: "M", color: "Blanco", cantidad: 5 },
-        { varianteId: "m-l", talla: "L", color: "Moka", cantidad: 5 },
-        { varianteId: "m-s", talla: "S", color: "Moka", cantidad: 7 },
-      ],
-    });
-    expect(m.tallas).toEqual(["S", "M", "L", "Estándar"]);
-    expect(m.filas.map((f) => [f.color, f.total, Object.keys(f.celdas)])).toEqual([
-      ["Blanco", 15, ["S", "Estándar", "M"]],
-      ["Moka", 12, ["L", "S"]],
-    ]);
-    expect(m.filas[0].celdas.L).toBeUndefined();
-    expect(m.filas[1].celdas.S).toEqual({ varianteId: "m-s", cantidad: 7 });
-  });
-
-  it("sin talla es «Única» y sin color «Sin color»", () => {
-    const m = matrizDeLoQueEntro({ combinaciones: [{ varianteId: "v", talla: null, color: null, cantidad: 3 }] });
-    expect(m).toEqual({ tallas: ["Única"], filas: [{ color: "Sin color", celdas: { Única: { varianteId: "v", cantidad: 3 } }, total: 3 }] });
+  it("lee con cuánto entró: con costo, sin costo y entre qué montos", () => {
+    expect(vestidos.conteo?.costoEnStock).toEqual({ conCosto: 7, sinCosto: 0, monto: 336, minimo: 48, maximo: 48 });
   });
 });
 

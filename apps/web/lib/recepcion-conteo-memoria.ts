@@ -18,6 +18,8 @@ import { claveDe, type ClaveLinea, type ConteoDeLinea, type ConteosDelEnvio } fr
 //            stock, lo pendiente).
 //   ASUME: que quien guarda o relee una línea lo anota aquí (`RecibirContando`) y que la pantalla se dibuja con `conLoMasNuevo`. En el
 //          servidor nadie anota: la memoria está vacía y no se comparte entre personas.
+//   TAMBIÉN (auditoría 2026-12-30): `conteoTrasLlevar` dice, sin esperar la relectura, cómo queda una línea cuando una prenda suya entra
+//            al stock, y `loQueLaLecturaNoTrae` cuida que una relectura que salió antes de un guardado no lo tape.
 //   NO HACE: no sabe lo que otra persona u otra pestaña guardó después de la lectura de la página, y no recuerda el estado del envío ni
 //            sus cierres: solo las líneas contadas. Eso llega pidiendo la página de nuevo cuando lo que se dibuja es una copia guardada
 //            (`lib/copia-de-pagina.ts`, la misma idea que el Conteo de inventario); mientras llega, y si no llega, vale lo recordado.
@@ -53,4 +55,32 @@ export function conLoMasNuevo(base: ConteosDelEnvio | null, masNuevos: Readonly<
     if (!ya || c.version > ya.version) porClave.set(clave as ClaveLinea, c);
   }
   return { ...base, conteos: [...porClave.values()] };
+}
+
+/**
+ * Cómo queda una línea cuando una prenda suya entra al stock (`llevar_al_stock_ahora`), dicho en la pantalla en el mismo instante en que
+ * la base responde. Hace lo mismo que la base: lo contado no cambia, lo que entró sale de lo separado (si de esa prenda queda algo, queda
+ * sin tallas), sube lo que ya está en el stock y la versión avanza una vez por tanda.
+ *
+ * POR QUÉ (reproducido en local el 2026-12-30): la pantalla esperaba la relectura para enterarse. En ese rato la línea seguía mostrando la
+ * prenda como «por llevar»; un toque en otra prenda de la misma línea armaba lo escrito sobre esa foto vieja y, al guardarse, la prenda que
+ * ya había entrado volvía a quedar separada, lista para entrar otra vez.
+ *
+ * Devuelve `null` si la línea que se conoce ya no tiene esa prenda separada con esas unidades (ya se supo por otro lado): ahí no se inventa
+ * nada y manda la relectura.
+ */
+export function conteoTrasLlevar(c: ConteoDeLinea, productoId: string, unidades: number, tandas = 1): ConteoDeLinea | null {
+  const suya = c.separado.prendas.find((p) => p.productoId === productoId);
+  if (!suya || unidades <= 0 || suya.cantidad < unidades) return null;
+  const prendas = c.separado.prendas.flatMap((p) => (p.productoId !== productoId ? [p] : p.cantidad > unidades ? [{ ...p, cantidad: p.cantidad - unidades, variantes: null }] : []));
+  return { ...c, separado: { ...c.separado, prendas }, enStock: c.enStock + unidades, version: c.version + Math.max(1, tandas) };
+}
+
+/**
+ * De lo que esta pestaña guardó, lo que una relectura todavía no trae (salió antes de ese guardado): se conserva. Lo demás se suelta, porque
+ * la relectura ya lo dice. Vaciar todo borraba de la pantalla un toque guardado entre que la relectura salió y volvió.
+ */
+export function loQueLaLecturaNoTrae(locales: Readonly<Record<string, ConteoDeLinea>>, leidos: readonly ConteoDeLinea[]): Record<string, ConteoDeLinea> {
+  const versiones = new Map(leidos.map((c) => [claveDe(c) as string, c.version] as const));
+  return Object.fromEntries(Object.entries(locales).filter(([clave, c]) => c.version > (versiones.get(clave) ?? -1)));
 }

@@ -27,6 +27,8 @@ type Props = {
   /** La etiqueta a la izquierda de la caja y sin el «Obligatorio para guardar»: el pie de una hoja donde el alto es de la tabla
    *  (Ajustar stock, Felipe 2026-10-27). Lo que falta lo dice la guía de foco del pie. */
   enLinea?: boolean;
+  /** La hoja ya le puso su pregunta como título («¿Quién cierra?»): aquí no se repite «Responsable» ni «Obligatorio para guardar». */
+  conTitulo?: boolean;
 };
 
 /**
@@ -43,7 +45,7 @@ type Props = {
  *    y «Actualizar lista». Igual para un líder, incluso trabajando desde casa (A9).
  *  · El Admin (ADR-0178) no pasa por nada de esto: firma él y solo ve un aviso de que no necesita autorización.
  */
-export function ComboResponsable({ control, deshabilitado = false, className = "", compacto = false, enLinea = false }: Props) {
+export function ComboResponsable({ control, deshabilitado = false, className = "", compacto = false, enLinea = false, conTitulo = false }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [revisado, setRevisado] = useState<string | null>(null);
@@ -232,9 +234,11 @@ export function ComboResponsable({ control, deshabilitado = false, className = "
   return (
     // `campo`: la etiqueta se oscurece con la caja encendida (ADR-0358, ronda 6).
     <div ref={raiz} className={`campo relative ${enLinea ? "flex flex-wrap items-center gap-x-3" : ""} ${className}`} onKeyDown={alTeclado}>
-      <p className={`campo-etiqueta flex items-center gap-1.5 ${enLinea ? "" : "mb-1.5"}`}>
-        Responsable <span className="text-rojo" aria-hidden>*</span>
-      </p>
+      {!conTitulo && (
+        <p className={`campo-etiqueta flex items-center gap-1.5 ${enLinea ? "" : "mb-1.5"}`}>
+          Responsable <span className="text-rojo" aria-hidden>*</span>
+        </p>
+      )}
       <button
         ref={boton}
         type="button"
@@ -341,7 +345,7 @@ export function ComboResponsable({ control, deshabilitado = false, className = "
           destino
         )}
 
-      {!elegido && !cargando && !enLinea && <p className="mt-1.5 text-xs text-tinta/60">Obligatorio para guardar.</p>}
+      {!elegido && !cargando && !enLinea && !conTitulo && <p className="mt-1.5 text-xs text-tinta/60">Obligatorio para guardar.</p>}
     </div>
   );
 }

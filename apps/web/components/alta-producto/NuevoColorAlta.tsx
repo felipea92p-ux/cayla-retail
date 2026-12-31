@@ -58,6 +58,7 @@ export function NuevoColorAlta({
   colores,
   elegidos,
   nombreInicial = "",
+  formaInicial = "liso",
   onCreado,
   onElegir,
   onCerrar,
@@ -72,6 +73,8 @@ export function NuevoColorAlta({
   elegidos: string[];
   /** Lo que se escribió en el buscador antes de tocar «+ Crear el color «X»». */
   nombreInicial?: string;
+  /** Con «Es estampado» ya dicho (Recibir), la hoja abre en esa forma. */
+  formaInicial?: "liso" | "estampado";
   onCreado: (color: ColorAlta) => void;
   /** Elegir uno que ya existe (el nombre repetido o el parecido) en vez de crearlo. */
   onElegir: (codigo: string) => void;
@@ -83,7 +86,7 @@ export function NuevoColorAlta({
 }) {
   const [nombrePropio, setNombre] = useState(() => nombreDeColor(nombreInicial));
   // Un estampado (ADR-0634) arma su nombre con el patrón y el color que más se ve, hasta que la persona lo escribe a su manera.
-  const [forma, setForma] = useState<"liso" | "estampado">("liso");
+  const [forma, setForma] = useState<"liso" | "estampado">(formaInicial);
   const [nombreEscrito, setNombreEscrito] = useState(() => nombreDeColor(nombreInicial) !== "");
   const [patrones, setPatrones] = useState<{ id: string; nombre: string }[]>([]);
   const [patronId, setPatronId] = useState("");

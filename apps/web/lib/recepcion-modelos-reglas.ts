@@ -15,29 +15,29 @@ import {
   lineaDeLaPrenda,
   repartirSeparado,
   sinIdentificarDelGrupo,
-  idCampoIdentificar,
   type GrupoDeLineas,
   type Reparto,
 } from "./recepcion-grupos-reglas";
 import {
+  agregarPrendaEnCero,
   cambiarCantidadNuevaDescrita,
   cambiarCantidadPrenda,
+  cambiarNuevasSinDescribir,
   costoDePrendaEnLinea,
-  ID_CAMPO_AGREGAR,
   marcaDeLinea,
+  pasarAOtraPrenda,
+  prendaCreadaDeNueva,
   prendasAnotadasDe,
   quitarPrenda,
   separarAnotada,
   SIN_MARCA,
   sumarPrenda,
-  textoPrendas,
   TOPES_CONTEO,
   totalSeparado,
   type LineaParaContar,
   type PrendaAnotada,
   type Separado,
 } from "./recepcion-conteo-reglas";
-import type { CampoDeGuia } from "./guia-campos";
 import { compararTallas } from "./tallas";
 
 // Sin mayúsculas, sin espacios de más y sin caracteres invisibles (un espacio de ancho cero pegado hacía dos «Blusa Caos» iguales a la vista, /chaos
@@ -114,6 +114,8 @@ export function modelosDelGrupo(g: GrupoDeLineas): ModeloDelConteo[] {
     let productoId = prenda.productoId;
     let contadas = 0;
     let conTallas = false;
+    /** Ya se dijo qué prenda es y todavía no se cuenta: su línea tiene conteo, pero ese 0 no es «no llegó». */
+    let sinContarla = false;
     if (prenda.productoId) {
       usadasCatalogo.add(prenda.productoId);
       const sep = g.separado.prendas.find((p) => p.productoId === prenda.productoId);
@@ -132,6 +134,7 @@ export function modelosDelGrupo(g: GrupoDeLineas): ModeloDelConteo[] {
         usadasCatalogo.add(prendaCreada.productoId);
         productoId = prendaCreada.productoId;
         contadas = prendaCreada.cantidad;
+        sinContarla = prendaCreada.cantidad === 0;
         conTallas = !!prendaCreada.variantes;
         if (prendaCreada.nombre) nombre = prendaCreada.nombre;
       } else {
@@ -152,7 +155,7 @@ export function modelosDelGrupo(g: GrupoDeLineas): ModeloDelConteo[] {
     const lineas = lineasDelModelo(g, { clave });
     const enStock = enStockDe(clave);
     const total = contadas + enStock;
-    const contado = total > 0 || (lineas.length > 0 && lineas.every((l) => l.conteo !== null));
+    const contado = total > 0 || (!sinContarla && lineas.length > 0 && lineas.every((l) => l.conteo !== null));
     return {
       clave,
       nombre,
@@ -259,11 +262,6 @@ export function costoDeLaParada(p: ParadaDelConteo): { desde: number; hasta: num
   return costos.length > 0 ? { desde: Math.min(...costos), hasta: Math.max(...costos) } : null;
 }
 
-const conSoles = (n: number): string => `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-/** «S/ 25.00», o «S/ 20.00 a S/ 25.00» si tiene más de uno. */
-export const textoDeCosto = (c: { desde: number; hasta: number }): string => (c.desde === c.hasta ? conSoles(c.desde) : `${conSoles(c.desde)} a ${conSoles(c.hasta)}`);
-
 /** La parada en la que se está: la que se eligió; si ya no está (se quitó ese modelo, o la esconde el filtro), otra de su grupo; si no, la primera sin contar. */
 export function paradaEnFoco(paradas: readonly ParadaDelConteo[], foco: string | null): ParadaDelConteo | null {
   if (foco) {
@@ -299,12 +297,6 @@ export type CategoriaDelEnvio = {
 /** La llave de la categoría de un grupo: lo que no tiene categoría va solo. */
 export const claveDeCategoria = (g: Pick<GrupoDeLineas, "clave" | "principal">): string => g.principal.categoria?.id ?? g.clave;
 
-/**
- * ¿La categoría se ve abierta? Lo normal es la de lo que se cuenta y, si se está leyendo la lista (buscando o filtrando por estado), todas. La persona la pudo dejar al revés a mano (`alternada`):
- * abrir otra para mirarla no cambia lo que se cuenta (Felipe 2026-11-03; a la prueba ciega la sorprendió que cambiara).
- */
-export const categoriaAbierta = (deLoQueSeCuenta: boolean, leyendo: boolean, alternada: boolean): boolean => (deLoQueSeCuenta || leyendo) !== alternada;
-
 /** Las categorías del envío sin repetir, en el orden en que aparece la primera línea de cada una. */
 export function categoriasDelEnvio(grupos: readonly GrupoDeLineas[]): CategoriaDelEnvio[] {
   const porCategoria = new Map<string, GrupoDeLineas[]>();
@@ -339,37 +331,43 @@ export type YaEnStock = {
   /** El nombre de su categoría, como lo manda la base; `null` si un recibido viejo no la trae. */
   categoria: string | null;
   cantidad: number;
+  /** De esas, las que entraron con falla: están en cuarentena, no a la venta (ADR-0781). */
+  danadas: number;
+  /** Su marca, por el nombre; `null` si un recibido viejo no la trae. */
+  marca: string | null;
   /** Las columnas de la matriz, en el orden de la curva (S · M · L, 28 · 30 · 32); `null` = sin talla. */
   tallas: (string | null)[];
   /** Las filas: cada color, en el orden en que llegó, con lo que entró de cada talla (en el orden de `tallas`). `null` = sin color. */
   colores: { color: string | null; porTalla: number[]; total: number }[];
-  /** Lo que entró por variante, para imprimir sus etiquetas y nada más (Felipe 2026-12-07: «5 entraron» → esas 5). Lo que no trae su variante no está. */
+  /** Lo que se puede vender, por variante, para imprimir sus etiquetas y nada más (Felipe 2026-12-07: «5 entraron» → esas 5). Lo dañado va a la
+   *  cuarentena y no lleva etiqueta; lo que no trae su variante no está. */
   lineas: { varianteId: string; cantidad: number }[];
 };
 
 /**
- * Lo que un cierre anterior ya metió al stock, por prenda (Felipe 2026-11-03). Al reabrir, lo separado queda vacío: sin esto, esas prendas desaparecían de
- * la lista y parecía que hubiera que volver a contarlas. Se ven con candado; lo que ya es un modelo de la lista con su cifra en el stock no se repite.
+ * Lo que ya entró al stock, por prenda (Felipe 2026-11-03): lo que se llevó mientras se cuenta y lo que metió un cierre anterior. Es la parte «En el stock»
+ * de la lista (ADR-0781): una prenda a medias sale ahí con lo que entró y en «Por terminar» con lo que falta, y así las dos suman lo que dice la cabecera.
  * Desde el 2026-11-07 (Felipe, maqueta «A · Matriz») trae su categoría y las tallas como datos: antes era una frase («28 Azul denim: 2 · 28 Celeste: 2 · …»)
  * en una lista suelta al pie, fuera de su categoría.
  */
 export function yaEnStockDelEnvio(
-  recibidos: readonly { prenda: string | null; cantidad: number; talla?: string | null; color?: string | null; categoria?: string | null; varianteId?: string | null; productoId?: string | null }[] | null,
-  modelos: readonly Pick<ModeloDelConteo, "nombre" | "enStock">[] = [],
+  recibidos: readonly { prenda: string | null; cantidad: number; talla?: string | null; color?: string | null; categoria?: string | null; varianteId?: string | null; productoId?: string | null; danadas?: number; marca?: string | null }[] | null,
 ): YaEnStock[] {
-  const yaSeVen = new Set(modelos.filter((m) => m.enStock > 0).map((m) => normaliza(m.nombre)));
-  type Fila = { prenda: string; productoId: string | null; categoria: string | null; cantidad: number; tallas: Set<string | null>; colores: Map<string | null, Map<string | null, number>>; variantes: Map<string, number> };
+  type Fila = { prenda: string; productoId: string | null; categoria: string | null; marca: string | null; cantidad: number; danadas: number; tallas: Set<string | null>; colores: Map<string | null, Map<string | null, number>>; variantes: Map<string, number> };
   const porPrenda = new Map<string, Fila>();
   for (const r of recibidos ?? []) {
     const nombre = r.prenda?.trim();
-    if (!nombre || r.cantidad <= 0 || yaSeVen.has(normaliza(nombre))) continue;
+    if (!nombre || r.cantidad <= 0) continue;
     const categoria = r.categoria?.trim() || null;
     // La misma prenda en dos categorías son dos filas: cada una va a la suya.
     const clave = `${normaliza(categoria ?? "")}|${normaliza(nombre)}`;
-    const fila = porPrenda.get(clave) ?? { prenda: nombre, productoId: null, categoria, cantidad: 0, tallas: new Set(), colores: new Map(), variantes: new Map() };
+    const fila = porPrenda.get(clave) ?? { prenda: nombre, productoId: null, categoria, marca: null, cantidad: 0, danadas: 0, tallas: new Set(), colores: new Map(), variantes: new Map() };
     fila.productoId ??= r.productoId ?? null;
+    fila.marca ??= r.marca?.trim() || null;
     fila.cantidad += r.cantidad;
-    if (r.varianteId) fila.variantes.set(r.varianteId, (fila.variantes.get(r.varianteId) ?? 0) + r.cantidad);
+    fila.danadas += r.danadas ?? 0;
+    const buenas = r.cantidad - (r.danadas ?? 0);
+    if (r.varianteId && buenas > 0) fila.variantes.set(r.varianteId, (fila.variantes.get(r.varianteId) ?? 0) + buenas);
     const talla = r.talla?.trim() || null;
     const color = r.color?.trim() || null;
     fila.tallas.add(talla);
@@ -387,56 +385,9 @@ export function yaEnStockDelEnvio(
         return { color, porTalla, total: porTalla.reduce((a, x) => a + x, 0) };
       });
       const lineas = [...f.variantes].map(([varianteId, cantidad]) => ({ varianteId, cantidad }));
-      return { prenda: f.prenda, productoId: f.productoId, categoria: f.categoria, cantidad: f.cantidad, tallas, colores, lineas };
+      return { prenda: f.prenda, productoId: f.productoId, categoria: f.categoria, marca: f.marca, cantidad: f.cantidad, danadas: f.danadas, tallas, colores, lineas };
     })
     .sort((a, b) => a.prenda.localeCompare(b.prenda, "es"));
-}
-
-/** Cuántas tallas distintas entraron: «12 en stock · 3 tallas». */
-export const tallasDeYaEnStock = (y: Pick<YaEnStock, "tallas">): number => y.tallas.length;
-
-/** Lo que entró de cada talla, sumando los colores: el pie de la matriz. */
-export const totalesPorTalla = (y: Pick<YaEnStock, "tallas" | "colores">): number[] => y.tallas.map((_, i) => y.colores.reduce((a, c) => a + c.porTalla[i], 0));
-
-/**
- * Lo que ya entró, cada cosa en su categoría (Felipe 2026-11-07). Se busca por el NOMBRE de la categoría (el recibido no trae su id) entre todas las del envío,
- * no solo las que el filtro deja a la vista: así una categoría escondida por el filtro no hace que lo suyo parezca «sin categoría». Lo que no encuentra la suya
- * (un recibido viejo sin categoría, o una que ya no está en el envío) va en `sueltos`, al pie: nunca se pierde.
- *
- * Con el filtro: buscando por texto, solo lo que coincide (prenda, categoría), y si coincide una prenda de una categoría que el filtro escondía, esa categoría
- * vuelve a la lista (para que «Falda Jean» se encuentre y se corrija). Con «Re stock», «Producto nuevo» o un estado del resumen puestos, lo que ya entró no se
- * muestra: esas listas son de lo que se está contando.
- */
-export function categoriasConLoQueYaEntro<T extends Pick<YaEnStock, "prenda" | "categoria">>(
-  visibles: readonly CategoriaDelEnvio[],
-  todas: readonly CategoriaDelEnvio[],
-  ya: readonly T[],
-  filtro: Pick<FiltroDelConteo, "tipo" | "estado" | "texto">,
-): { categorias: CategoriaDelEnvio[]; porCategoria: ReadonlyMap<string, T[]>; sueltos: T[] } {
-  const porCategoria = new Map<string, T[]>();
-  if (filtro.tipo || filtro.estado) return { categorias: [...visibles], porCategoria, sueltos: [] };
-  const texto = sinTildes(filtro.texto).trim().toLocaleLowerCase("es");
-  const pasa = (y: T) => !texto || sinTildes(`${y.prenda} ${y.categoria ?? ""}`).toLocaleLowerCase("es").includes(texto);
-  const claveDelNombre = new Map<string, string>();
-  for (const c of todas) if (c.categoria?.nombre) claveDelNombre.set(normaliza(c.categoria.nombre), c.clave);
-  const sueltos: T[] = [];
-  for (const y of ya) {
-    if (!pasa(y)) continue;
-    const clave = y.categoria ? claveDelNombre.get(normaliza(y.categoria)) : undefined;
-    if (!clave) {
-      sueltos.push(y);
-      continue;
-    }
-    const lista = porCategoria.get(clave) ?? [];
-    lista.push(y);
-    porCategoria.set(clave, lista);
-  }
-  const aLaVista = new Set(visibles.map((c) => c.clave));
-  // La que vuelve por lo que ya entró, en su lugar del orden de todas y sin sus modelos (no coinciden con lo buscado).
-  const categorias = todas.filter((c) => aLaVista.has(c.clave) || porCategoria.has(c.clave)).map((c) => visibles.find((v) => v.clave === c.clave) ?? { ...c, paradas: [] });
-  // Si el filtro de proveedor o marca dejó afuera una categoría, lo suyo tampoco se ve (salvo que se esté buscando por texto).
-  if (!texto) for (const clave of [...porCategoria.keys()]) if (!aLaVista.has(clave)) porCategoria.delete(clave);
-  return { categorias: texto ? categorias : [...visibles], porCategoria, sueltos };
 }
 
 /** El modelo de esa categoría que ya se llama así, si hay (sin espacios de más ni mayúsculas): no se anota dos veces, se va a contarlo. */
@@ -465,45 +416,13 @@ export function marcaSugeridaDelModelo(c: CategoriaDelEnvio): string {
 /** Un número como se lee en pantalla: 12,000. */
 export const conMiles = (n: number): string => n.toLocaleString("es-PE");
 
-/** Una diferencia, con su signo: +3, −20, 0. */
-export const conSigno = (n: number): string => (n > 0 ? `+${conMiles(n)}` : n < 0 ? `−${conMiles(-n)}` : "0");
-
-/** La línea bajo el nombre: «13 de 15 · 3 modelos», «sin contar · 1 modelo», «3 contadas» (sin aviso). Corta: con miles no cabría más. */
-export function resumenDeCategoria(c: CategoriaDelEnvio): string {
-  // Con guía, la categoría cuadra contra lo que dijeron (Felipe 2026-11-03).
-  if (c.dijeron != null) {
-    if (!c.hayConteo) return `Dijeron ${conMiles(c.dijeron)} · sin contar`;
-    const dif = c.contadas - c.dijeron;
-    return `Dijeron ${conMiles(c.dijeron)} · Contaste ${conMiles(c.contadas)} · ${dif === 0 ? "Cuadra" : dif < 0 ? `Faltan ${conMiles(-dif)}` : `Sobran ${conMiles(dif)}`}`;
-  }
-  const n = c.paradas.filter((p) => p.modelo).length;
-  const conteo = !c.hayConteo ? "sin contar" : `${conMiles(c.contadas)} ${c.contadas === 1 ? "contada" : "contadas"}`;
-  return n > 0 ? `${conteo} · ${n} ${n === 1 ? "modelo" : "modelos"}` : conteo;
-}
-
-/** «Confecciones del Sur · CAYLA»: de dónde viene un grupo, para cuando la categoría junta varios. */
-export const origenDelGrupo = (g: GrupoDeLineas): string => [g.principal.proveedor?.nombre, g.principal.categoria ? marcaDeLinea(g.principal).nombre : null].filter(Boolean).join(" · ");
-
-// ---- El orden por cantidad ----------------------------------------------------------------------------------------------------------
-
-/** Cómo se ven las categorías y sus modelos: como vienen en la compra (`null`) o por cantidad, de menos a más (`asc`) o de más a menos (`desc`). */
-export type OrdenDelConteo = "asc" | "desc" | null;
-
 /**
- * La cantidad con la que se ordena: lo que anotó Compras, que no cambia mientras se cuenta (por lo contado, la fila se movería bajo el dedo de quien
- * cuenta). Lo que Compras no anotó (un envío sin aviso, lo de fuera de la guía) va por lo contado.
+ * Lo que la pantalla llama «en el stock»: lo que entró menos lo que llegó con falla, que está aparte y no se vende. La hoja de cierre ya lo
+ * contaba así («14 en el stock, 1 dañada aparte»); la cabecera, la lista y el sello del envío sumaban las dañadas y decían «15 de 15 en el
+ * stock» sobre un renglón que decía «Aparte del stock: 1 dañada» (auditoría 2026-12-30).
  */
-const cantidadDeParada = (p: ParadaDelConteo): number => (p.modelo ? (p.modelo.esperadas ?? p.modelo.contadas) : (p.grupo.dijeron ?? p.grupo.contadas));
-const cantidadDeCategoria = (c: CategoriaDelEnvio): number => c.dijeron ?? c.contadas;
-
-/** Las categorías y, dentro de cada una, sus modelos, en ese orden. Con la misma cantidad queda el orden de la compra (`sort` es estable). */
-export function categoriasEnOrden(categorias: readonly CategoriaDelEnvio[], orden: OrdenDelConteo): readonly CategoriaDelEnvio[] {
-  if (!orden) return categorias;
-  const signo = orden === "asc" ? 1 : -1;
-  return categorias
-    .map((c) => ({ ...c, paradas: [...c.paradas].sort((a, b) => signo * (cantidadDeParada(a) - cantidadDeParada(b))) }))
-    .sort((a, b) => signo * (cantidadDeCategoria(a) - cantidadDeCategoria(b)));
-}
+export const buenasDe = (y: Pick<YaEnStock, "cantidad" | "danadas">): number => Math.max(0, y.cantidad - y.danadas);
+export const textoDanadasAparte = (n: number): string => (n === 1 ? "1 dañada aparte" : `${conMiles(n)} dañadas aparte`);
 
 // ---- Re stock, Producto nuevo y los estados del resumen (Felipe 2026-11-02, maqueta del boceto) --------------------------------------------
 
@@ -642,53 +561,8 @@ export function siguientePendiente(paradas: readonly ParadaDelConteo[], clave: s
   return enOrden.find((p) => !paradaContada(p)) ?? null;
 }
 
-/**
- * Con todo contado, a qué modelo lleva «Faltan tallas» en el pie del contador (tarea 10 de las 30 de Recibir, 2026-11-14): el siguiente del filtro del mismo nombre (`faltanTallas`) desde lo
- * que se mira, dando la vuelta, igual que `siguientePendiente`. Lo que se está mirando no cuenta: ya está en el contador. Con un filtro o una búsqueda puestos se busca solo en lo que la
- * lista muestra (`aLaVista`): el pie no lleva a algo que el filtro esconde, y sin nada ahí dice «Es el último de lo que filtraste». `null` si no queda ninguno.
- */
-export function siguienteFaltanTallas(
-  paradas: readonly ParadaDelConteo[],
-  clave: string | null,
-  enAhora: ReadonlySet<string>,
-  aLaVista: readonly ParadaDelConteo[] | null = null,
-): ParadaDelConteo | null {
-  const lista = aLaVista ?? paradas;
-  const i = lista.findIndex((p) => p.clave === clave);
-  const enOrden = i < 0 ? lista : [...lista.slice(i + 1), ...lista.slice(0, i)];
-  return enOrden.find((p) => p.clave !== clave && faltanTallas(p, enAhora)) ?? null;
-}
-
-/**
- * Adónde lleva «Faltan N por contar», la frase de arriba de la lista (ADR-0645, cambio 3 de /formidable; Felipe 2026-11-11): al modelo que se está mirando si todavía
- * no se contó; si no, al primero sin contar desde ahí, dando la vuelta. `null` con todo contado.
- */
-export function primeroPorContar(paradas: readonly ParadaDelConteo[], clave: string | null): ParadaDelConteo | null {
-  const actual = paradas.find((p) => p.clave === clave);
-  return actual && !paradaContada(actual) ? actual : siguientePendiente(paradas, clave);
-}
-
-/** Un doble clic en un enlace del pie («Falta contar: …», «Faltan tallas: …») saltaba un modelo sin que nadie lo notara (chaos DC-01, 2026-11-02, cuando era «Listo, siguiente»): el segundo toque, tan seguido, no cuenta. */
-export const esToqueRepetido = (anterior: number, ahora: number): boolean => ahora - anterior < 350;
-
 /** Lo que muestra el contador de una parada: lo contado del modelo, con lo que ya entró al stock; sin modelo, lo contado de antes que todavía no es de ninguno. */
 export const contadorDeParada = (p: ParadaDelConteo): number => (p.modelo ? p.modelo.contadas : sinIdentificarDelGrupo(p.grupo));
-
-/**
- * Adónde lleva Enter después de guardar el número (Felipe 2026-11-14): al siguiente de lo que la lista muestra (`aLaVista`, ya filtrada y ordenada) cuyo contador está en
- * CERO, nunca a uno que ya tiene cantidad. Quien dicta cantidades hacia abajo sin mirar pisaba un conteo hecho: el número se abría con su cifra seleccionada y la próxima
- * tecla la reemplazaba. Hacia adelante vale cualquier cero, también un «No llegó» (un anotado puede quedar así sin que nadie lo toque, y saltárselo escondería esa falla);
- * al dar la vuelta, solo lo que falta contar, para que la vuelta termine. `null` si no hay adónde ir: el número se cierra y el cursor va al pie del contador.
- */
-export function destinoDelEnter(aLaVista: readonly ParadaDelConteo[], actual: string | null): ParadaDelConteo | null {
-  const i = aLaVista.findIndex((p) => p.clave === actual);
-  // El modelo que se cuenta nunca es destino: los cortes de abajo lo dejan fuera, y si no está en la lista no hay nada que excluir.
-  const enCero = (p: ParadaDelConteo): boolean => contadorDeParada(p) === 0;
-  // Si lo que se cuenta no se ve (el buscador lo dejó fuera), toda la lista está adelante.
-  const adelante = i < 0 ? aLaVista : aLaVista.slice(i + 1);
-  const antes = i < 0 ? [] : aLaVista.slice(0, i);
-  return adelante.find(enCero) ?? antes.find((p) => enCero(p) && !paradaContada(p)) ?? null;
-}
 
 export type CifrasDelResumen = {
   /** Lo que agregó quien cuenta y sigue en 0: al cerrar no se pide, se descarta. */
@@ -728,7 +602,8 @@ export function cifrasDelResumen(categorias: readonly CategoriaDelEnvio[], enAho
     agregadosEnCero: paradas.filter((p) => p.modelo && !p.modelo.anotada && p.modelo.contadas === 0).length,
     dijeron,
     contadas,
-    enStock: paradas.reduce((a, p) => a + (p.modelo?.enStock ?? 0), 0),
+    // De la categoría, no de sus modelos: una prenda que entró completa deja de ser una parada, y sumando solo paradas el envío decía «0 en el stock» (2026-12-29).
+    enStock: grupos.reduce((a, g) => a + g.enStock, 0),
     diferencia: grupos.reduce((a, g) => a + diferenciaDelGrupo(g, paradas.filter((p) => p.grupo.clave === g.clave)), 0),
     avance: dijeron == null ? null : dijeron > 0 ? (contadas / dijeron) * 100 : contadas > 0 ? 100 : 0,
     estados,
@@ -744,36 +619,6 @@ function diferenciaDelGrupo(g: GrupoDeLineas, paradas: readonly ParadaDelConteo[
   if (cuadraEnLaCategoria(g)) return g.contadas > 0 || paradas.some(paradaContada) ? g.contadas - (g.dijeron ?? 0) : 0;
   const deModelos = paradas.reduce((a, p) => a + (p.modelo?.contadas ?? 0), 0);
   return g.contadas - deModelos + paradas.filter(paradaContada).reduce((a, p) => a + contadasDeParada(p) - (dijeronDe(p) ?? 0), 0);
-}
-
-/** Cuánto lleva una categoría de lo que dijeron, de 0 a 100 o más. Sin lo que dijeron, llena en cuanto se contó algo. */
-export function avanceDeCategoria(c: Pick<CategoriaDelEnvio, "dijeron" | "contadas">): number {
-  return c.dijeron ? (c.contadas / c.dijeron) * 100 : c.contadas > 0 ? 100 : 0;
-}
-
-/**
- * La línea de arriba de la lista (ADR-0645): qué falta por contar o cómo quedó todo. Reemplaza al resumen de la derecha, que nadie leía. Sin nada que
- * contar todavía no dice nada.
- */
-export function fraseDelAvance(c: CifrasDelResumen): { texto: string; tono: "verde" | "ambar" | null } | null {
-  const porContar = c.estados["por-contar"];
-  if (c.estados.cuadran + c.estados.diferencia + porContar === 0) return null;
-  // Lo que falta se cuenta en MODELOS (paradas del contador), no en prendas: decirlo con su nombre, o «Faltan 3» parecía de prendas (auditoría 2026-11-12).
-  if (porContar > 0) return { texto: porContar === 1 ? "Falta 1 modelo por contar" : `Faltan ${conMiles(porContar)} modelos por contar`, tono: null };
-  if (c.dijeron != null && c.diferencia !== 0) return { texto: `Todo contado · diferencia ${conSigno(c.diferencia)}`, tono: "ambar" };
-  return { texto: "Todo contado", tono: "verde" };
-}
-
-/**
- * Lo que va alrededor del número grande de la línea de avance (auditoría 2026-11-12). Mientras se cuenta: «6 de 10 prendas contadas». Con todo contado ya no
- * es «contadas» —parecía que faltaba contar una cuando en verdad llegó una menos—: «Llegaron 9 de 10». Sin aviso no hay con qué comparar: «9 prendas».
- */
-export function etiquetaDelAvance(c: Pick<CifrasDelResumen, "contadas" | "dijeron" | "estados">, sinAviso: boolean): { antes: string; despues: string } {
-  const todoContado = c.estados["por-contar"] === 0 && c.estados.cuadran + c.estados.diferencia > 0;
-  const prendas = (n: number) => (n === 1 ? "prenda" : "prendas");
-  if (sinAviso || c.dijeron == null) return todoContado ? { antes: "Llegaron", despues: prendas(c.contadas) } : { antes: "", despues: c.contadas === 1 ? "prenda contada" : "prendas contadas" };
-  if (todoContado) return { antes: c.contadas === 1 ? "Llegó" : "Llegaron", despues: `de ${conMiles(c.dijeron)}` };
-  return { antes: "", despues: `de ${conMiles(c.dijeron)} ${c.dijeron === 1 ? "prenda contada" : "prendas contadas"}` };
 }
 
 // ---- El filtro por proveedor y marca ------------------------------------------------------------------------------------------------
@@ -830,8 +675,9 @@ export function opcionesDelFiltro(grupos: readonly GrupoDeLineas[], f: FiltroDel
  */
 export function cantidadDeModelo(s: Separado, m: ModeloDelConteo, n: number): Separado {
   const c = Math.max(0, Math.min(TOPES_CONTEO.contadas, Math.trunc(n)) - m.enStock);
-  // Lo que agregó quien cuenta sigue en la lista aunque vuelva a 0: se quita con su tacho. Lo que anotó Compras sigue por lo que anotó.
-  if (c === 0 && !m.anotada) {
+  // Lo que agregó quien cuenta sigue en la lista aunque vuelva a 0: se quita con su tacho. Lo que anotó Compras sigue por lo que anotó; si la anotó solo por
+  // nombre y aquí se dijo qué prenda es, eso también se queda: volver a 0 en su tablero no es olvidar cuál era (ADR-0781).
+  if (c === 0 && (!m.anotada || (m.productoId !== null && m.anotada.productoId === null))) {
     return {
       prendas: s.prendas.map((p) => (m.productoId && p.productoId === m.productoId ? { ...p, cantidad: 0, variantes: null } : p)),
       nuevas: s.nuevas.map((x) => (!m.productoId && x.descripcion && normaliza(x.descripcion) === normaliza(m.nombre) ? { ...x, cantidad: 0 } : x)),
@@ -878,6 +724,29 @@ export const repartirModelo = (g: GrupoDeLineas, m: ModeloDelConteo, n: number):
 /** Lo separado cambió por otra cosa (llegó una prenda más, se le pusieron tallas, unas sin nombre). */
 export const repartirOtroCambio = (g: GrupoDeLineas, nuevo: Separado): Reparto => repartirCambio(g, nuevo, new Set());
 
+/**
+ * «¿Cuál es?» (ADR-0781): la fila ya sabe qué prenda es, del catálogo o recién creada. Lo contado pasa a la prenda, en la línea de la fila; sin nada contado,
+ * queda en 0, lista para contarla. `m` nulo es lo contado sin decir de qué modelo.
+ */
+export function repartirElegida(g: GrupoDeLineas, m: Pick<ModeloDelConteo, "nombre"> | null, prenda: { productoId: string; nombre: string | null; codigo: string | null }): Reparto {
+  if (!m) {
+    const n = sinIdentificarDelGrupo(g);
+    const s = cambiarNuevasSinDescribir(g.separado, 0);
+    return repartirOtroCambio(g, n > 0 ? sumarPrenda(s, prenda, n) : agregarPrendaEnCero(s, prenda));
+  }
+  const suya = g.separado.nuevas.find((x) => x.descripcion && claveDeNombre(x.descripcion) === claveDeNombre(m.nombre));
+  // Anotada por Compras y sin contar: no tiene renglón propio. Se pone en 0 para que la prenda caiga en su línea y no en la primera.
+  const con = suya ? g : { ...g, separado: { ...g.separado, nuevas: [...g.separado.nuevas, { cantidad: 0, descripcion: m.nombre }] } };
+  return repartirOtroCambio(con, prendaCreadaDeNueva(con.separado, suya?.descripcion ?? m.nombre, prenda));
+}
+
+/** «Es otra prenda» (ADR-0781): lo contado pasa a la que sí es, en la misma línea. Sin nada contado, la que sí es queda en 0. */
+export function repartirOtraPrenda(g: GrupoDeLineas, de: Parameters<typeof pasarAOtraPrenda>[1] & { nombre: string | null; codigo: string | null }, a: Parameters<typeof pasarAOtraPrenda>[2]): Reparto {
+  // Anotada por Compras y sin contar: se pone en 0 para que la que sí es caiga en su línea y no en la primera.
+  const con = { ...g, separado: agregarPrendaEnCero(g.separado, de) };
+  return repartirOtroCambio(con, pasarAOtraPrenda(con.separado, de, a));
+}
+
 /** La llave de modelo de lo que se anota por su nombre (para quedarse en él apenas exista). */
 export const claveDeNombre = (nombre: string): string => `nombre:${normaliza(nombre)}`;
 
@@ -891,54 +760,6 @@ export const idCampoParada = (p: Pick<ParadaDelConteo, "clave">): string => `con
  * prenda es. Lo primero no frena nada (si un modelo no se contó, al cerrar sale como faltante); lo segundo sí: sin eso no se pasa a «Cerrar».
  */
 export const idCampoCategoria = (clave: string): string => `categoria-${clave.replace(/[^a-zA-Z0-9]+/g, "-")}`;
-
-/**
- * Lo que falta y NO es contar un modelo (ADR-0645, cambio 3 de /formidable; Felipe 2026-11-11): elegir quién cuenta, decir qué son unas prendas, los modelos de una
- * categoría que vino sin ellos, agregar lo primero que llegó, o un nombre que conviene poner. Es lo único que dice el pie de la lista. Cuántos modelos faltan por
- * contar lo dice la línea de avance, arriba («Faltan N por contar»): antes salía en los dos lugares, con dos números que no siempre coincidían.
- */
-export function faltaAparteDeContar<C extends Pick<CampoDeGuia, "id" | "requerido">>(faltan: readonly C[], paradas: readonly Pick<ParadaDelConteo, "clave">[]): C[] {
-  const deContar = new Set(paradas.map(idCampoParada));
-  return faltan.filter((c) => !(c.requerido && deContar.has(c.id)));
-}
-
-export function camposDelConteoPorModelo(categorias: readonly CategoriaDelEnvio[]): CampoDeGuia[] {
-  if (categorias.length === 0) {
-    return [{ id: ID_CAMPO_AGREGAR, nombre: "Lo que llegó", requerido: true, hecho: false, pendiente: "Agrega la primera categoría que llegó y cuéntala." }];
-  }
-  // En el orden de `c.paradas`: «Falta: …» dice los modelos como se ven en la lista, también si se ordenó por cantidad.
-  return categorias.flatMap((c) => {
-    const nombre = c.categoria?.nombre ?? "esta categoría";
-    const campos: CampoDeGuia[] = [];
-    // Vino en la guía sin decir qué modelos: lo que falta son sus modelos, con el «+» de la categoría.
-    if (c.paradas.length === 0) {
-      campos.push({ id: idCampoCategoria(c.clave), nombre: `Los modelos de ${nombre}`, requerido: true, hecho: c.contada, pendiente: `Agrega cada modelo de ${nombre} con el «+» y cuéntalo.` });
-    }
-    for (const p of c.paradas) {
-      if (p.modelo?.porDefecto && p.modelo.contadas > 0) {
-        // Conviene, no frena (Felipe 2026-11-03): cierra y queda pendiente; sin nombre no se puede crear ni vender.
-        campos.push({ id: idCampoParada(p), nombre: `El nombre de ${p.modelo.nombre}`, requerido: false, sugerido: true, hecho: false, pendiente: `Ponle su nombre a ${p.modelo.nombre}, si ya lo sabes: sin él no se puede vender.` });
-        continue;
-      }
-      if (!p.modelo || p.modelo.estado === "fuera" || p.modelo.estado === "contado") continue;
-      const quien = nombreDeParada(p);
-      campos.push({ id: idCampoParada(p), nombre: quien, requerido: true, hecho: paradaContada(p), pendiente: `Cuenta ${quien} y deja cuántas llegaron.` });
-    }
-    for (const g of c.grupos) {
-      const sin = sinIdentificarDelGrupo(g);
-      if (sin > 0) {
-        campos.push({
-          id: idCampoIdentificar(g.clave),
-          nombre: `Qué ${nombre.toLowerCase()} son`,
-          requerido: true,
-          hecho: false,
-          pendiente: `${sin === 1 ? "Falta" : "Faltan"} ${textoPrendas(sin)} por identificar en ${nombre}: elige el modelo, búscala o anótala como nueva.`,
-        });
-      }
-    }
-    return campos;
-  });
-}
 
 /**
  * Lo que se le muestra a quien agrega un modelo (Felipe 2026-11-03): lo que trae lo escrito, y `pregunta`, la prenda que se llama igual o casi igual. Esa no se deja pasar en silencio:

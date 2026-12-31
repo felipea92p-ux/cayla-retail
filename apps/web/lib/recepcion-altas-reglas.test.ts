@@ -6,7 +6,9 @@ import {
   camposMarcaRecepcion,
   camposProveedorRecepcion,
   conAltas,
+  conColor,
   conMarca,
+  conOfrecido,
   conProveedor,
   leerMarcaRegistrada,
   mensajeAltaRecepcion,
@@ -108,6 +110,16 @@ describe("lo creado en la visita entra a las listas", () => {
   });
 });
 
+describe("un color creado al contar (ADR-0781)", () => {
+  const color = { codigo: "TUR", nombre: "Turquesa", hex: "#30bccc", familiaColor: "azul" };
+  it("entra una sola vez al catálogo de la visita, también si la base devolvió uno que ya estaba", () => {
+    const altas = conColor(conColor(SIN_ALTAS, color), color);
+    expect(altas.colores).toHaveLength(1);
+    expect(conAltas({ marcas: [], vinculos: [], colores: [] }, altas)!.colores).toEqual([color]);
+    expect(conAltas({ marcas: [], vinculos: [], colores: [color] }, altas)!.colores).toHaveLength(1);
+  });
+});
+
 describe("lo que se dice cuando no se pudo", () => {
   it("la web antes que la migración, sin el módulo, sin quién recibe y los rechazos con su frase", () => {
     expect(mensajeAltaRecepcion({ code: "PGRST202", message: "" }, "el proveedor")).toMatch(/todavía no está disponible/);
@@ -115,5 +127,30 @@ describe("lo que se dice cuando no se pudo", () => {
     expect(mensajeAltaRecepcion({ message: "x", hint: "responsable_requerido" }, "la marca")).toMatch(/quién recibe/);
     expect(mensajeAltaRecepcion({ message: "El RUC tiene 11 dígitos.", hint: "proveedor_ruc_invalido" }, "el proveedor")).toBe("El RUC tiene 11 dígitos.");
     expect(mensajeAltaRecepcion({ message: "Escribe…", hint: "marca_nombre" }, "la marca")).toBe("Escribe…");
+  });
+});
+
+describe("una talla o una tela que la categoría empezó a ofrecer al recibir (ADR-0781)", () => {
+  const catalogo = {
+    marcas: [],
+    vinculos: [],
+    categorias: [
+      { id: "faldas", tallas: [{ id: "26", valor: "26" }], tejidos: [], patrones: [] },
+      { id: "tops", tallas: [], tejidos: [], patrones: [] },
+    ],
+    vocabulario: { tallas: [{ id: "26", texto: "26" }], tejidos: [], patrones: [] },
+  };
+  const altas = conOfrecido(conOfrecido(SIN_ALTAS, { categoriaId: "faldas", tallas: [{ id: "28", valor: "28" }] }), { categoriaId: "faldas", tallas: [{ id: "28", valor: "28" }], tejidos: [{ id: "rib", texto: "Rib" }] });
+
+  it("entra solo a su categoría y una sola vez, y también a la lista de todas", () => {
+    const vivo = conAltas(catalogo, altas)!;
+    expect(vivo.categorias![0].tallas.map((t) => t.valor)).toEqual(["26", "28"]);
+    expect(vivo.categorias![0].tejidos).toEqual([{ id: "rib", texto: "Rib" }]);
+    expect(vivo.categorias![1]).toEqual(catalogo.categorias[1]);
+    expect(vivo.vocabulario!.tallas.map((t) => t.texto)).toEqual(["26", "28"]);
+  });
+  it("si el catálogo ya la trae (se releyó), no se repite", () => {
+    const yaCon28 = { ...catalogo, categorias: [{ ...catalogo.categorias[0], tallas: [{ id: "26", valor: "26" }, { id: "28", valor: "28" }] }] };
+    expect(conAltas(yaCon28, altas)!.categorias![0].tallas).toHaveLength(2);
   });
 });

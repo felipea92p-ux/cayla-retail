@@ -103,6 +103,8 @@
 .barra-apilada:not(:is(.hoja-serena, .cajon-serena) *) .barra-tramo:only-child { border-radius: 999px; }
 .barra-tramo { background: transparent; }
 .anillo-pista { stroke: color-mix(in srgb, var(--color-tinta) 7%, transparent); } /* contraste: no aplica — es la pista del anillo */
+/* Sobre la tinta la pista es de crema: la de arriba, sin capa, le ganaba a la de su hoja y desaparecía (Caja, ADR-0785). */
+.anillo[data-sobre-tinta] .anillo-pista { stroke: color-mix(in srgb, var(--color-crema) 16%, transparent); }
 .linea-rejilla { stroke: color-mix(in srgb, var(--color-tinta) 10%, transparent); } /* contraste: no aplica — es la rejilla, no un texto */
 .barras-tiempo-cero { border-top-color: color-mix(in srgb, var(--color-tinta) 12%, transparent); } /* contraste: no aplica — es el piso, no un texto */
 .linea-area-alto { stop-color: var(--color-vidrio); stop-opacity: 0.95; }

@@ -17,7 +17,7 @@ import { corregirLineaAlContar } from "@/lib/recepcion-conteo-acciones";
 import { MarcaNuevaRecepcion, type MarcaRegistrada } from "./MarcaNuevaRecepcion";
 import type { ProveedorDeLaLista } from "./ProveedorNuevoRecepcion";
 
-/** «Sin marca» en el combo: vacío es «sin elegir», así que deshacer una marca elegida necesita su propio valor (como en `NuevoModelo`). */
+/** «Sin marca» en el combo: vacío es «sin elegir», así que deshacer una marca elegida necesita su propio valor. */
 const SIN_MARCA = "sin-marca";
 
 // Corregir la categoría y la marca de un modelo «por crear» mientras se cuenta (Felipe 2026-11-12): en «Mis compras» se anotó «Polo nousse» en Polos y era una
@@ -104,7 +104,7 @@ export function CorregirCategoriaModelo({
       setError(mensajeAlGuardar(e, "corregir la categoría y la marca"));
       return;
     }
-    avisar.exito("Categoría y marca corregidas", { detalle: `${nombre} ahora es ${nuevaCategoria} · ${nuevaMarca}.` });
+    avisar.exito("Categoría y marca corregidas", { detalle: `${nombre} ahora es ${nuevaCategoria}, ${nuevaMarca}.` });
     onCorregido({ categoriaId, marcaId: marcaId || null });
   }
 
@@ -167,13 +167,13 @@ export function CorregirCategoriaModelo({
           </div>
           {cambio && (
             <p className="nota-cayla text-sm">
-              Se anotó en {categoriaActual.nombre} · {marcaActual.nombre}. Al guardar, {nombre} pasa a {nuevaCategoria} · {nuevaMarca}, con lo que ya contaste. La compra y el proveedor no cambian.
+              Se anotó en {categoriaActual.nombre}, {marcaActual.nombre}. Al guardar, {nombre} pasa a {nuevaCategoria}, {nuevaMarca}, con lo que ya contaste. La compra y el proveedor no cambian.
             </p>
           )}
           {cambio && (
             <CampoGuiado id="corregir-quien" guia={guia}>
               <p className="mb-1.5 text-sm font-semibold text-tinta">{guia.etiqueta("corregir-quien", "Quién lo corrige")}</p>
-              <ComboResponsable control={responsable} compacto deshabilitado={guardando} />
+              <ComboResponsable control={responsable} compacto conTitulo deshabilitado={guardando} />
             </CampoGuiado>
           )}
           {error && (

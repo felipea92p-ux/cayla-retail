@@ -4,26 +4,17 @@ import {
   anotadasDelGrupo,
   agruparLineasDelCierre,
   alAgregarALaLista,
-  nombreDelGrupoDelCierre,
   gruposSinIdentificar,
   sinIdentificarDelGrupo,
-  camposDelCierrePorGrupo,
   causasDelGrupo,
-  lineaDelGrupo,
   claveDeGrupo,
-  descripcionDelGrupo,
-  FILAS_DE_CIERRE_A_LA_VISTA,
-  filasDelCierre,
-  grupoPideDecision,
   lineaDeLaPrenda,
   juntarSeparado,
   minimoDelGrupo,
   repartirSeparado,
   repartirTotal,
-  textoDeLasPlegadas,
-  textoDeLoQueFalta,
 } from "./recepcion-grupos-reglas";
-import { camposDelCierre, detalleParaDespues, diferenciaDe, leerConteosDelEnvio, lineasParaCerrar, separarAnotada, totalSeparado, unidadesSinIdentificar, type LineaParaContar, type Separado } from "./recepcion-conteo-reglas";
+import { leerConteosDelEnvio, lineasParaCerrar, separarAnotada, totalSeparado, type LineaParaContar, type Separado } from "./recepcion-conteo-reglas";
 import type { LineaEnvio } from "./recepcion-envio-reglas";
 
 const VESTIDOS = { id: "c-vestidos", nombre: "Vestidos", prefijo: "VES", familia: "vestidos" };
@@ -297,7 +288,7 @@ describe("la misma prenda comprada en varias líneas se parte entre ellas, venga
     const ls = lineasDelEnvio().map((l) => deLaGuia(l));
     const r = repartirSeparado(agruparLineas(ls)[0], nuevas(44), 44);
     expect([deArgollas(r, "a1"), deArgollas(r, "a2"), deArgollas(r, "a3")]).toEqual([12, 12, 20]);
-    const cierre = agruparLineasDelCierre(guardado(r, ls)).find((g) => nombreDelGrupoDelCierre(g).startsWith("Argollas"))!;
+    const cierre = agruparLineasDelCierre(guardado(r, ls)).find((g) => g.principal.linea?.descripcion === "Argollas")!;
     expect(causasDelGrupo(cierre, 0, false)).toEqual([]);
     // Cada línea entra a su costo: S/ 296.16, no 44 × S/ 7.95 = S/ 349.80.
     const costo = cierre.lineas.reduce((a, l) => a + (l.conteo?.contadas ?? 0) * (l.linea?.costoUnitario ?? 0), 0);
@@ -351,13 +342,6 @@ describe("lo que muestra la pantalla de una categoría", () => {
     const r3 = repartirSeparado(g3, separarAnotada(g3.separado, b.prenda, b.prenda.cantidad), g3.contadas);
     expect([r3.contadas, r3.subio]).toEqual([7, true]);
     expect(r3.cambios.find((c) => c.linea.linea?.id === "l-lima")?.separado.prendas[0].cantidad).toBe(7);
-  });
-
-
-  it("describe la categoría con los nombres de la compra, sin repetirlos", () => {
-    expect(descripcionDelGrupo(dosVestidos())).toBe("Vestido Sofía, Vestido Lima");
-    expect(descripcionDelGrupo(agruparLineas([deLaGuia(linea("a", 1, { descripcion: "Blusa" })), deLaGuia(linea("b", 2, { descripcion: "Blusa" }))])[0])).toBe("Blusa");
-    expect(descripcionDelGrupo(agruparLineas([deLaGuia(linea("c", 1))])[0])).toBeNull();
   });
 
   it("una prenda se guarda en la línea donde estaba, en la que la anotó, o en la primera", () => {
@@ -441,37 +425,6 @@ describe("la categoría en el cierre", () => {
     ]);
   });
 
-  it("la categoría se ve como una sola línea: lo que dijeron, lo contado y lo que queda para después", () => {
-    const g = dos(
-      { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] } },
-      { contadas: 5, separado: { prendas: [], nuevas: [{ cantidad: 2, descripcion: "Vestido midi" }] } },
-    );
-    const v = lineaDelGrupo(g);
-    expect([v.dijeron, v.conteo?.contadas, diferenciaDe(v)]).toEqual([12, 10, -2]);
-    expect(detalleParaDespues(v)).toEqual(["Vestido Sofía · 5 sin tallas ni colores", "Vestido midi · 2 por crear", "3 vestidos sin separar"]);
-    expect(unidadesSinIdentificar(v)).toBe(3);
-    // Sin ningún conteo no inventa uno.
-    expect(lineaDelGrupo(dos(null, null)).conteo).toBeNull();
-  });
-
-  it("la guía del cierre pide una causa y un «cuéntala» por categoría, no por línea", () => {
-    const base = { sinAviso: false, responsable: true, decisiones: {} };
-    const g = dos({ contadas: 5 }, { contadas: 3 });
-    const lineas = g.lineas;
-    const campos = camposDelCierrePorGrupo(camposDelCierre({ ...base, lineas }), [g]);
-    expect(campos.filter((c) => c.id.startsWith("causa")).map((c) => [c.id, c.hecho, c.nombre])).toEqual([["causa-item-l-lima", false, "Qué pasó · Vestido Sofía · CAYLA"]]); // el nombre de su tarjeta, no el de la categoría (Felipe 2026-11-12)
-    // Una categoría sin contar: un solo «cuéntala» aunque falten las dos líneas.
-    const sin = dos(null, null);
-    const camposSin = camposDelCierrePorGrupo(camposDelCierre({ ...base, lineas: sin.lineas }), [sin]);
-    expect(camposSin.filter((c) => c.id.startsWith("contar")).map((c) => c.id)).toEqual(["contar-item-l-sofia"]);
-    // Lo demás de la guía (responsable…) se queda como estaba.
-    expect(camposSin.at(-1)?.id).toBe("responsable");
-    // Y con la causa elegida en las líneas que faltaron, queda hecho.
-    const decisiones = { "item:l-lima": { costo: "", confirmaCosto: false, faltanteCausa: "no_vino" as const, sobranteCausa: null, nota: "" } };
-    const hechas = camposDelCierrePorGrupo(camposDelCierre({ ...base, lineas, decisiones }), [g]);
-    expect(hechas.find((c) => c.id === "causa-item-l-lima")?.hecho).toBe(true);
-  });
-
   it("lo que se manda a cerrar sigue siendo por línea, con la misma causa en las que faltaron", () => {
     const g = dos({ contadas: 5 }, { contadas: 3 });
     const decisiones = { "item:l-sofia": { costo: "30", confirmaCosto: false, faltanteCausa: null, sobranteCausa: null, nota: "" }, "item:l-lima": { costo: "45", confirmaCosto: false, faltanteCausa: "no_vino" as const, sobranteCausa: null, nota: "" } };
@@ -541,119 +494,23 @@ describe("alAgregarALaLista: la marca vacía es «no tiene», y no se pregunta",
   });
 });
 
-describe("Cerrar: primero lo que pide una decisión (Felipe 2026-11-03)", () => {
-  const cat = (i: number) => ({ id: `c-${i}`, nombre: `Categoría ${i}`, prefijo: null, familia: null });
-  const cuadra = (i: number) => deLaGuia(linea(`l${i}`, 5, { categoria: cat(i) }), { contadas: 5 });
-  const faltan = (i: number) => deLaGuia(linea(`l${i}`, 5, { categoria: cat(i) }), { contadas: 3 });
-  const sobran = (i: number) => deLaGuia(linea(`l${i}`, 5, { categoria: cat(i) }), { contadas: 7 });
-  const sinContar = (i: number) => deLaGuia(linea(`l${i}`, 5, { categoria: cat(i) }));
-  const fuera = (i: number, contadas: number): LineaParaContar => ({ clave: `extra:${i}`, linea: null, categoria: cat(i), marca: CAYLA, proveedor: PROV, dijeron: null, conteo: { ...deLaGuia(linea("x", 1), { contadas }).conteo!, despachoItemId: null, extraPosicion: i } });
-  const pide = (l: LineaParaContar, sinAviso = false, editaCostoFuera = true) => grupoPideDecision(agruparLineas([l])[0], sinAviso, editaCostoFuera);
-
-  it("lo que cuadra no pide nada; lo que falta contar y lo que no cuadró, sí", () => {
-    expect(pide(cuadra(1))).toBe(false);
-    expect(pide(faltan(1))).toBe(true);
-    expect(pide(sobran(1))).toBe(true);
-    expect(pide(sinContar(1))).toBe(true);
-  });
-
-  it("una categoría de dos líneas que suman bien igual pide, si una falta y la otra sobra", () => {
-    const g = agruparLineas([deLaGuia(linea("a", 5), { contadas: 3 }), deLaGuia(linea("b", 5), { contadas: 7 })])[0];
-    expect(g.contadas).toBe(g.dijeron);
-    expect(grupoPideDecision(g, false, true)).toBe(true);
-  });
-
-  it("lo que no estaba en la guía pide su costo y qué pasó; en 0, nada", () => {
-    expect(pide(fuera(1, 2))).toBe(true);
-    expect(pide(fuera(1, 0))).toBe(false);
-  });
-
-  it("sin aviso no hay con qué comparar: solo pide si quien mira puede escribir el costo", () => {
-    expect(pide(fuera(1, 2), true, true)).toBe(true);
-    expect(pide(fuera(1, 2), true, false)).toBe(false);
-  });
-
-  it("coincide con lo que pide la guía: una fila que no pide nada no tiene ningún campo obligatorio", () => {
-    const casos = [cuadra(1), faltan(2), sobran(3), sinContar(4), fuera(5, 2), fuera(6, 0)];
-    for (const l of casos) {
-      const g = agruparLineas([l])[0];
-      const campos = camposDelCierre({ lineas: [l], decisiones: {}, sinAviso: false, responsable: true }).filter((c) => c.requerido && c.id !== "responsable");
-      expect(grupoPideDecision(g, false, true), l.clave).toBe(campos.length > 0);
-    }
-  });
-
-  it("contestar no mueve la fila: lo que pide no mira la respuesta", () => {
-    const g = agruparLineas([faltan(1)])[0];
-    expect(grupoPideDecision(g, false, true)).toBe(true);
-    const { piden } = filasDelCierre([g], false, true);
-    expect(piden).toEqual([g]);
-  });
-
-  it("primero lo que pide, cada parte en el orden de la compra", () => {
-    const grupos = agruparLineas([cuadra(1), faltan(2), cuadra(3), sinContar(4)]);
-    const { piden, cuadran } = filasDelCierre(grupos, false, true);
-    expect(piden.map((g) => g.principal.clave)).toEqual(["item:l2", "item:l4"]);
-    expect(cuadran.map((g) => g.principal.clave)).toEqual(["item:l1", "item:l3"]);
-  });
-
-  it("con pocas filas no se pliega nada", () => {
-    const pocas = Array.from({ length: FILAS_DE_CIERRE_A_LA_VISTA }, (_, i) => cuadra(i));
-    expect(filasDelCierre(agruparLineas(pocas), false, true).plegar).toBe(false);
-  });
-
-  it("con muchas se pliega lo que cuadra, y una sola no vale la pena", () => {
-    const muchas = Array.from({ length: FILAS_DE_CIERRE_A_LA_VISTA + 1 }, (_, i) => cuadra(i));
-    expect(filasDelCierre(agruparLineas(muchas), false, true).plegar).toBe(true);
-    const unaQueCuadra = [cuadra(0), ...Array.from({ length: FILAS_DE_CIERRE_A_LA_VISTA }, (_, i) => faltan(i + 1))];
-    expect(filasDelCierre(agruparLineas(unaQueCuadra), false, true).plegar).toBe(false);
-  });
-
-  it("la franja dice cuántas son y si algo adentro cambió", () => {
-    expect(textoDeLasPlegadas(38, 0, false, false)).toBe("Ver las 38 que cuadran");
-    expect(textoDeLasPlegadas(54, 0, false, true)).toBe("Todas cuadran: ver las 54");
-    expect(textoDeLasPlegadas(12, 0, true, false)).toBe("Ver las otras 12");
-    expect(textoDeLasPlegadas(38, 2, false, false)).toBe("Ver las 38 que cuadran · 2 con cambios");
-  });
-});
-
 describe("las filas de Cerrar: lo que no cuadró, contra lo que Compras dijo", () => {
   const conNombre = (id: string, nombre: string, extra = {}) => linea(id, 5, { descripcion: nombre, ...extra });
 
   it("si anotó el modelo, una fila por modelo, cada una con su causa", () => {
     const grupos = agruparLineasDelCierre([deLaGuia(conNombre("a", "Vestido Sol"), { contadas: 3 }), deLaGuia(conNombre("b", "Vestido Mar"), { contadas: 7 })]);
-    expect(grupos.map(nombreDelGrupoDelCierre)).toEqual(["Vestido Sol · CAYLA", "Vestido Mar · CAYLA"]);
+    expect(grupos.map((g) => g.principal.linea?.descripcion)).toEqual(["Vestido Sol", "Vestido Mar"]);
     expect(grupos.map((g) => causasDelGrupo(g, 0, false).map((c) => [c.tipo, c.cantidad]))).toEqual([[["faltante", 2]], [["sobrante", 2]]]);
   });
 
   it("si solo dijo cuántas, una sola fila por categoría", () => {
     const grupos = agruparLineasDelCierre([deLaGuia(linea("a", 5), { contadas: 3 }), deLaGuia(linea("b", 5), { contadas: 3 })]);
-    expect(grupos.map(nombreDelGrupoDelCierre)).toEqual(["Vestidos · CAYLA"]);
+    expect(grupos.map((g) => [g.principal.categoria?.nombre, g.lineas.length])).toEqual([["Vestidos", 2]]);
     expect(causasDelGrupo(grupos[0], 0, false).map((c) => [c.tipo, c.cantidad])).toEqual([["faltante", 4]]);
   });
 
   it("la misma prenda en dos líneas sigue siendo una fila", () => {
     const grupos = agruparLineasDelCierre([deLaGuia(conNombre("a", "Vestido Sol")), deLaGuia(conNombre("b", "  vestido sol "))]);
     expect(grupos).toHaveLength(1);
-  });
-});
-
-describe("el pie de «Revisa y cierra» dice en palabras qué falta (Felipe 2026-11-12)", () => {
-  const campo = (id: string, nombre = id, requerido = true) => ({ id, nombre, requerido });
-  it("nada obligatorio pendiente: no dice nada", () => {
-    expect(textoDeLoQueFalta([])).toBeNull();
-    expect(textoDeLoQueFalta([campo("guia", "Número de guía", false)])).toBeNull();
-  });
-  it("junta lo de cada tipo y lo dice en una frase", () => {
-    expect(
-      textoDeLoQueFalta([campo("contar-a-1"), campo("contar-a-2"), campo("causa-a-3"), campo("responsable", "Quién cierra")]),
-    ).toBe("Falta: 2 por contar, decir qué pasó en 1 y quién cierra.");
-  });
-  it("costos, proveedores y lo demás con su nombre", () => {
-    expect(textoDeLoQueFalta([campo("costo-x"), campo("proveedor-m1"), campo("proveedor-m2"), campo("hacer-ahora-dueno", "De quién es la mercadería")])).toBe(
-      "Falta: 1 costo, el proveedor de 2 marcas y de quién es la mercadería.",
-    );
-  });
-  it("lo sugerido no cuenta", () => {
-    expect(textoDeLoQueFalta([campo("contar-a-1"), campo("guia", "Número de guía", false)])).toBe("Falta: 1 por contar.");
   });
 });

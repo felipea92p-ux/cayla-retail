@@ -151,7 +151,7 @@
     ],
     "components/alta-producto/NombreDePrenda.tsx": [
       "button «{libre ? `Volver a «${tipos[0]}»",
-      "CampoTexto «{libre ? \"Nombre\" : `Nombre de la ${tipo.toLocaleLowerCase(\"es\")}»"
+      "CampoTexto «{libre || compacta ? \"Nombre\" : `Nombre de la ${tipo.toLocaleLowerCase(\"es\")}»"
     ],
     "components/alta-producto/NuevaMarcaForm.tsx": [
       "button «Cambiar»",

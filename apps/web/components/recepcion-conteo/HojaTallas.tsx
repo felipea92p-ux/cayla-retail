@@ -124,7 +124,7 @@ export function HojaTallas({
 
   return (
     <Modal
-      titulo={prenda ? `Tallas y colores · ${prenda.nombre}` : "¿Qué prenda es?"}
+      titulo={prenda ? `Tallas y colores de ${prenda.nombre}` : "¿Qué prenda es?"}
       subtitulo={
         sugeridas != null
           ? `Contaste ${sugeridas.toLocaleString("es-PE")}. Reparte cuántas llegaron de cada talla y color: con eso entran al stock del almacén.`
@@ -173,7 +173,7 @@ export function HojaTallas({
           />
           {prenda && costoYPrecio?.dibujar(prenda, guia)}
           {maximo == null && sugeridas != null && prenda && s.contado > 0 && s.contado !== sugeridas && (
-            <p className="text-xs text-taupe">Contaste {sugeridas.toLocaleString("es-PE")} de esta prenda: al guardar, pasan a ser {s.contado.toLocaleString("es-PE")}.</p>
+            <p className="text-xs text-secundario">Contaste {sugeridas.toLocaleString("es-PE")} de esta prenda: al guardar, pasan a ser {s.contado.toLocaleString("es-PE")}.</p>
           )}
           {maximo != null && s.contado > maximo && (
             <Aviso tono="atencion" chico titulo={`Quedan ${maximo.toLocaleString("es-PE")} por meter y pusiste ${s.contado.toLocaleString("es-PE")}`}>

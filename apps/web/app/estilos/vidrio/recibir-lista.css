@@ -1,0 +1,136 @@
+/* Recibir ▸ lo que trae el envío (ADR-0781): lo que falta arriba y suelto, lo que ya entró junto por categoría. Las medidas son las de la maqueta que Felipe
+   aprobó (`docs/maquetas/recibir-tres-toques-2026-12/`); el material, las recetas del vidrio. Cortes, los de recibir-prenda.css. */
+
+.rl-lista { --rp-tela: color-mix(in srgb, var(--color-sand) 52%, var(--color-vidrio)); padding: 14px 12px 0; background: color-mix(in srgb, var(--color-vidrio) 82%, transparent); }
+:root[data-tema="oscuro"] .rl-lista { --rp-tela: color-mix(in srgb, var(--color-tinta) 93%, var(--color-papel)); background: color-mix(in srgb, var(--color-vidrio) 46%, transparent); }
+
+/* ---------- Arriba: otra prenda, buscar y filtrar ---------- */
+.rl-cab { flex: none; display: grid; gap: 10px; padding: 0 10px 8px; }
+.rl-otra.btn-cayla { width: 100%; min-height: 48px; font-size: var(--text-sm); font-weight: 600; }
+.rl-otra.btn-cayla[data-activa] { border-color: var(--color-tinta); box-shadow: inset 0 0 0 1px var(--color-tinta), var(--gota-luz); }
+.rl-busca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rl-busca .buscador { flex: 1; min-width: 0; height: 40px; gap: 10px; padding: 0 14px; border-radius: 999px; }
+.rl-busca .buscador input, .rl-busca .buscador input::placeholder { font-size: var(--text-detalle); }
+.rl-busca .rl-filtros .pildora-filtro { width: 40px; height: 40px; }
+/* Un orden siempre está elegido y no es un filtro: el botón queda claro hasta que haya algo escondido. */
+.rl-filtros:not([data-puestos]) .pildora-filtro.pildora-filtro[data-puesta] { border-color: var(--color-borde-control); background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); color: var(--color-tinta); }
+:root[data-tema="oscuro"] .rl-filtros:not([data-puestos]) .pildora-filtro.pildora-filtro[data-puesta] { border-color: var(--color-borde-control); background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); color: var(--color-tinta); }
+.rl-puestos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ---------- Las filas ---------- */
+.rl-corre { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 10px 14px; }
+.rl-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 8px 6px; color: var(--color-tinta); font-size: var(--text-detalle); line-height: 1.4; }
+.rl-sec b { font-weight: 600; }
+.rl-sec small { color: var(--color-tenue); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.rl-mod-f { position: relative; display: flex; align-items: center; border-radius: var(--radius-campo); }
+.rl-mod { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 8px 4px 8px 8px; border-radius: inherit; text-align: left; }
+.rl-lista .rp-tela { flex: none; width: 40px; border-radius: var(--radius-sm); }
+.rl-que { flex: 1; min-width: 0; }
+.rl-que b { display: block; color: var(--color-tinta); font-size: var(--text-detalle); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.rl-que small { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--color-tenue); font-size: var(--text-detalle); line-height: 1.3; }
+.rl-que small svg { flex: none; }
+.rl-n { flex: none; color: var(--color-tinta); font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
+.rl-n[data-difiere] { color: var(--color-ambar-profundo); }
+/* Cómo va, de un vistazo: el visto, adentro; el círculo punteado, le falta algo. */
+.rl-es { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--color-verde) 16%, transparent); color: var(--color-verde-profundo); }
+.rl-es[data-falta] { border: 1.5px dashed var(--color-avance-medio); background: none; }
+.rl-mod-f > .icono-fila { width: 36px; height: 44px; color: var(--color-tenue); }
+/* «Llegaron las 18»: de un toque, sin ir al contador. */
+.rl-llegaron { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-inline-start: 6px; border: 1px solid var(--color-borde-control); border-radius: 50%; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); color: var(--color-verde-profundo); }
+/* La que se tiene en la mano: hundida, con su línea de tinta al costado. */
+.rl-mod-f[data-activa] { background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); }
+.rl-mod-f[data-activa]::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: 0; width: 3px; border-radius: 999px; background: var(--color-tinta); }
+.rl-mod:focus-visible, .rl-cat-f:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: -2px; }
+.rl-llegaron:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 1px; }
+@media (hover: hover) {
+  .rl-mod-f:not([data-activa]):hover, .rl-cat-f:hover { background: color-mix(in srgb, var(--pozo-fondo) 70%, transparent); }
+  .rl-mod-f > .icono-fila:hover { color: var(--color-tinta); }
+  .rl-llegaron:hover { border-color: var(--color-verde-profundo); background: var(--color-verde-profundo); color: var(--color-papel); }
+}
+
+/* ---------- En el stock: una categoría, una fila que se abre ---------- */
+.rl-cat { border-top: 1px solid var(--hilo-fila); }
+.rl-cat-f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 10px 6px 8px; border-radius: var(--radius-campo); text-align: left; }
+.rl-cat-f > svg { flex: none; margin-inline: 6px; color: var(--color-secundario); transition: rotate var(--t-cambio) var(--ease-cayla); }
+.rl-cat-f[aria-expanded="true"] > svg { rotate: 180deg; }
+/* Abierta (Felipe 2026-12-30): la categoría va marcada, para que se lea como el título de las prendas de abajo y no como una más. */
+.rl-cat-f[aria-expanded="true"] { background: var(--gota-marca); box-shadow: var(--gota-luz), inset 0 0 0 1px var(--color-borde-control); margin-bottom: 4px; }
+.rl-cat-f .rl-que small { font-size: var(--text-xs); }
+.rl-cat-d { padding-bottom: 8px; }
+.rl-mas-m.btn-cayla { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 4px 0 0 10px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rl-vacio { display: grid; justify-items: center; gap: 10px; padding: 44px 16px; color: var(--color-secundario); font-size: var(--text-detalle); text-align: center; }
+
+/* Acaba de entrar una prenda: su categoría se ilumina una vez. */
+@media (prefers-reduced-motion: no-preference) {
+  .rl-cat[data-recien] > .rl-cat-f { animation: cayla-destello-ok 1400ms var(--ease-cayla); }
+}
+
+/* ---------- Una que ya entró: el tablero, de solo lectura ---------- */
+/* Cuántas entraron y cuándo, en la cabecera, a la derecha del nombre. */
+.rl-ver > .rm-tit > .rm-total { flex: 0 1 auto; justify-content: flex-end; gap: 6px 12px; margin: 0 0 0 auto; }
+.rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: 100%; text-align: right; }
+.rl-ver > .rm-tit > .rm-acc { margin-inline-start: 0; }
+.rl-cuando { margin-inline-start: auto; color: var(--color-tenue); font-size: var(--text-detalle); }
+.rl-leer { display: grid; place-items: center; min-height: 56px; border-left: 1px solid var(--hilo-fila); color: var(--color-tinta); font-size: var(--text-lg); font-variant-numeric: tabular-nums; font-weight: 500; }
+.rl-leer[data-cero] { color: var(--color-tenue); }
+.rl-cabeza > * { border-top: 0; }
+.rl-ver-pie { flex: none; display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-top: 1px solid var(--hilo-fila); background: color-mix(in srgb, var(--color-vidrio) 30%, transparent); }
+.rl-ver-pie .btn-cayla { flex: none; min-height: 44px; font-size: var(--text-detalle); }
+.rl-corregir { margin-inline-start: auto; }
+
+/* ---------- En el celular, el envío tiene dos caras: contar y lo registrado ---------- */
+.rl-pie, .rm-caras { display: none; }
+@container rc-conteo (max-width: 938px) {
+  .rl-lista { padding: 12px 3px 0; }
+  /* Angosta, el nombre va antes que el anillo: «Por terminar» ya lo dice arriba. */
+  .rl-mod { gap: 10px; padding-left: 6px; }
+  .rl-mod > .rl-es[data-falta] { display: none; }
+  /* Y en el buscador, su frase entera antes que la tecla. */
+  .rl-busca .buscador-atajo { display: none; }
+}
+@container rc-conteo (max-width: 759px) {
+  .rc-mesa[data-cara="contar"] > .rl-lista, .rc-mesa[data-cara="lista"] > .rc-placa { display: none; }
+  .rm-caras { display: block; grid-row: 2; grid-column: 1 / -1; min-width: 0; }
+  .rm-caras .segmento-cayla { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: auto; padding: 4px; border: 0; }
+  .rm-caras .segmento-cayla > .cmp-ind-gota { top: 4px; bottom: 4px; box-shadow: var(--gota-luz); }
+  .rm-caras .segmento-cayla__opcion { justify-content: center; min-height: 44px; gap: 8px; color: var(--color-secundario); font-size: var(--text-detalle); font-weight: 550; letter-spacing: 0; text-transform: none; }
+  .rm-caras .segmento-cayla__opcion[aria-checked="true"] { color: var(--color-tinta); }
+  .rm-caras .segmento-cayla__opcion > .pildora-cayla__n { min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-tenue); font-size: var(--text-xs); font-weight: 500; }
+  .rm-cab .rm-avance { grid-row: 3; }
+  .rm-cab[data-cara="contar"] .rm-avance { display: none; }
+  .rm-falta .chip-cayla, :root[data-tema="oscuro"] .rm-falta .chip-cayla:not([data-tono="apagado"], [data-tono="tinta"]) { min-height: 26px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
+  .rl-lista { padding: 12px 8px 0; }
+  .rl-otra.btn-cayla { display: none; }
+  .rl-busca .rl-filtros .pildora-filtro { width: 44px; height: 44px; }
+  .rl-busca .buscador { height: 44px; }
+  .rl-corre { overflow: visible; }
+  .rl-cat-f { min-height: 64px; }
+  .rl-es, .rl-mod > .rl-es[data-falta] { display: grid; width: 24px; height: 24px; }
+  .rl-mod-f > .icono-fila { width: 44px; }
+  .rl-llegaron { width: 44px; height: 44px; }
+  .rl-mas-m.btn-cayla { min-height: 44px; }
+  /* Lo que cierra la lista, siempre a mano. */
+  .rl-lista { overflow: clip; }
+  .rl-pie { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 10px; margin-inline: -8px; padding: 10px 10px 16px; border-top: 1px solid var(--hilo-fila); background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
+  .rl-pie > * { flex: 1; }
+  .rl-pie .btn-cayla { width: 100%; min-height: 52px; padding-inline: 10px; font-size: var(--text-sm); }
+  .rl-leer { align-content: center; gap: 2px; min-height: 60px; padding: 6px; border: 1px solid color-mix(in srgb, var(--color-borde-control) 55%, transparent); border-radius: var(--radius-lg); background: var(--gota-fondo); line-height: 1.2; }
+  .rl-leer .rm-tl { padding: 0; }
+  .rl-cabeza { display: none; }
+  /* Con la flecha de vuelta son cuatro piezas: van en fila, no en la rejilla de contar. */
+  .rl-ver > .rm-tit { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rl-ver > .rm-tit > .rm-total { order: 9; flex-basis: 100%; justify-content: flex-start; margin: 4px 0 0; }
+  .rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: auto; margin-inline-start: auto; }
+  .rl-ver > .rm-tit > .rm-quees { display: grid; flex: 1; min-width: 0; }
+  .rl-ver-pie { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
+}
+/* En el teléfono las dos caras llegan a los bordes de la pantalla y hasta abajo: sin márgenes que le quiten ancho a las tallas. */
+@media (max-width: 639px) {
+  main:has(.rm-mesa) { padding-bottom: 0; }
+  .rm-cab { margin-inline: -4px; }
+  .rm-mesa { margin-inline: -1rem; }
+  .rm-mesa > .rc-panel { min-height: calc(100dvh - var(--rc-mesa-arriba, 200px)); border-width: 1px 0 0; border-radius: var(--radius-tarjeta) var(--radius-tarjeta) 0 0; }
+}
+@media (pointer: coarse) {
+  .rl-mod-f > .icono-fila, .rl-llegaron { min-width: 44px; min-height: 44px; }
+}

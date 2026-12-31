@@ -74,14 +74,6 @@ export function fraseDeLaTabla(que: QueQuedoMal, lineas: readonly LineaDeSalida[
   return unidades === 1 ? `Quítala de ${donde} y ponla donde va.` : `Quítalas de ${donde} y ponlas donde van.`;
 }
 
-/** El pie de la tabla mientras no cuadra, cuando solo se mueve: qué hacer con la diferencia, sin tocar lo contado. */
-export function pieAlMover(contadas: number, repartidas: number): string {
-  const n = Math.abs(contadas - repartidas);
-  const dicho = n.toLocaleString("es-PE");
-  if (repartidas > contadas) return `Quita ${dicho} de donde ${n === 1 ? "estaba" : "estaban"}.`;
-  return `${n === 1 ? "Falta" : "Faltan"} ${dicho} por poner.`;
-}
-
 /** La bajada de «¿Qué quedó mal?»: lo que pasa con el stock al corregir. */
 export function subtituloDeCorregir(prenda: string, unidades: number): string {
   return unidades === 1 ? `${prenda}: 1 sale del stock hasta que la lleves.` : `${prenda}: ${unidades.toLocaleString("es-PE")} salen del stock hasta que las lleves.`;
@@ -94,6 +86,9 @@ export function sinVolverAlStock(unidades: number): string {
 
 /** No se sabe si se imprimieron (se puede corregir desde la lista, después de recargar): se dice con «si». */
 export const AVISO_ETIQUETAS = "Si imprimiste sus etiquetas, bótalas";
+
+/** Se llevó al stock con el nombre de otra: lo que toca al volver. */
+export const FRASE_ES_OTRA = "Elige la que sí es: lo contado pasa a ella.";
 
 /**
  * Lo que la tabla trae escrito al volver: lo que seguía repartido más lo que salió, por variante. Si era otra prenda, lo que salió NO vuelve escrito: la tabla es de este modelo y
@@ -110,11 +105,11 @@ export function escritoAlVolver(que: QueQuedoMal, antes: readonly VarianteSepara
   return [...todas.values()];
 }
 
-/** La tabla que vuelve: lo escrito, con la misma vista con la que se repartió (todos los colores y las tallas de siempre), porque lo mal puesto suele ir a uno que quedó en cero. */
+/** La tabla que vuelve: los colores que trae y todas las tallas de siempre. Los demás colores no van en cero (Felipe, 2026-12-29): esperan debajo del tablero, a un toque. */
 export function tablaQueVuelve(prenda: Pick<PrendaRecepcion, "variantes">, ordenColores: readonly string[], categoria: readonly TallaDeLaCategoria[], variantes: readonly VarianteSeparada[]): BorradorTallas {
   const enBlanco = borradorDeTallas(prenda, ordenColores, categoria, null);
   const escrita = borradorDeTallas(prenda, ordenColores, categoria, variantes);
-  return { ...escrita, tallas: [...new Set([...enBlanco.tallas, ...escrita.tallas])], colores: [...new Set([...enBlanco.colores, ...escrita.colores])] };
+  return { ...escrita, tallas: [...new Set([...enBlanco.tallas, ...escrita.tallas])] };
 }
 
 /** Cómo estaba una parada de la prenda antes de corregir. */
@@ -153,8 +148,12 @@ export function resumenDeLaTanda(lineas: readonly { cantidad: number; talla?: st
  * nada más y que se quite solo después de unos segundos, ya que es muy invasivo»). Antes era una franja fija sobre el contador, con cada talla y color en
  * una pastilla: con 9 colores ocupaba un tercio del panel. Ahora es una línea: cuántas, de qué prenda y en cuántos colores. El detalle lo tiene «Corregir».
  */
-export function avisoDeLaTanda(nombre: string, unidades: number, lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[]): { texto: string; detalle: string } {
+export function avisoDeLaTanda(nombre: string, unidades: number, lineas: readonly { cantidad: number; talla?: string | null; color?: string | null }[], danadas = 0): { texto: string; detalle: string } {
   const colores = resumenDeLaTanda(lineas.filter((l) => l.cantidad > 0)).filter((g) => g.color != null).length;
-  const cuantas = `${unidades.toLocaleString("es-PE")} de ${nombre}`;
-  return { texto: "Acaba de entrar al stock", detalle: colores > 1 ? `${cuantas}, en ${colores} colores` : cuantas };
+  const buenas = unidades - danadas;
+  // Las dañadas van a la cuarentena de la sede: no se pueden vender, y el botón que se tocó tampoco las contaba («Llevar 5 al stock»).
+  const aparte = danadas === 0 ? "" : danadas === 1 ? ". La dañada quedó aparte" : `. Las ${danadas.toLocaleString("es-PE")} dañadas quedaron aparte`;
+  if (buenas <= 0 && danadas > 0) return { texto: danadas === 1 ? "La dañada quedó aparte" : `${danadas.toLocaleString("es-PE")} dañadas quedaron aparte`, detalle: `${nombre}: no ${danadas === 1 ? "entra" : "entran"} al stock` };
+  const cuantas = `${buenas.toLocaleString("es-PE")} de ${nombre}`;
+  return { texto: "Acaba de entrar al stock", detalle: `${colores > 1 ? `${cuantas}, en ${colores} colores` : cuantas}${aparte}` };
 }

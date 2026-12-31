@@ -5,6 +5,7 @@
 // quien escribe y lo que cuenta como «falta» en la guía de foco (ADR-0284: sale de lo que la base ya rechaza, y nada más).
 
 import { soloDigitos, validarDocumento } from "@cayla-retail/shared";
+import type { ColorAlta } from "./alta-producto";
 import type { CampoDeGuia } from "./guia-campos";
 import { esFalloDeRed, traducirError, type ErrorEscritura } from "./error-escritura";
 
@@ -115,9 +116,28 @@ export type AltasDeLaVisita = {
   proveedores: { id: string; nombre: string; ruc?: string | null }[];
   marcas: { id: string; nombre: string }[];
   vinculos: { marcaId: string; proveedorId: string }[];
+  /** Los colores y las mezclas creados al contar (ADR-0781). */
+  colores: ColorAlta[];
+  /** Las tallas, los tejidos y los patrones que una categoría empezó a ofrecer al recibir. */
+  ofrecidos: OfrecidoEnCategoria[];
 };
 
-export const SIN_ALTAS: AltasDeLaVisita = { proveedores: [], marcas: [], vinculos: [] };
+export type OfrecidoEnCategoria = {
+  categoriaId: string;
+  tallas?: readonly { id: string; valor: string }[];
+  tejidos?: readonly { id: string; texto: string }[];
+  patrones?: readonly { id: string; texto: string }[];
+};
+
+export const SIN_ALTAS: AltasDeLaVisita = { proveedores: [], marcas: [], vinculos: [], colores: [], ofrecidos: [] };
+
+export const conOfrecido = (a: AltasDeLaVisita, o: OfrecidoEnCategoria): AltasDeLaVisita => ({ ...a, ofrecidos: [...a.ofrecidos, o] });
+
+const sinRepetir = <T extends { id: string }>(hay: readonly T[], mas: readonly T[]): T[] => [...hay, ...mas.filter((x, i) => !hay.some((y) => y.id === x.id) && mas.findIndex((y) => y.id === x.id) === i)];
+
+export function conColor(a: AltasDeLaVisita, c: ColorAlta): AltasDeLaVisita {
+  return a.colores.some((x) => x.codigo === c.codigo) ? a : { ...a, colores: [...a.colores, c] };
+}
 
 export function conProveedor(a: AltasDeLaVisita, p: { id: string; nombre: string; ruc?: string | null }): AltasDeLaVisita {
   return a.proveedores.some((x) => x.id === p.id) ? a : { ...a, proveedores: [...a.proveedores, p] };
@@ -134,10 +154,34 @@ export function conMarca(a: AltasDeLaVisita, r: { marca: { id: string; nombre: s
   };
 }
 
-/** El catálogo de Recibir con lo creado en esta visita: las marcas nuevas en orden alfabético y sus vínculos sin repetir. `null` sigue siendo `null`. */
-export function conAltas<C extends { marcas: { id: string; nombre: string }[]; vinculos: { marcaId: string; proveedorId: string }[] }>(catalogo: C | null, a: AltasDeLaVisita): C | null {
-  if (!catalogo || (a.marcas.length === 0 && a.vinculos.length === 0)) return catalogo;
+/** El catálogo de Recibir con lo creado en esta visita: las marcas nuevas en orden alfabético, y sus vínculos, los colores y lo que cada categoría empezó a ofrecer sin
+ *  repetir. `null` sigue siendo `null`. */
+export function conAltas<
+  C extends {
+    marcas: { id: string; nombre: string }[];
+    vinculos: { marcaId: string; proveedorId: string }[];
+    colores?: ColorAlta[];
+    categorias?: { id: string; tallas: { id: string; valor: string }[]; tejidos: { id: string; texto: string }[]; patrones: { id: string; texto: string }[] }[];
+    vocabulario?: { tallas: { id: string; texto: string }[]; tejidos: { id: string; texto: string }[]; patrones: { id: string; texto: string }[] } | null;
+  },
+>(catalogo: C | null, a: AltasDeLaVisita): C | null {
+  if (!catalogo || (a.marcas.length === 0 && a.vinculos.length === 0 && a.colores.length === 0 && a.ofrecidos.length === 0)) return catalogo;
   const marcas = [...catalogo.marcas, ...a.marcas.filter((m) => !catalogo.marcas.some((x) => x.id === m.id))].sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
   const vinculos = [...catalogo.vinculos, ...a.vinculos.filter((v) => !catalogo.vinculos.some((x) => x.marcaId === v.marcaId && x.proveedorId === v.proveedorId))];
-  return { ...catalogo, marcas, vinculos };
+  const nuevos = a.colores.filter((c) => !catalogo.colores?.some((x) => x.codigo === c.codigo));
+  const de = <K extends "tallas" | "tejidos" | "patrones">(eje: K, categoriaId?: string) =>
+    a.ofrecidos.filter((o) => !categoriaId || o.categoriaId === categoriaId).flatMap((o) => (o[eje] ?? []) as readonly NonNullable<OfrecidoEnCategoria[K]>[number][]);
+  const v = catalogo.vocabulario;
+  return {
+    ...catalogo,
+    marcas,
+    vinculos,
+    ...(catalogo.colores && nuevos.length > 0 ? { colores: [...catalogo.colores, ...nuevos] } : {}),
+    ...(a.ofrecidos.length > 0 && catalogo.categorias
+      ? { categorias: catalogo.categorias.map((c) => ({ ...c, tallas: sinRepetir(c.tallas, de("tallas", c.id)), tejidos: sinRepetir(c.tejidos, de("tejidos", c.id)), patrones: sinRepetir(c.patrones, de("patrones", c.id)) })) }
+      : {}),
+    ...(a.ofrecidos.length > 0 && v
+      ? { vocabulario: { ...v, tallas: sinRepetir(v.tallas, de("tallas").map((t) => ({ id: t.id, texto: t.valor }))), tejidos: sinRepetir(v.tejidos, de("tejidos")), patrones: sinRepetir(v.patrones, de("patrones")) } }
+      : {}),
+  };
 }

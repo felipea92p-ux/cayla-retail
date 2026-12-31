@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  camposDeCostoAlCerrar,
   camposDeLoQueEntra,
   FALTA_EL_COSTO,
   FALTA_EL_PRECIO,
   faltaDelCosto,
   faltaDelPrecio,
   fraseDelPrecioDeHoy,
+  precioParaElMargen,
+  precioSinElDeHoy,
   precioYaEscritoAqui,
   quedoComoRegalo,
 } from "./costo-y-precio-al-recibir";
-import { DECISION_VACIA, leerConteosDelEnvio, type DecisionCierre, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
-import { agruparLineasDelCierre, filasDelCierre } from "./recepcion-grupos-reglas";
+import { type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
 
 const precio = (o: Partial<PrecioEditado> = {}): PrecioEditado => ({ valor: "", alcance: "sede", actual: { desde: 59.9, hasta: 59.9 }, ...o });
 
@@ -26,6 +26,33 @@ describe("sin costo y sin precio de venta no entra al stock (Felipe 2026-12-29)"
     expect(faltaDelCosto("440", true)).toBe("Confirma lo que pagaste.");
     expect(faltaDelCosto("26")).toBeNull();
     expect(faltaDelCosto("26,50")).toBeNull();
+  });
+
+  it("el margen se mide con lo escrito, con el de hoy o, si las tallas valen distinto y «quedan igual», con el más bajo (auditoría 2026-12-30)", () => {
+    const rango = { desde: 69.9, hasta: 82 };
+    // Lo escrito manda siempre.
+    expect(precioParaElMargen(75, rango, false)).toEqual({ precio: 75, esElMasBajo: false });
+    // Un solo precio de hoy: ese.
+    expect(precioParaElMargen(null, { desde: 59.9, hasta: 59.9 }, false)).toEqual({ precio: 59.9, esElMasBajo: false });
+    // Tallas a precios distintos que quedan igual: el más bajo, dicho.
+    expect(precioParaElMargen(null, rango, true)).toEqual({ precio: 69.9, esElMasBajo: true });
+    // Sin «Queda igual» el precio todavía falta: no hay qué medir. Tampoco sin precio de hoy.
+    expect(precioParaElMargen(null, rango, false)).toEqual({ precio: null, esElMasBajo: false });
+    expect(precioParaElMargen(null, null, true)).toEqual({ precio: null, esElMasBajo: false });
+    expect(precioParaElMargen(null, undefined, false)).toEqual({ precio: null, esElMasBajo: false });
+  });
+
+  it("un precio escrito antes de que llegue «el de hoy» espera: llevar en ese rato lo dejaba sin guardar (auditoría 2026-12-30)", () => {
+    // Todavía se lee (`actual` sin definir): con algo escrito, se espera.
+    expect(precioSinElDeHoy({ actual: undefined, valor: "82" }, "sede")).toBe(true);
+    expect(precioSinElDeHoy({ actual: undefined, valor: "82" }, "todas")).toBe(true);
+    // Nada escrito, o no hay fila todavía: no hay nada que perder.
+    expect(precioSinElDeHoy({ actual: undefined, valor: "  " }, "sede")).toBe(false);
+    expect(precioSinElDeHoy(undefined, "sede")).toBe(false);
+    // Ya llegó: con precio, sin precio (prenda nueva) o con el general cuando el de la sede no se pudo leer.
+    expect(precioSinElDeHoy({ actual: { desde: 59.9, hasta: 59.9 }, actualSede: { desde: 65, hasta: 65 }, valor: "82" }, "sede")).toBe(false);
+    expect(precioSinElDeHoy({ actual: null, actualSede: null, valor: "82" }, "sede")).toBe(false);
+    expect(precioSinElDeHoy({ actual: { desde: 59.9, hasta: 59.9 }, actualSede: undefined, valor: "82" }, "sede")).toBe(false);
   });
 
   it("el precio: vacío falta aunque la prenda tenga uno; escribirlo o «Queda igual» lo resuelven", () => {
@@ -73,7 +100,9 @@ describe("lo que se dice al lado de la caja del precio", () => {
   });
   it("si la tienda vende a otro precio que las demás, dice cuál es", () => {
     const e = precio({ actualSede: { desde: 69.9, hasta: 69.9 } });
-    expect(fraseDelPrecioDeHoy(e, "Trujillo", soles)).toEqual({ antes: "Hoy en Trujillo se vende a", monto: "69.90" });
+    expect(fraseDelPrecioDeHoy(e, "Tienda Trujillo", soles)).toEqual({ antes: "Hoy en Trujillo se vende a", monto: "69.90" });
+    const conSigno = (n: number) => `S/ ${n.toFixed(2)}`;
+    expect(fraseDelPrecioDeHoy(precio({ actual: { desde: 49.9, hasta: 59.9 } }), "Trujillo", conSigno)?.monto).toBe("S/ 49.90 a 59.90");
     expect(fraseDelPrecioDeHoy({ ...e, alcance: "todas" }, "Trujillo", soles)).toEqual({ antes: "Hoy se vende a", monto: "59.90" });
   });
 });
@@ -118,65 +147,5 @@ describe("el regalo cuyas tallas se detallan después del cierre entra a S/ 0", 
     const prenda = { productoId: "p", nombre: "Blusa Alba", costo: FALTA_EL_COSTO, precio: FALTA_EL_PRECIO };
     expect(camposDeLoQueEntra([prenda], true).map((c) => [c.nombre, c.hecho])).toEqual([["Precio de venta", false]]);
     expect(camposDeLoQueEntra([prenda]).map((c) => c.nombre)).toEqual(["Costo", "Precio de venta"]);
-  });
-});
-
-describe("al cerrar el envío, cada prenda que entra lleva su costo", () => {
-  const CAT = { id: "c1", nombre: "Blusas", prefijo: "BLU", familia: "ropa" };
-  const variante = (id: string, cantidad = 1) => ({ variante_id: id, cantidad, danadas: 0, solucion: null, talla: "M", color: "Negro", codigo: null });
-  const prenda = (id: string, variantes: unknown[] | null) => ({ producto_id: id, nombre: `Blusa ${id}`, codigo: null, cantidad: 2, variantes });
-  const extra = (posicion: number, prendas: unknown[], mas: Record<string, unknown> = {}): LineaParaContar => ({
-    clave: `extra:${posicion}`,
-    linea: null,
-    conteo:
-      leerConteosDelEnvio({
-        despacho_id: "d",
-        conteos: [{ despacho_id: "d", extra_posicion: posicion, contadas: 6, separado: { prendas, nuevas: [] }, costo_unitario: null, version: 1, en_stock: 0, sin_separar: 0, pendientes: [], categoria: CAT, ...mas }],
-      })?.conteos[0] ?? null,
-    categoria: CAT,
-    marca: null,
-    proveedor: null,
-    dijeron: null,
-  });
-  const campos = (l: LineaParaContar, o: { d?: Partial<DecisionCierre>; propios?: Record<string, string>; porTalla?: Record<string, number>; sinAviso?: boolean } = {}) =>
-    camposDeCostoAlCerrar(agruparLineasDelCierre([l]), {
-      decisionDe: () => ({ ...DECISION_VACIA, ...o.d }),
-      costosPrenda: o.propios ? { [l.clave]: o.propios } : {},
-      cambiosCosto: o.porTalla ?? {},
-      sinAviso: o.sinAviso ?? true,
-    }).map((c) => [c.id, c.hecho, c.pendiente]);
-
-  it("solo la que dice sus tallas: lo demás queda para después y dirá su costo cuando entre", () => {
-    const l = extra(1, [prenda("pa", [variante("v1")]), prenda("pb", null)]);
-    expect(campos(l)).toEqual([["costo-extra-1-pa", false, FALTA_EL_COSTO]]);
-    expect(campos(l, { propios: { pa: "26" } })).toEqual([["costo-extra-1-pa", true, ""]]);
-    expect(campos(l, { propios: { pa: "0" } })[0][2]).toMatch(/mayor que cero/);
-  });
-
-  it("vale el costo de su línea, y el de cada talla si es distinto", () => {
-    const l = extra(1, [prenda("pa", [variante("v1"), variante("v2")])]);
-    expect(campos(l, { d: { costo: "30" } })[0][1]).toBe(true);
-    expect(campos(l, { d: { costo: "30" }, propios: { pa: "" } })[0][1]).toBe(true);
-    expect(campos(l, { porTalla: { v1: 20 } })[0]).toEqual(["costo-extra-1-pa", false, FALTA_EL_COSTO]);
-    expect(campos(l, { porTalla: { v1: 20, v2: 22 } })[0][1]).toBe(true);
-  });
-
-  it("un regalo entra a S/ 0 y no lo pide", () => {
-    expect(campos(extra(1, [prenda("pa", [variante("v1")])]), { d: { sobranteCausa: "regalo" }, sinAviso: false })).toEqual([]);
-  });
-
-  it("con aviso, si falta el de la línea entera lo dice `camposDelCierre`: aquí no se repite", () => {
-    const l = extra(1, [prenda("pa", [variante("v1")])]);
-    expect(campos(l, { sinAviso: false })).toEqual([]);
-    expect(campos(l, { sinAviso: false, d: { costo: "0" } })[0][2]).toMatch(/mayor que cero/);
-    expect(campos(l, { sinAviso: false, d: { costo: "26" } })[0][1]).toBe(true);
-  });
-
-  it("una orden sin costo no queda plegada: ahí hay algo que escribir", () => {
-    const l = extra(1, [prenda("pa", [variante("v1")])]);
-    const deLaGuia = (costoUnitario: number | null) =>
-      ({ ...l, clave: "item:i1", dijeron: 6, linea: { id: "i1", enviado: 6, costoUnitario, descripcion: null } }) as unknown as LineaParaContar;
-    expect(filasDelCierre(agruparLineasDelCierre([deLaGuia(null)]), false, true).piden).toHaveLength(1);
-    expect(filasDelCierre(agruparLineasDelCierre([deLaGuia(26)]), false, true).piden).toHaveLength(0);
   });
 });

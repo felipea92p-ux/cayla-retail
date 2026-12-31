@@ -65,6 +65,17 @@ forma `caja` es hueso, igual que `CampoTexto caja`. Detalle: ADR-0209, actualiza
 (`[data-capa-flotante]`, fuera de la cascada). **Nunca la cuelgues suelta en la hoja:** la cascada la toma por contenido y
 la retrasa hasta 1 s (ADR-0211, «Actualización 2026-09-26 (b)»; lo vigila `lib/combos-fuera-de-la-cascada.test.ts`).
 
+## Ningún texto se corta (regla — ADR-0781, Felipe 2026-12-29)
+
+**Felipe, al ver un botón que decía «+ Color, 2 má»: «Hay que evitar este tipo de errores».** Ningún texto queda cortado, en ningún ancho entre 360 y
+1920 px: ni un botón que se encoge por debajo de lo que dice, ni el ejemplo de un campo que no cabe en su caja, ni un nombre que termina en «…».
+1. **Un nombre baja de línea** (`overflow-wrap: break-word`), nunca `truncate`: dos prendas que empiezan igual se confunden. Sin `hyphens: auto`: Safari parte
+   «antra-cita».
+2. **Lo que no cabe cambia de lugar, no de tamaño:** el buscador baja a su propia línea, la palabra de un botón pasa a su ícono con su nombre para el lector.
+3. **Se prueba con el texto más largo que puede venir** (el color, la marca y la prenda más largos), no con el del ejemplo.
+4. **Se mide:** `pnpm --filter web textos:cortados -- --puntos <rutas>` (`apps/web/textos/cortados.mjs`) recorre 8 anchos en local y sale con 1 si encuentra uno. Mira la
+   pantalla recién abierta: una hoja o un panel nuevo se abre y se mide aparte, con la misma `buscarCortados()`.
+
 ## Poco texto a la vista (regla — Felipe 2026-11-13)
 
 **Felipe: «hay demasiado texto, hay que evitar esto».** Nació de una opción que decía en tres frases lo que su nombre ya decía. Vale para toda

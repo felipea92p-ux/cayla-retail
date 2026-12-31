@@ -90,7 +90,7 @@ export function CorregirProveedor({
           </CampoGuiado>
           <CampoGuiado id="corregir-quien" guia={guia}>
             <p className="mb-1.5 text-sm font-semibold text-tinta">{guia.etiqueta("corregir-quien", "Quién lo corrige")}</p>
-            <ComboResponsable control={responsable} compacto />
+            <ComboResponsable control={responsable} compacto conTitulo />
           </CampoGuiado>
           {error && (
             <Aviso tono="error" titulo="No se pudo corregir">

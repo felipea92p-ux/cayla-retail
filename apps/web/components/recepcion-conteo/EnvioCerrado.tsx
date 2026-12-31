@@ -1,40 +1,68 @@
 "use client";
 
-import { usePrendasCreadas } from "@/components/recepcion-envio/usePrendasCreadas";
-import { productosDelEnvio } from "@/lib/recepcion-igual-que-anterior";
-import { LoQueEntro } from "./LoQueEntro";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowDownToLine, FileText, History, RotateCcw, Tag } from "lucide-react";
+import { Ayuda } from "@/components/Ayuda";
+import { usePrendasCreadas } from "@/components/recepcion-envio/usePrendasCreadas";
 import { avisar } from "@/components/ui/Avisos";
-import { AvisoRecibido } from "./AvisoRecibido";
-import { ArrowDownToLine, Layers, ListChecks, Sparkles } from "lucide-react";
 import { BotonImprimir } from "@/components/ui/BotonImprimir";
-import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
-import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { Boton, BotonEnlace } from "@/components/ui/campos";
-import { Chip } from "@/components/ui/Chip";
-import { diaYHoraLima } from "@/lib/fechas-lima";
+import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
+import { esperaOcupada, suscribirEspera } from "@/lib/espera-estado";
+import { hoyLima } from "@/lib/fechas-lima";
+import { diaLargo } from "@/lib/ingresos-reglas";
+import { deLasLineas, type ObservacionDeEnvio } from "@/lib/observaciones-envio-reglas";
+import {
+  categoriasDelCerrado,
+  conSigno,
+  conSuAyuda,
+  historialDelEnvio,
+  lineasDeLoQueEntro,
+  loQueNoCuadro,
+  porHacer,
+  prendasParaEtiquetar,
+  textoDelCerrado,
+  urlDeLasEtiquetas,
+  type FilaDelCerrado,
+} from "@/lib/recepcion-cerrado-reglas";
+import { cifrasDeLaCaja } from "@/lib/recepcion-cierre-reglas";
+import { leerObservacionesDelEnvio, leerSalidasDelEnvio } from "@/lib/recepcion-conteo-acciones";
+import { paraDespues, proveedoresDeLasLineas, textoNoSeReabre, type ConteosDelEnvio, type LineaParaContar, type ParaDespues } from "@/lib/recepcion-conteo-reglas";
+import { buenasDeRecibidos, despuesDeRecibirEnvio, TEXTO_LO_RECIBIO_QUIEN_COMPRO, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
+import { productosDelEnvio } from "@/lib/recepcion-igual-que-anterior";
+import { claveEnElStock } from "@/lib/recepcion-lista-reglas";
+import { tituloDicho } from "@/lib/recepcion-mesa-reglas";
+import { yaEnStockDelEnvio } from "@/lib/recepcion-modelos-reglas";
+import { ultimaSalidaDe, urlBajarDeLaTanda, urlEtiquetasDeLaTanda, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import type { ControlResponsable } from "@/lib/useResponsable";
-import { buenasDeRecibidos, CAUSAS_FALTANTE, CAUSAS_SOBRANTE, VALOR_OTRO, despuesDeRecibirEnvio, textoCausa, type CatalogoParaRecibir, type DetalleEnvio, type PrendaRecepcion } from "@/lib/recepcion-envio-reglas";
-import { unirConY } from "@/lib/precio-sede-reglas";
-import { BOTON_DE_PENDIENTE, cifrasDelEnvio, lineaDelAviso, loQueEntroPorPrenda, noCuadroAgrupado, paraDespues, urlEtiquetasDeLoQueEntro, proveedoresDeLasLineas, textoNoSeReabre, veredictoDelCerrado, type ConteosDelEnvio, type LineaParaContar, type ParaDespues } from "@/lib/recepcion-conteo-reglas";
 import { HacerAhora } from "./HacerAhora";
-import { Lacre } from "./Lacre";
-import { Odometro } from "./Odometro";
+import { LoQueAnotoCompras } from "./LoQueAnotoCompras";
+import { CabeceraDeLaMesa, type CaraDeLaMesa } from "./mesa/CabeceraDeLaMesa";
+import { ElegirEtiquetas, type PrendaParaEtiquetar } from "./mesa/ElegirEtiquetas";
+import { EnElStock } from "./mesa/EnElStock";
+import { HistorialDelEnvio } from "./mesa/HistorialDelEnvio";
+import { ListaDelCerrado, type EnElStockDelCerrado } from "./mesa/ListaDelCerrado";
+import { Filas } from "./mesa/PartesDeLaLista";
+import { QuienRecibe } from "./mesa/QuienRecibe";
+import { Tela } from "./mesa/Tela";
+import { Terminado } from "./mesa/TodoEnElStock";
+import { useAltoDeLaMesa } from "./mesa/useAltoDeLaMesa";
+import { ObservacionesAnotadas } from "./ObservacionesDeLinea";
+import { PapelesDeLaCompra } from "./PapelesDeLaCompra";
 import { ReabrirEnvio } from "./ReabrirEnvio";
+import { usePedirFotos, type FotosPorPrenda } from "./usePedirFotos";
 
-// El envío cerrado (ADR-0393): lo contado ya es oficial. Liviano desde el 2026-11-16 (Felipe: «hay tanta información que ver»): la tarjeta del lacre dice
-// cómo llegó en una línea, lo que no cuadró (agrupado por respuesta, con su nota) y lo que queda para después con su «Hacer ahora» (decisión 3: lo hace
-// cualquiera que tenga Recibir), y lo que sigue: imprimir y bajar al piso. «Reabrir» (decisión 5) va en «Más»; el rastro de cierres, en su hoja. Al cerrar
-// en esta pantalla, el aviso «ENV-… recibido» deja elegir qué hacer (`AvisoRecibido`).
+// El envío cerrado, en la misma mesa donde se contó (ADR-0781, `vCerrado` de la maqueta): a la izquierda, lo que quedó por terminar, lo que entró y lo que no
+// llegó; a la derecha, el sello, lo que sigue (imprimir y bajar al piso) y lo que no cuadró. Lo que quedó pendiente lo termina cualquiera que tenga Recibir
+// (ADR-0393, decisión 3). Aquí no se anota nada nuevo: la base lo rechaza en un envío cerrado, y para eso se reabre.
 
-/** Qué pasa después con lo que no cuadró (la misma ayuda que se lee al elegir la causa). «Otro» de más no tiene una; «Otro» de menos lo asume CAYLA (2026-11-16). */
-function consecuencia(causa: string, tipo: "faltante" | "sobrante"): string | null {
-  if (causa === VALOR_OTRO) return tipo === "faltante" ? "Lo asume CAYLA" : null;
-  return [...CAUSAS_FALTANTE, ...CAUSAS_SOBRANTE].find((c) => c.valor === causa)?.ayuda.replace(/\.$/, "") ?? null;
-}
+type Hoja = { que: "reabrir" | "historial" | "papeles" } | { que: "etiquetas"; de: string; prendas: readonly PrendaParaEtiquetar[] } | { que: "compras"; fila: FilaDelCerrado; lineas: readonly LineaParaContar[] };
 
 export function EnvioCerrado({
+  cabecera,
+  papeles,
+  alSubirFoto,
   detalle,
   lineas,
   conteos,
@@ -50,6 +78,9 @@ export function EnvioCerrado({
   onReabierto,
   recienCerrado = false,
 }: {
+  cabecera: { fecha: string | null; datos: readonly string[]; acciones: ItemMenu[] };
+  papeles: ComponentProps<typeof PapelesDeLaCompra>["papeles"];
+  alSubirFoto?: ComponentProps<typeof PapelesDeLaCompra>["alSubirFoto"];
   detalle: DetalleEnvio;
   lineas: readonly LineaParaContar[];
   conteos: ConteosDelEnvio | null;
@@ -66,9 +97,41 @@ export function EnvioCerrado({
   onPrendaVista: (p: PrendaRecepcion) => void;
   onCambio: () => void;
   onReabierto: () => void;
-  /** Se acaba de cerrar en esta pantalla: se abre el aviso «ENV-… recibido» (Felipe 2026-11-16). Al volver a entrar a un envío ya cerrado, no. */
+  /** Se acaba de cerrar en esta pantalla: quien usa lector o teclado sigue desde «Envío cerrado». */
   recienCerrado?: boolean;
 }) {
+  const router = useRouter();
+  const mesa = useAltoDeLaMesa();
+  const [cara, setCara] = useState<CaraDeLaMesa>("contar");
+  const [viendo, setViendo] = useState<string | null>(null);
+  const [hoja, setHoja] = useState<Hoja | null>(null);
+  const [fotos, setFotos] = useState<FotosPorPrenda>(new Map());
+  const [salidas, setSalidas] = useState<readonly SalidaDelEnvio[]>([]);
+  const [observaciones, setObservaciones] = useState<readonly ObservacionDeEnvio[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    void leerSalidasDelEnvio(detalle.id).then((s) => vivo && setSalidas(s));
+    void leerObservacionesDelEnvio(detalle.id).then((o) => vivo && setObservaciones(o.observaciones));
+    return () => {
+      vivo = false;
+    };
+  }, [detalle.id]);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // Mientras el loader está a la vista nada toma el foco: se espera a que se vaya.
+  useEffect(() => {
+    if (!recienCerrado) return;
+    const enfocar = () => {
+      if (esperaOcupada()) return false;
+      if (document.activeElement === document.body) titulo.current?.focus({ preventScroll: true });
+      return true;
+    };
+    if (enfocar()) return;
+    const dejar = suscribirEspera(() => {
+      if (enfocar()) dejar();
+    });
+    return dejar;
+  }, [recienCerrado]);
+
   const [haciendo, setHaciendo] = useState<ParaDespues | null>(null);
   // «Igual que la anterior» también en «Crear ahora» (innovar `recibir-crear-prenda#1`): las prendas del envío creadas al recibirlo.
   const creadas = usePrendasCreadas(productosDelEnvio(lineas), detalle.abiertoEn);
@@ -76,177 +139,203 @@ export function EnvioCerrado({
   // En una línea del aviso el modelo no cambia de línea: cambia la línea misma, así que también se sigue cuando su categoría o su marca ya no son las de antes (`huellaAntes`).
   const [seguir, setSeguir] = useState<{ pendienteId: string; lineaAntes: string; huellaAntes: string; crear: boolean } | null>(null);
   const [creando, setCreando] = useState(false);
-  const [reabriendo, setReabriendo] = useState(false);
-  const cifras = cifrasDelEnvio(lineas);
-  const lista = paraDespues(lineas);
   const huellaDe = (clave: string) => {
     const l = lineas.find((x) => x.clave === clave);
     return `${l?.categoria?.id ?? ""}|${l?.marca?.id ?? ""}`;
   };
   const movido = seguir
-    ? lista.find((p) => p.tipo !== "separar" && p.pendiente.id === seguir.pendienteId && (p.linea !== seguir.lineaAntes || huellaDe(p.linea) !== seguir.huellaAntes))
+    ? paraDespues(lineas).find((p) => p.tipo !== "separar" && p.pendiente.id === seguir.pendienteId && (p.linea !== seguir.lineaAntes || huellaDe(p.linea) !== seguir.huellaAntes))
     : undefined;
   if (seguir && movido) {
     setSeguir(null);
     setCreando(seguir.crear);
     setHaciendo(movido);
   }
-  // Qué dice el envío sobre el stock: listas para etiquetar o, si nada entró, por qué y qué lo resuelve (formidable 2026-10-13, cambio 1).
-  const veredicto = veredictoDelCerrado(lineas, lista);
+
+  // Lo que entró, lo que falta terminar y lo que no cuadró.
+  const categorias = categoriasDelCerrado(lineas);
+  const categoriaDe = (nombre: string | null) => categorias.find((c) => c.categoria.nombre === nombre)?.categoria ?? catalogo?.categorias.find((c) => c.nombre === nombre) ?? null;
   const buenas = buenasDeRecibidos(detalle.recibidos);
-  const bajar = despuesDeRecibirEnvio({ lotes, envioId: detalle.id, buenas, unidades: cifras.enStock, unidadesBuenas: buenas.reduce((a, b) => a + b.cantidad, 0), veExistencias }).find(
-    (a) => a.clave === "bajar",
-  );
-  const noCuadro = noCuadroAgrupado(detalle.diferencias ?? [], lineas);
-  const router = useRouter();
-  const [aviso, setAviso] = useState(recienCerrado);
-  const sumaDe = (tipo: "faltante" | "sobrante") => noCuadro.filter((g) => g.tipo === tipo).reduce((a, g) => a + g.cantidad, 0);
-  const sobran = sumaDe("sobrante");
-  const faltan = sumaDe("faltante");
-  const lineaAviso = lineaDelAviso({ alAlmacen: cifras.enStock, paraDespues: cifras.porDetallar, sobran, faltan, conGuia: cifras.dijeron != null });
-  const queEntro = loQueEntroPorPrenda(detalle.recibidos);
-  // De cuáles imprimir: todo lo que entró, salvo lo que se saque con «Más → Elegir de cuáles imprimir». Un solo botón de imprimir, arriba.
-  const [elegir, setElegir] = useState(false);
-  const [fuera, setFuera] = useState<ReadonlySet<string>>(new Set());
-  const imprimirTodo = urlEtiquetasDeLoQueEntro(detalle.id, queEntro, new Set(queEntro.flatMap((p) => p.combinaciones.map((c) => c.varianteId)).filter((id) => !fuera.has(id))));
-  const cuando = detalle.cerradoEn ? diaYHoraLima(detalle.cerradoEn) : null;
-  const reabrir = conteos?.reabrir ?? null;
-  // La insignia: lo que no cuadró manda; si no, lo que quedó para después; con guía y todo en orden, «Completo». Sin guía no hay con qué compararse.
-  const insignia = noCuadro.length > 0 ? { tono: "ambar" as const, texto: "Con diferencias" } : lista.length > 0 ? { tono: "ambar" as const, texto: "Con pendientes" } : cifras.dijeron != null ? { tono: "verde" as const, texto: "Completo" } : null;
-  const mas: ItemMenu[] = [
-    ...(queEntro.length > 0 && !elegir
-      ? [
-          {
-            clave: "elegir",
-            etiqueta: "Elegir de cuáles imprimir",
-            onSelect: () => {
-              setElegir(true);
-              requestAnimationFrame(() => document.getElementById("rc-que-entro")?.scrollIntoView({ block: "start", behavior: "smooth" }));
-            },
-          },
-        ]
-      : []),
-    { clave: "reabrir", etiqueta: "Reabrir el conteo", onSelect: () => setReabriendo(true), motivo: reabrir?.sePuede === false ? textoNoSeReabre(reabrir.porQueNo) : undefined },
+  const yaEntro: EnElStockDelCerrado[] = yaEnStockDelEnvio(detalle.recibidos).map((y) => {
+    const salida = ultimaSalidaDe(salidas, y.prenda);
+    const suyas = new Set(y.lineas.map((l) => l.varianteId));
+    const alPiso = buenas.filter((b) => suyas.has(b.varianteId) && b.cantidad > 0);
+    return {
+      ...y,
+      salida,
+      entro: salida?.creadoEn || null,
+      etiquetas: y.lineas.length > 0 ? urlEtiquetasDeLaTanda(y.lineas, detalle.id) : null,
+      bajar: veExistencias && alPiso.length > 0 ? urlBajarDeLaTanda(alPiso, detalle.id) : null,
+      deLineas: lineasDeLoQueEntro(detalle.recibidos, lineas, y),
+    };
+  });
+  const cifras = cifrasDeLaCaja(yaEntro);
+  const porTerminar = porHacer(lineas);
+  const faltan = porTerminar.reduce((a, p) => a + p.cantidad, 0);
+  const noCuadro = loQueNoCuadro(detalle.diferencias, lineas, (nombre) => yaEntro.find((y) => y.prenda === nombre)?.productoId ?? null);
+  const conAyuda = conSuAyuda(noCuadro);
+  const danadas = yaEntro.filter((y) => y.danadas > 0);
+  const mirada = viendo ? (yaEntro.find((y) => claveEnElStock(y) === viendo) ?? null) : null;
+  const conFoto = [...new Set([...yaEntro, ...porTerminar, ...noCuadro].flatMap((f) => (f.productoId ? [f.productoId] : [])))].sort().join(",");
+  usePedirFotos(conFoto, setFotos);
+  const fotoDe = (id: string | null) => (id ? (fotos.get(id) ?? null) : null);
+
+  // Lo que sigue: las etiquetas y el piso.
+  const paraEtiquetar: PrendaParaEtiquetar[] = prendasParaEtiquetar(detalle.recibidos, yaEntro, categoriaDe);
+  const imprimir = urlDeLasEtiquetas(detalle.id, paraEtiquetar);
+  const bajar = despuesDeRecibirEnvio({ lotes, envioId: detalle.id, buenas, unidades: cifras.prendas, unidadesBuenas: buenas.reduce((a, b) => a + b.cantidad, 0), veExistencias }).find((a) => a.clave === "bajar");
+  const cual = tituloDicho(cabecera.fecha, hoyLima(), (f) => diaLargo(f, hoyLima()));
+  const elegirEtiquetas = () => setHoja({ que: "etiquetas", de: cual, prendas: paraEtiquetar });
+  const elegirLasDe = (y: EnElStockDelCerrado) => setHoja({ que: "etiquetas", de: y.prenda, prendas: paraEtiquetar.filter((p) => p.nombre === y.prenda) });
+  const noSeReabre = conteos?.reabrir?.sePuede === false ? textoNoSeReabre(conteos.reabrir.porQueNo) : null;
+  const reabrir = () => (noSeReabre ? avisar.aviso("Este envío ya no se reabre", { detalle: noSeReabre }) : setHoja({ que: "reabrir" }));
+
+  const irA = (c: CaraDeLaMesa) => {
+    setCara(c);
+    if (mesa.current && mesa.current.getBoundingClientRect().top < 0) mesa.current.scrollIntoView({ block: "start" });
+  };
+  const ver = (clave: string) => {
+    setViendo((v) => (v === clave ? null : clave));
+    irA("contar");
+  };
+  const icono = (Icono: typeof Tag) => <Icono aria-hidden className="h-4 w-4" />;
+  const acciones: ItemMenu[] = [
+    ...(papeles.length > 0 ? [{ clave: "papeles", etiqueta: "Papeles de la compra", guia: "recepcion.papeles", icono: icono(FileText), onSelect: () => setHoja({ que: "papeles" }) }] : []),
+    ...(imprimir ? [{ clave: "etiquetas", etiqueta: "Elegir etiquetas", icono: icono(Tag), onSelect: elegirEtiquetas }] : []),
+    ...(bajar ? [{ clave: "bajar", etiqueta: "Bajar al piso", icono: icono(ArrowDownToLine), onSelect: () => router.push(bajar.href) }] : []),
+    { clave: "historial", etiqueta: "Historial", icono: icono(History), onSelect: () => setHoja({ que: "historial" }) },
+    ...cabecera.acciones,
+    { clave: "reabrir", etiqueta: "Reabrir", icono: icono(RotateCcw), onSelect: reabrir, motivo: noSeReabre ?? undefined },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Lo recibido, liviano (Felipe 2026-11-16: «hay tanta información que ver»; maqueta `docs/maquetas/recibir-cierre-recibo-2026-11/`, «A · Lo recibido,
-          liviano»): la tarjeta del lacre dice cómo llegó en una línea, lo que no cuadró y lo que queda para después en una fila cada uno, y lo que sigue
-          (imprimir, bajar al piso). Reabrir va en «Más»; lo que entró, plegado abajo. Antes eran seis bloques: cuatro cifras, la lista de casillas,
-          «Para después», «Lo que no cuadró», «¿Encontraste algo más?» y dos botones más. */}
-      <section data-guia="recepcion.cerrado" className="rc-lacre" aria-label="Envío cerrado">
-        <Lacre />
-        <p className="label-cayla pr-24 text-xs text-taupe">
-          Envío cerrado{cuando ? ` · ${cuando.dia} ${cuando.hora}` : ""}
-          {detalle.cerradoPor ? ` · ${detalle.cerradoPor}` : ""}
+    <div className="rc-conteo">
+      <CabeceraDeLaMesa
+        fecha={cabecera.fecha}
+        datos={cabecera.datos}
+        enStock={cifras.prendas - cifras.danadas}
+        total={cifras.prendas - cifras.danadas + faltan}
+        falta={faltan}
+        onFalta={porTerminar[0] ? () => setHaciendo(porTerminar[0].pendiente) : undefined}
+        cara={cara}
+        onCara={(c) => {
+          if (c === "contar") setViendo(null);
+          irA(c);
+        }}
+        primera="Resumen"
+        quien={<QuienRecibe control={responsable} />}
+        acciones={<MenuAcciones etiqueta="Más acciones de este envío" guia="recepcion.cancelar" redondo items={acciones} />}
+      />
+      {detalle.recibioQuienCompro && (
+        <p className="nota-cayla text-sm">
+          <b className="text-tinta">{TEXTO_LO_RECIBIO_QUIEN_COMPRO}</b>
+          <Ayuda titulo="Lo recibió quien lo compró">La misma persona hizo la compra y cerró el envío, así que nadie más contó esta mercadería. Solo un Admin puede hacerlo.</Ayuda>
         </p>
-        <h2 className="flex flex-wrap items-center gap-x-3.5 gap-y-1 pr-24 font-display text-[34px] leading-tight text-tinta">
-          {detalle.numero} recibido
-          {insignia && <Chip tono={insignia.tono}>{insignia.texto}</Chip>}
-        </h2>
-        <p className="rc-cerrado-cifras">
-          {cifras.dijeron != null && (
-            <span>
-              <b><Odometro valor={cifras.dijeron} entra /></b>
-              esperadas
-            </span>
-          )}
-          <span>
-            <b><Odometro valor={cifras.contadas} entra /></b>
-            {cifras.contadas === 1 ? "llegó" : "llegaron"}
-          </span>
-          {sobran > 0 && (
-            <span>
-              <b data-tono="ambar">+<Odometro valor={sobran} entra /></b>
-              de más
-            </span>
-          )}
-          {faltan > 0 && (
-            <span>
-              <b data-tono="ambar">−<Odometro valor={faltan} entra /></b>
-              {faltan === 1 ? "falta" : "faltan"}
-            </span>
-          )}
-        </p>
-        {cifras.enStock === 0 && <p className="text-sm text-taupe">{veredicto.texto}</p>}
-        {(noCuadro.length > 0 || lista.length > 0) && (
-          <ul className="space-y-2" aria-label="Lo que no cuadró y lo que queda para después" data-guia={lista.length > 0 ? "recepcion.para-despues" : undefined}>
-            {noCuadro.map((g, i) => (
-              <li key={`nc-${i}`} className="rc-cerrado-fila">
-                <b className="rc-cerrado-cifra" data-tono="ambar">
-                  {g.tipo === "faltante" ? "−" : "+"}
-                  {g.cantidad.toLocaleString("es-PE")}
-                </b>
-                <span className="min-w-0 flex-1 text-sm text-tinta">
-                  <b className="font-semibold">{unirConY(g.que)}</b>
-                  {g.causa ? ` · ${textoCausa(g.causa)}` : ""}
-                  {g.nota ? <i> · «{g.nota}»</i> : null}
-                  {g.causa && consecuencia(g.causa, g.tipo) ? <span className="block text-taupe">{consecuencia(g.causa, g.tipo)}</span> : null}
-                </span>
-              </li>
-            ))}
-            {lista.map((p, i) => (
-              <li key={`${p.tipo}-${p.linea}-${i}`} className="rc-cerrado-fila" data-tipo={p.tipo}>
-                <span aria-hidden className="rc-cat-ic" data-tamano="chico">
-                  {p.tipo === "separar" ? <Layers className="h-4 w-4" /> : p.tipo === "detalle" ? <ListChecks className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-                </span>
-                <span className="min-w-0 flex-1 text-sm">
-                  <b className="block font-semibold text-tinta">{p.titulo}</b>
-                  <span className="block text-taupe">{p.sub}</span>
-                </span>
-                <Boton type="button" peso="fantasma" onClick={() => setHaciendo(p)}>
-                  {BOTON_DE_PENDIENTE[p.tipo]}
-                </Boton>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div data-guia="recepcion.despues" className="flex flex-wrap items-center gap-2.5">
-          {imprimirTodo ? (
-            <BotonImprimir href={imprimirTodo.href} peso="primario">
-              {`Imprimir ${imprimirTodo.etiquetas.toLocaleString("es-PE")} ${imprimirTodo.etiquetas === 1 ? "etiqueta" : "etiquetas"}`}
-            </BotonImprimir>
-          ) : queEntro.length > 0 ? (
-            <p className="text-sm text-taupe">Marca de qué prendas quieres la etiqueta.</p>
-          ) : veredicto.accion && lista.length > 0 ? (
-            <Boton type="button" peso="primario" onClick={() => setHaciendo(lista[0])}>
-              {veredicto.accion}
-            </Boton>
-          ) : null}
-          {bajar && (
-            <BotonEnlace href={bajar.href} peso="fantasma">
-              <span className="inline-flex items-center gap-2">
-                <ArrowDownToLine aria-hidden className="h-4 w-4" />
-                {bajar.texto}
-              </span>
-            </BotonEnlace>
-          )}
-          <MenuAcciones etiqueta="Más acciones del envío" texto="Más" items={mas} guia="recepcion.reabrir" />
-        </div>
-      </section>
-
-      {queEntro.length > 0 && (
-        <section id="rc-que-entro" className="card-cayla scroll-mt-28 space-y-3 p-4 sm:p-5" aria-label="Qué entró">
-          <TituloSeccion cuenta={queEntro.length}>Qué entró</TituloSeccion>
-          <LoQueEntro
-            prendas={queEntro}
-            elegir={elegir}
-            fuera={fuera}
-            onCambiar={(ids, imprimir) =>
-              setFuera((f) => {
-                const n = new Set(f);
-                for (const id of ids) {
-                  if (imprimir) n.delete(id);
-                  else n.add(id);
-                }
-                return n;
-              })
-            }
-            onListo={() => setElegir(false)}
-          />
-        </section>
       )}
+
+      <div ref={mesa} className="rc-mesa rm-mesa" data-cara={cara}>
+        <ListaDelCerrado
+          porTerminar={porTerminar}
+          enStock={yaEntro}
+          noLlegaron={noCuadro.filter((f) => f.nadaLlego)}
+          categorias={categorias}
+          fotos={fotos}
+          viendo={mirada ? viendo : null}
+          veExistencias={veExistencias}
+          onHacer={(p) => setHaciendo(p.pendiente)}
+          onVer={ver}
+          onEtiquetas={elegirLasDe}
+          onCompras={(fila, suyas) => setHoja({ que: "compras", fila, lineas: suyas })}
+        />
+
+        <section className="rc-panel rc-placa" data-guia="recepcion.cerrado" aria-label={mirada ? "Lo que entró de esta prenda" : "Envío cerrado"}>
+          {mirada ? (
+            <EnElStock
+              key={claveEnElStock(mirada)}
+              y={mirada}
+              foto={fotoDe(mirada.productoId)}
+              categoria={categoriaDe(mirada.categoria)}
+              coloresCatalogo={catalogo?.colores ?? []}
+              notas={<ObservacionesAnotadas observaciones={deLasLineas(observaciones, mirada.deLineas.flatMap((l) => (l.linea ? [l.linea.id] : [])))} />}
+              veExistencias={veExistencias}
+              onEtiquetas={mirada.etiquetas ? () => elegirLasDe(mirada) : undefined}
+              onVolver={() => setViendo(null)}
+            />
+          ) : (
+            <>
+              <div className="rm-cuerpo scroll-cayla">
+                <Terminado arriba titulo="Envío cerrado" refTitulo={titulo} dice={textoDelCerrado(cifras, faltan)} guia="recepcion.despues">
+                  {imprimir ? (
+                    <BotonImprimir href={imprimir.href} peso="primario" className="rz-grande">
+                      {`Imprimir ${imprimir.etiquetas.toLocaleString("es-PE")} ${imprimir.etiquetas === 1 ? "etiqueta" : "etiquetas"}`}
+                    </BotonImprimir>
+                  ) : porTerminar[0] ? (
+                    <Boton type="button" peso="primario" className="rz-grande" onClick={() => setHaciendo(porTerminar[0].pendiente)}>
+                      Terminar lo que falta
+                    </Boton>
+                  ) : null}
+                  {bajar && (
+                    <BotonEnlace href={bajar.href} peso="fantasma" className="rz-grande">
+                      <span className="inline-flex items-center gap-2">
+                        <ArrowDownToLine aria-hidden className="h-4 w-4 shrink-0" />
+                        Bajar al piso
+                      </span>
+                    </BotonEnlace>
+                  )}
+                </Terminado>
+                {noCuadro.length + danadas.length + porTerminar.length > 0 && (
+                  <div className="rz-pendientes">
+                    <Filas
+                      filas={[
+                        ...noCuadro.map((f) => ({ clave: f.clave, foto: fotoDe(f.productoId), categoria: f.categoria, hueca: !f.productoId, nombre: f.nombre, dice: f.causa, ayuda: conAyuda.has(f.clave) ? f.despues : null, cifra: conSigno(f), hacer: null })),
+                        ...danadas.map((y) => ({ clave: `danada:${claveEnElStock(y)}`, foto: fotoDe(y.productoId), categoria: categoriaDe(y.categoria), hueca: false, nombre: y.prenda, dice: "Aparte del stock", ayuda: null, cifra: y.danadas === 1 ? "1 dañada" : `${y.danadas.toLocaleString("es-PE")} dañadas`, hacer: null })),
+                        ...porTerminar.map((p) => ({ clave: p.clave, foto: fotoDe(p.productoId), categoria: p.categoria, hueca: !p.productoId, nombre: p.nombre, dice: p.falta, ayuda: null, cifra: null, hacer: p.pendiente })),
+                      ]}
+                      fila={(f) => (
+                        <li key={f.clave} className="rz-reng">
+                          <Tela foto={f.foto} categoria={f.categoria} ancho={36} hueca={f.hueca} />
+                          <span className="rz-que">
+                            {f.nombre}
+                            <small>
+                              <span>
+                                {f.dice}
+                                {f.ayuda && <Ayuda titulo={f.dice}>{f.ayuda}</Ayuda>}
+                              </span>
+                            </small>
+                          </span>
+                          {f.cifra && (
+                            <b className="rz-n" data-difiere={f.clave.startsWith("danada:") ? undefined : ""}>
+                              {f.cifra}
+                            </b>
+                          )}
+                          {f.hacer && (
+                            <Boton type="button" peso="fantasma" data-guia="recepcion.para-despues" aria-label={`Hacer ahora: ${f.nombre}. ${f.dice}`} onClick={() => setHaciendo(f.hacer)}>
+                              Hacer ahora
+                            </Boton>
+                          )}
+                        </li>
+                      )}
+                    />
+                  </div>
+                )}
+              </div>
+              <footer className="rl-ver-pie">
+                {imprimir && (
+                  <Boton type="button" peso="discreto" data-guia="recepcion.abrir-etiquetas" onClick={elegirEtiquetas}>
+                    Elegir etiquetas
+                  </Boton>
+                )}
+                <Boton type="button" peso="discreto" className="rl-corregir" data-guia="recepcion.reabrir" onClick={reabrir}>
+                  <span className="inline-flex items-center gap-2">
+                    <RotateCcw aria-hidden className="h-4 w-4 shrink-0" />
+                    Reabrir
+                  </span>
+                </Boton>
+              </footer>
+            </>
+          )}
+        </section>
+      </div>
 
       {haciendo && (
         <HacerAhora
@@ -275,7 +364,7 @@ export function EnvioCerrado({
             setHaciendo(null);
             onCambio();
           }}
-          // La prenda de un «crear» ya existe aunque no se hayan metido sus tallas: «Para después» se relee para decirlo.
+          // La prenda de un «crear» ya existe aunque no se hayan metido sus tallas: se relee para decirlo.
           onCerrar={(huboCambio) => {
             setCreando(false);
             setHaciendo(null);
@@ -283,32 +372,21 @@ export function EnvioCerrado({
           }}
         />
       )}
-
-      {aviso && (
-        <AvisoRecibido
-          numero={detalle.numero}
-          linea={lineaAviso}
-          imprimir={imprimirTodo}
-          onVer={() => setAviso(false)}
-          onVolver={() => {
-            setAviso(false);
-            router.push("/recibir");
-            // En la lista, un aviso de 7 s con «Ver» por si quería volver a lo recibido (ADR-0146: con acción, 7 s como mínimo).
-            avisar.exito(`${detalle.numero} recibido`, { detalle: lineaAviso, accion: { texto: "Ver", onClick: () => router.push(`/recibir/envio/${detalle.id}`) }, duracion: 7000 });
-          }}
-        />
+      {hoja?.que === "etiquetas" && <ElegirEtiquetas envioId={detalle.id} de={hoja.de} prendas={hoja.prendas} fotos={fotos} onCerrar={() => setHoja(null)} />}
+      {hoja?.que === "historial" && <HistorialDelEnvio de={cual} hechos={historialDelEnvio({ detalle, salidas, cierres: conteos?.cierres ?? [], observaciones })} onCerrar={() => setHoja(null)} />}
+      {hoja?.que === "papeles" && <PapelesDeLaCompra papeles={papeles} alSubirFoto={alSubirFoto} onCerrar={() => setHoja(null)} />}
+      {hoja?.que === "compras" && (
+        <LoQueAnotoCompras nombre={hoja.fila.nombre} foto={fotoDe(hoja.fila.productoId)} categoria={hoja.fila.categoria} lineas={hoja.lineas.flatMap((l) => (l.linea ? [l.linea] : []))} onCerrar={() => setHoja(null)} />
       )}
-
-      {reabriendo && (
+      {hoja?.que === "reabrir" && (
         <ReabrirEnvio
-          cierres={conteos?.cierres ?? []}
           detalle={detalle}
           responsable={responsable}
           onReabierto={() => {
-            setReabriendo(false);
+            setHoja(null);
             onReabierto();
           }}
-          onCerrar={() => setReabriendo(false)}
+          onCerrar={() => setHoja(null)}
         />
       )}
     </div>

@@ -4,7 +4,6 @@ import {
   elegirCosto,
   MARGEN_MINIMO,
   pideRevisarAlRecibir,
-  precioUnicoAlCerrar,
   reintentarSirve,
   textoRevisarAlRecibir,
   pisoDePrecio,
@@ -168,17 +167,5 @@ describe("al recibir una prenda que ya existe: ¿conviene mirar su precio?", () 
   it("la línea dice el motivo, sin repetir el margen (lo dice la línea viva)", () => {
     expect(textoRevisarAlRecibir({ margen: 24.9, motivo: "margen_bajo" })).toBe("Revisa el precio.");
     expect(textoRevisarAlRecibir({ margen: 40, motivo: "costo_cambio" })).toBe("Cambió el costo: revisa el precio.");
-  });
-});
-
-describe("precioUnicoAlCerrar", () => {
-  it("uno solo en todas las tallas (lo escrito manda sobre el de hoy)", () => {
-    expect(precioUnicoAlCerrar([{ varianteId: "a", precioSede: 59.9 }, { varianteId: "b", precioSede: 59.9 }], {})).toBe(59.9);
-    expect(precioUnicoAlCerrar([{ varianteId: "a", precioSede: 59.9 }, { varianteId: "b", precioSede: 49.9 }], { b: { valor: 59.9 } })).toBe(59.9);
-  });
-  it("distintos por talla, o sin leer todavía: no hay uno solo", () => {
-    expect(precioUnicoAlCerrar([{ varianteId: "a", precioSede: 59.9 }, { varianteId: "b", precioSede: 69.9 }], {})).toBeNull();
-    expect(precioUnicoAlCerrar([{ varianteId: "a", precioSede: null }], {})).toBeNull();
-    expect(precioUnicoAlCerrar([], {})).toBeNull();
   });
 });

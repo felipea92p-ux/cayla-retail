@@ -1,0 +1,146 @@
+/* =====================================================================
+   LA PORTADA DE RECIBIR (ADR-0781, Felipe 2026-12-29: «Ojo que no está igual»; maqueta docs/maquetas/recibir-tres-toques-2026-12).
+
+   Las medidas son las de la maqueta aprobada: dos placas (lo que sigue y lo que solo falta cerrar) y, debajo, UNA tarjeta con las pestañas, el
+   buscador, los filtros y los envíos. Sin cabecera de columnas: cada fila se lee sola (fotos, marcas, fecha, cuánto falta, qué hacer). El segmento,
+   el buscador, la píldora de filtros, la barra de avance y los botones son los del ERP; aquí solo se les da su medida en esta tarjeta.
+
+   Solo recetas de recetas.css y tokens (el oscuro llega solo, salvo la tela de las fotos). Decide por el ancho de la pantalla de adentro, no de
+   la ventana: con el menú abierto o plegado la portada es otra.
+   ===================================================================== */
+
+.rp { container: rp / inline-size; display: grid; gap: 18px; min-width: 0; }
+
+/* La tela: una foto de catálogo viene sobre blanco. Multiplicada sobre un crudo claro, la prenda queda apoyada en la tarjeta y no en un recorte
+   blanco. En oscuro la tela sigue siendo clara: es el fondo de una foto, no una superficie. */
+.rp { --rp-tela: color-mix(in srgb, var(--color-sand) 52%, var(--color-vidrio)); }
+:root[data-tema="oscuro"] .rp { --rp-tela: color-mix(in srgb, var(--color-tinta) 93%, var(--color-papel)); }
+.rp-tela { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 4 / 5; border-radius: var(--radius-lg); background: var(--rp-tela); isolation: isolate; }
+.rp-tela > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+.rp-tela[data-falta]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--color-avance-medio); }
+/* Contada sin decir cuál es: su categoría en tinta sobre la misma tela, sin el color de ninguna prenda. */
+.rp-tela[data-sin-decir] > [data-color-dato] { border-radius: 0; background: transparent !important; box-shadow: none !important; color: var(--color-tinta-fija) !important; } /* gana a los colores que la pieza escribe en su `style` */
+.rp-tela[data-hueca] { display: grid; place-items: center; border: 1.5px dashed var(--color-borde-control); background: transparent; color: var(--color-tenue); }
+.rp-tela[data-hueca] > [data-color-dato] { color: inherit !important; } /* sin tela detrás, el ícono sigue al tema: en oscuro no se veía */
+
+/* ---------- Las placas ---------- */
+.rp-placa, .rp-lista {
+  min-width: 0; border: 1px solid var(--serena-borde); border-radius: var(--radius-tarjeta); background: var(--serena-fondo); box-shadow: var(--serena-sombra);
+}
+.rp-dos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.rp-placa { display: grid; align-content: space-between; gap: 16px; padding: 26px 28px; animation: cayla-entrada var(--t-hoja) var(--ease-cayla) backwards; }
+.rp-ojo { font-size: var(--text-xs); font-weight: 500; color: var(--color-tenue); }
+.rp-titulo { font-family: var(--font-serif); font-size: 38px; font-weight: 500; line-height: 1.08; letter-spacing: -0.01em; color: var(--color-tinta); }
+.rp-cierra { display: flex; align-items: flex-end; gap: 16px; }
+.rp-cierra b { flex: none; font-family: var(--font-serif); font-size: 92px; font-weight: 500; line-height: 0.8; letter-spacing: -0.04em; color: var(--color-tinta); }
+.rp-cierra span { font-size: var(--text-sm); line-height: 1.45; color: var(--color-secundario); }
+.rp-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.rp-pie .btn-cayla { min-height: 44px; }
+.rp-pie .btn-cayla, .rp-pie .btn-cayla > span { gap: 9px; }
+.rp-sub { font-size: var(--text-detalle); color: var(--color-tenue); }
+/* El perchero: las fotos se achican antes que cortar «y 7 más». */
+.rp-perchero { display: flex; gap: 6px; overflow: hidden; }
+.rp-perchero > li { position: relative; flex: 0 1 var(--rp-foto); min-width: 32px; }
+.rp-perchero > li.rp-mas { flex: none; align-self: center; padding-left: 6px; font-size: var(--text-detalle); white-space: nowrap; color: var(--color-tenue); }
+.rp-visto { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-verde-profundo); color: var(--color-papel); }
+
+/* La barra de la portada: 8 px, lisa, en el ámbar del avance. */
+.rp .barra-avance:not([data-sobre-tinta]) { --tubo-aire: 0px; height: 8px; border: 0; background: color-mix(in srgb, var(--color-tinta) 9%, transparent); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-sombra) 14%, transparent); overflow: hidden; } /* contraste: no aplica, es la pista de la barra */
+.rp .barra-avance:not([data-sobre-tinta]) .barra-avance-lleno { background: var(--col); box-shadow: none; }
+
+/* ---------- La tarjeta de los envíos: pestañas, buscador y filtros arriba; debajo, las filas ---------- */
+.rp-lista { overflow: hidden; }
+.rp-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--hilo-fila); }
+.rp-herr .segmento-cayla { max-width: 100%; height: auto; padding: 4px; border: 0; }
+.rp-herr .segmento-cayla > .cmp-ind-gota { top: 4px; bottom: 4px; box-shadow: var(--gota-luz); }
+.rp-herr .segmento-cayla__opcion { min-height: 36px; gap: 8px; padding: 0 14px; font-size: var(--text-detalle); font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--color-secundario); }
+.rp-herr .segmento-cayla__opcion[aria-checked="true"] { color: var(--color-tinta); }
+.rp-herr .segmento-cayla__opcion > .pildora-cayla__n { min-width: 0; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--text-xs); font-weight: 500; color: var(--color-tenue); }
+.rp-busca { display: flex; flex: 0 1 390px; align-items: center; gap: 10px; margin-left: auto; }
+.rp-busca .buscador { flex: 1; min-width: 0; height: 44px; gap: 10px; border-radius: 999px; padding: 0 16px; }
+.rp-busca .buscador input, .rp-busca .buscador input::placeholder { font-size: var(--text-sm); }
+.rp-busca .buscador-icono { width: 18px; height: 18px; color: var(--color-tinta); } /* unificar-fijo: el tamaño de la maqueta aprobada, en un campo de 44 px (ADR-0781) */
+/* «Filtros»: la píldora de filtro del ERP en su forma de solo ícono, redonda, con cuántos hay puestos en la esquina. */
+.rp-filtros { position: relative; flex: none; }
+.rp-filtros .pildora-filtro { width: 44px; height: 44px; justify-content: center; border: 1px solid var(--color-borde-control); border-radius: 50%; background: var(--gota-fondo-encima); box-shadow: var(--gota-luz); color: var(--color-tinta); }
+.rp-filtros .pildora-filtro-boton { width: 100%; height: 100%; justify-content: center; padding: 0; color: inherit; }
+.rp-filtros .pildora-filtro .pildora-filtro-icono { width: 18px; height: 18px; color: inherit; opacity: 1; } /* unificar-fijo: igual al del buscador que tiene al lado */
+.rp-filtros :is(.pildora-filtro-nombre, .pildora-filtro-valor, .pildora-filtro-flecha, .pildora-filtro-quitar, .pildora-filtro-punto) { display: none; }
+.rp-filtros-n { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--color-tinta); color: var(--color-crema); font-size: var(--text-xs); font-weight: 600; line-height: 19px; text-align: center; pointer-events: none; }
+.rp-puestos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--hilo-fila); }
+
+/* ---------- La fila ---------- */
+/* La última columna mide lo mismo en todas las filas (caben «Seguir» y «Cerrar»): cada fila es su propia grilla, y con `auto` las de un
+   solo botón corrían su fecha y su barra. */
+.rp-env {
+  position: relative; display: grid; grid-template-columns: 116px minmax(180px, 1fr) 110px minmax(200px, 1.1fr) 160px; align-items: center; gap: 18px;
+  padding: 10px 18px; border-bottom: 1px solid var(--hilo-fila); transition: background var(--t-resp) var(--ease-cayla);
+}
+.rp-env:last-child { border-bottom: 0; }
+@media (hover: hover) {
+  .rp-env:hover { background: color-mix(in srgb, var(--color-vidrio) 40%, transparent); }
+}
+.rp-trio { display: flex; gap: 4px; }
+.rp-trio .rp-tela { width: 36px; border-radius: var(--radius-sm); }
+.rp-que { min-width: 0; }
+/* El nombre se estira sobre toda la fila: se abre tocando donde sea, y para el teclado y el lector es un solo control. Los botones van encima. */
+.rp-nombre { display: block; max-width: 100%; text-align: left; line-height: 1.35; overflow-wrap: anywhere; font-size: var(--text-sm); font-weight: 600; color: var(--color-tinta); }
+.rp-nombre::after { content: ""; position: absolute; inset: 0; }
+.rp-nombre:focus-visible { outline: 0; }
+.rp-nombre:focus-visible::after { outline: var(--foco-ancho) solid var(--foco-color); outline-offset: calc(var(--foco-ancho) * -1); }
+.rp-fecha b { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--color-tinta); }
+.rp-fecha .rp-sub, .rp-que .rp-sub { display: block; white-space: nowrap; }
+.rp-avance { display: grid; gap: 7px; font-size: var(--text-detalle); color: var(--color-secundario); }
+.rp-accion { position: relative; z-index: 1; justify-self: end; display: flex; align-items: center; gap: 6px; }
+.rp-accion .btn-cayla { min-height: 40px; }
+:is(.rp-accion, .rp-hoja) .btn-sutil { border-color: transparent; color: var(--color-secundario); }
+.rp-abajo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; padding: 14px 18px; border-top: 1px solid var(--hilo-fila); }
+
+/* ---------- «Cerrar los 13»: los completos, en renglones que se marcan (en su hoja, fuera de `.rp`) ---------- */
+.rp-renglones { --rp-tela: color-mix(in srgb, var(--color-sand) 52%, var(--color-vidrio)); }
+:root[data-tema="oscuro"] .rp-renglones { --rp-tela: color-mix(in srgb, var(--color-tinta) 93%, var(--color-papel)); }
+.rp-renglon { border-bottom: 1px solid var(--hilo-fila); font-size: var(--text-sm); scroll-margin-top: 1.5rem; }
+/* El pie de una hoja de Recibir va pegado: lo que se lleva a la vista queda encima de él, no debajo. */
+[role="dialog"]:has(.rp-renglon, .rq-hoja) { scroll-padding-bottom: 7rem; }
+.rp-renglon:last-child { border-bottom: 0; }
+.rp-renglon > :is(label, div) { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 4px; }
+.rp-renglon > label { cursor: pointer; }
+.rp-renglon-n { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-renglon .casilla { width: 24px; height: 24px; }
+.rp-renglon[data-hecho] { color: var(--color-tenue); }
+.rp-renglon[data-hecho] .casilla-fondo { background: var(--color-verde-profundo); }
+.rp-renglon > div { padding-left: 40px; } /* sin casilla: se alinea con las demás */
+.rp-renglon-aparte { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 12px 88px; font-size: var(--text-detalle); color: var(--color-secundario); }
+
+/* ---------- Los anchos ---------- */
+@container rp (min-width: 760px) {
+  .rp-dos[data-dos] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container rp (min-width: 1000px) {
+  .rp-dos[data-dos] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+@container rp (max-width: 999.98px) {
+  .rp-env { grid-template-columns: 116px minmax(130px, 1fr) 110px minmax(130px, 1fr) 160px; gap: 12px; }
+}
+@container rp (max-width: 759.98px) {
+  .rp-dos { gap: 12px; }
+  .rp-placa { padding: 20px; }
+  .rp-titulo { font-size: 30px; }
+  .rp-cierra b { font-size: 72px; }
+  .rp-pie .btn-cayla { width: 100%; }
+  .rp-perchero > li.rp-mas { display: none; }
+  .rp-herr { gap: 10px; padding: 12px; }
+  .rp-herr .segmento-cayla { overflow-x: auto; scrollbar-width: none; }
+  .rp-herr .segmento-cayla__opcion { min-height: 44px; }
+  .rp-busca { flex-basis: 100%; margin: 0; }
+  .rp-env { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px; }
+  .rp-trio { grid-row: 1 / 4; align-self: start; }
+  .rp-trio .rp-tela { width: 44px; }
+  .rp-trio .rp-tela + .rp-tela { display: none; }
+  .rp-fecha { grid-column: 3; grid-row: 1; text-align: right; }
+  .rp-fecha b { font-size: var(--text-detalle); }
+  .rp-fecha .rp-sub { display: none; }
+  .rp-avance { grid-column: 2 / 4; }
+  .rp-accion { grid-column: 2 / 4; justify-self: start; margin-top: 6px; }
+  .rp-accion .btn-cayla { min-height: 44px; }
+}

@@ -8,12 +8,11 @@ import { Aviso } from "@/components/ui/Aviso";
 import { avisar } from "@/components/ui/Avisos";
 import { Boton, CampoMonto, CampoTexto } from "@/components/ui/campos";
 import { soltarPaginaEstable } from "@/components/ui/PaginaEstable";
-import { TituloGrupo, TituloSeccion } from "@/components/ui/TituloSeccion";
+import { TituloSeccion } from "@/components/ui/TituloSeccion";
 import { useSalidaSinGuardar } from "@/components/ui/useSalidaSinGuardar";
 import { useValidarAlSalir } from "@/components/ui/useValidarAlSalir";
 import { Volver } from "@/components/ui/Volver";
 import { leerCostoCierre } from "@/lib/recepcion-conteo-reglas";
-import { prefiereQuieto } from "@/lib/movimiento-cliente";
 import { ElegirColores } from "@/components/alta-producto/ElegirColores";
 import { ElegirMuestra } from "@/components/alta-producto/ElegirMuestra";
 import { ElegirEtiquetas } from "@/components/alta-producto/ElegirEtiquetas";
@@ -31,44 +30,35 @@ import { PropuestaDePrecio, adelantarPropuestaDePrecio } from "@/components/alta
 import { useListasDeRasgos, useReglasDePrecio } from "@/components/ReglasDePrecio";
 import { LoQueTieneLaPrenda } from "@/components/recepcion-envio/LoQueTieneLaPrenda";
 import { eleccionDeRasgos, rasgosEfectivos, sugerirPrecio } from "@/lib/margen-por-rasgos";
-import { esFuncionAusente, soles } from "@/lib/compras-reglas";
+import { soles } from "@/lib/compras-reglas";
 import { ComboResponsable } from "@/components/ComboResponsable";
 import { InterruptorCatalogoIA } from "@/components/alta-producto/FotosDeColores";
 import { FotosYColores, useFotosEnCurso } from "@/components/alta-producto/FotosYColores";
-import { lugarDeLasFotosNuevas } from "@/lib/fotos-y-colores-reglas";
 import { esFotoIA } from "@/lib/foto-catalogo-reglas";
 import type { FotoPendiente } from "@/components/alta-producto/FotosAlta";
 import { useCatalogoIAAlta } from "@/components/alta-producto/useCatalogoIAAlta";
 import { createClient } from "@/lib/supabase/client";
-import { subirFotoProducto, subirParDeCatalogo } from "@/lib/producto-fotos";
 import { leerPermisoDeFotos, type PermisoDeFotos } from "@/lib/foto-catalogo-cliente";
-import type { FotoInicial } from "@/lib/recepcion-foto-reglas";
-import { FotoContada, useFotoContada } from "@/components/recepcion-envio/FotoContada";
 import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
-import { claveCelda, leerErrorAlta, ordenarFotosAlta, textoFotosSinColor, type ColorAlta } from "@/lib/alta-producto";
+import { claveCelda, ordenarFotosAlta, textoFotosSinColor, type ColorAlta } from "@/lib/alta-producto";
 import type { ValorVocabulario } from "@/lib/catalogo-v2";
 import { agruparPorFamilia } from "@/lib/colores-familias";
 import { familiaEnCarta } from "@/lib/color-estampado-reglas";
-import { esFalloDeRed, traducirError } from "@/lib/error-escritura";
 import { avisosDelNombre, floresLibres, otrosTipos, tiposDeCategoria } from "@/lib/nombre-de-prenda";
 import { sugerirDescripcion, sugerirNombre } from "@/lib/sugerencias-alta-producto";
 import type { ControlResponsable } from "@/lib/useResponsable";
-import { anotarFotosAlRecibir, leerFotosPorColor, prepararPrendaAlRecibir } from "@/lib/recepcion-envio-acciones";
+import { leerFotosPorColor } from "@/lib/recepcion-envio-acciones";
 import { fichaDeLaAnterior, loQueLlena, recordarPrenda, type DatoDeLaAnterior, type PrendaAnterior } from "@/lib/recepcion-igual-que-anterior";
 import { FichaDeLaAnterior } from "@/components/recepcion-envio/FichaDeLaAnterior";
+import { guardarPrenda, subirFotosDeLaPrenda } from "@/components/recepcion-envio/guardar-prenda";
 import {
-  AVISO_DE_CORTE_PRENDA,
   argsPrepararPrenda,
   borradorDePrenda,
   camposDelPaso,
   camposDePrenda,
   combinacionesDeLaHoja,
   costoComoTexto,
-  mensajeDeLaRecepcion,
-  detalleDeFotosQueFallaron,
-  pedidosDeFotos,
-  type FotoParaAnotar,
   nombreDeLaHoja,
   nombreInicialDeLaHoja,
   PASOS_PRENDA,
@@ -131,8 +121,6 @@ export type DestinoHoja = {
   prenda: PrendaRecepcion | null;
   /** Algo fuera de la guía en un envío de dos o más proveedores: de cuál es (`null` en una línea o con un solo proveedor). */
   proveedorId: string | null;
-  /** En «agregar»: la talla o el color que la persona pidió sumar desde la tabla, ya marcados. */
-  pedidas?: { tallaId?: string; colorCodigo?: string };
   /**
    * En «agregar», abierta desde la tabla de tallas del conteo (ADR-0645): las tallas y los colores que la tabla muestra. La hoja arranca con eso marcado y devuelve lo que quedó
    * marcado, para que la tabla muestre justo eso. Felipe 2026-11-11: agregar una talla o un color abre esta hoja completa, no un combo con buscador.
@@ -155,10 +143,6 @@ export function HojaPrenda({
   onCerrar,
   anterior,
   onRecordar,
-  fotosIniciales,
-  onFotoContada,
-  dentroDeOtraHoja = false,
-  onGuardia,
 }: {
   destino: DestinoHoja;
   /** La categoría con sus tallas, tejidos y patrones; `null` si no se pudo leer el catálogo. */
@@ -182,16 +166,6 @@ export function HojaPrenda({
   anterior?: PrendaAnterior | null;
   /** Al crear una prenda nueva: lo que se recuerda de ella para ofrecerlo en la siguiente. */
   onRecordar?: (p: PrendaAnterior) => void;
-  /** La foto que se tomó al contar (ADR-0699): se ve en grande en «Cómo es», donde se cambia o se le quita el fondo, y entra a «Fotos y colores»
-   *  al llegar ahí, donde sale su color. Solo al crear. */
-  fotosIniciales?: readonly FotoInicial[];
-  /** La foto contada quedó distinta en «Cómo es» (otra foto, o su versión sin fondo): vuelve a Contar, para que cancelar no la pierda. */
-  onFotoContada?: (foto: FotoInicial, en: File) => void;
-  /** «Agregar talla o color» desde la tabla de tallas (Felipe 2026-12-07, cara A de `docs/maquetas/recibir-sin-aviso-2026-12/`): se abre debajo de la
-   *  tabla, en la misma hoja, sin abrir otra encima. «Cancelar» y «Listo» vuelven a la tabla (`onCerrar`, `onListo`). */
-  dentroDeOtraHoja?: boolean;
-  /** Dentro de otra hoja: le pasa a esa hoja cómo preguntar antes de cerrarse (las fotos que todavía no se guardaron), y `null` al irse. */
-  onGuardia?: (pedir: ((hacer: () => void) => void) | null) => void;
 }) {
   const nueva = destino.modo === "nueva";
   const [coloresCreados, setColoresCreados] = useState<ColorAlta[]>([]);
@@ -217,13 +191,10 @@ export function HojaPrenda({
   const [{ tipo, propio }, setNombreCaja] = useState(() => nombreInicialDeLaHoja(destino.nombreEscrito, tipos));
   const [borrador, setBorrador] = useState<BorradorPrenda>(() => {
     const b = borradorDePrenda(ctx, { precioSugerido: destino.precioSugerido, prenda: destino.prenda });
-    const { tallaId, colorCodigo } = destino.pedidas ?? {};
     return {
       ...b,
       nombre: nueva ? nombreDeLaHoja(tipo, propio) : b.nombre,
       descripcion: nueva ? (destino.nota?.trim().slice(0, TOPES_PRENDA.descripcion) ?? "") : b.descripcion,
-      tallaIds: tallaId && !b.tallaIds.includes(tallaId) ? [...b.tallaIds, tallaId] : b.tallaIds,
-      colorCodigos: colorCodigo && !b.colorCodigos.includes(colorCodigo) ? [...b.colorCodigos, colorCodigo] : b.colorCodigos,
     };
   });
   // El costo, junto al precio (Felipe 2026-11-07 y 2026-11-11: «el costo y el precio siempre deben salir juntos»): viene el de la línea y se
@@ -249,14 +220,10 @@ export function HojaPrenda({
   // Las fotos de la prenda: viven aquí hasta crearla o hasta sumarle lo que llegó. Al sumar un color a una prenda que ya existe también se
   // sube su foto (Felipe 2026-11-14): antes ese color se elegía de la lista y la foto quedaba para Productos.
   const [permisoFotos, setPermisoFotos] = useState<PermisoDeFotos>({ fotos: false, ia: false });
-  // Mientras se pregunta, la foto contada ya se ve (así no empuja el formulario al llegar la respuesta); si la cuenta no puede guardarla, se va.
-  const [permisoLeido, setPermisoLeido] = useState(false);
   useEffect(() => {
     let vigente = true;
     void leerPermisoDeFotos().then((p) => {
-      if (!vigente) return;
-      setPermisoFotos(p);
-      setPermisoLeido(true);
+      if (vigente) setPermisoFotos(p);
     });
     return () => {
       vigente = false;
@@ -281,18 +248,6 @@ export function HojaPrenda({
     nueva ? "Llenaste parte de esta prenda y todavía no se creó. Si cierras ahora, se pierde lo que llenaste." : "Subiste fotos que todavía no se guardaron. Si cierras ahora, se pierden.",
   );
   const cambiar = (cambios: Partial<BorradorPrenda>) => setBorrador((b) => ({ ...b, ...cambios }));
-  // Dentro de otra hoja, su × y su Escape también preguntan antes de llevarse las fotos sin guardar.
-  const pedirSalida = avisoSalida.pedirAccion;
-  useEffect(() => {
-    if (!onGuardia) return;
-    onGuardia(pedirSalida);
-    return () => onGuardia(null);
-  }, [onGuardia, pedirSalida]);
-  // Al abrirse debajo de la tabla, se trae a la vista: se pidió con un toque, y quedaría bajo el pliegue.
-  const seccionEnLinea = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (dentroDeOtraHoja) seccionEnLinea.current?.scrollIntoView({ block: "start", behavior: prefiereQuieto() ? "auto" : "smooth" });
-  }, [dentroDeOtraHoja]);
   // ADR-0699 (Felipe 2026-11-24, «todo de creación de producto»): temporada y etiquetas al crear, plegadas como en Nuevo producto.
   const [masAbierto, setMasAbierto] = useState(false);
   const [etiquetasNuevas, setEtiquetasNuevas] = useState<EtiquetaAlta[]>([]);
@@ -386,47 +341,16 @@ export function HojaPrenda({
       patron: ctx.patrones.find((t) => t.id === borrador.patronId)?.texto,
     },
   });
-  // La foto que se tomó al contar: en grande en «Cómo es» hasta que entra a «Fotos y colores» (Felipe 2026-12-07).
-  const fotoContada = useFotoContada({ inicial: nueva ? fotosIniciales?.[0] : undefined, catalogo, bloqueado: guardando, onCambio: onFotoContada });
 
   /** Sube las fotos de la prenda recién creada, o las que se SUMAN a una que ya existe (las de los colores que quedaron elegidos), esperando a
    *  las que la IA prepara, y las anota en la prenda: van detrás de las que ya tiene y la primera es la principal solo si no tenía una. Lo que
    *  falle se avisa. */
   async function subirFotos(productoId: string) {
     const elegidos = borrador.colorCodigos;
-    // La foto contada que no llegó a «Fotos y colores» (se saltó ese paso con los puntos de arriba) va primero, como la de todos los colores.
-    const contada = await fotoContada.paraSubir();
     const lista = (await catalogo.esperar(fotosRef.current)).filter((f) => f.colorCodigo === null || elegidos.includes(f.colorCodigo));
-    const aSubir = [
-      ...(contada ? [{ archivo: contada.archivo, png: contada.png, colorCodigo: null }] : []),
-      ...ordenarFotosAlta(lista, elegidos).map((f) => ({ archivo: f.archivo, png: f.ia?.usar ? f.ia.png : null, colorCodigo: f.colorCodigo })),
-    ];
-    if (aSubir.length === 0) return;
-    const supabase = createClient();
-    const subidas: FotoParaAnotar[] = [];
-    const fallidas: string[] = [];
-    for (const f of aSubir) {
-      const r = f.png ? await subirParDeCatalogo(supabase, f.archivo, f.png) : await subirFotoProducto(supabase, f.archivo);
-      if ("error" in r) fallidas.push(`${f.archivo.name}: ${r.error}`);
-      else subidas.push({ url: r.url, color_codigo: f.colorCodigo });
-    }
-    if (subidas.length > 0) {
-      // Las anota la base, firmadas por quien recibe, aunque no edite el catálogo (ADR-0737). Sin esa función en la base (la migración sin
-      // pegar), como antes: directo a `producto_fotos`, que solo deja a quien edita el catálogo (a los demás la hoja ni se las pidió).
-      const { error: errFotos } = await anotarFotosAlRecibir(pedidosDeFotos(destino.despachoId, productoId, subidas), responsable.firma());
-      if (esFuncionAusente(errFotos)) {
-        const { data: yaTenia } = nueva ? { data: [] } : await supabase.from("producto_fotos").select("orden, es_principal").eq("producto_id", productoId);
-        const lugar = lugarDeLasFotosNuevas(yaTenia ?? []);
-        const filas = subidas.map((s, i) => ({ producto_id: productoId, ...s, orden: lugar.desde + i, es_principal: lugar.primeraEsPrincipal && i === 0 }));
-        const { error: errDirecto } = await supabase.from("producto_fotos").insert(filas);
-        if (errDirecto) fallidas.push(traducirError(errDirecto, "guardar las fotos"));
-      } else if (errFotos) fallidas.push(mensajeDeLaRecepcion(errFotos) ?? traducirError(errFotos, "guardar las fotos"));
-    }
+    const aSubir = ordenarFotosAlta(lista, elegidos).map((f) => ({ archivo: f.archivo, png: f.ia?.usar ? f.ia.png : null, colorCodigo: f.colorCodigo }));
+    await subirFotosDeLaPrenda({ despachoId: destino.despachoId, productoId, fotos: aSubir, nueva, responsable });
     fotosRef.current.forEach((f) => URL.revokeObjectURL(f.vista));
-    if (fallidas.length > 0)
-      avisar.aviso(nueva ? "La prenda se creó, pero no todas sus fotos subieron." : "Se sumó lo que llegó, pero no todas las fotos subieron.", {
-        detalle: detalleDeFotosQueFallaron(fallidas),
-      });
   }
 
   useEffect(() => {
@@ -477,11 +401,11 @@ export function HojaPrenda({
   // 2026-12-07). La hoja se abre sin enfocar nada (`focoEnLaHoja`) y aquí se elige; corre después del de Radix porque esta hoja lo contiene.
   const pasoDeLaHoja = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!nueva || dentroDeOtraHoja) return;
-    // La foto (si la hay) o el primer campo: «Igual que la anterior» es una oferta, no un campo.
+    if (!nueva) return;
+    // El primer campo: «Igual que la anterior» es una oferta, no un campo.
     const control = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), textarea:not([disabled])';
     const id = requestAnimationFrame(() =>
-      pasoDeLaHoja.current?.querySelector<HTMLElement>(`[data-foto-contada] :is(${control}), [data-campo] :is(${control})`)?.focus({ preventScroll: true }),
+      pasoDeLaHoja.current?.querySelector<HTMLElement>(`[data-campo] :is(${control})`)?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(id);
     // Solo al abrir la hoja.
@@ -536,27 +460,20 @@ export function HojaPrenda({
         token,
         proveedorId: destino.proveedorId,
       });
-      const { prenda, error: falla } = await prepararPrendaAlRecibir(args, responsable.firma(), destino.prenda);
-      // Como el alta al vuelo de un conteo: crear la prenda es un paso de la recepción, así que el éxito no vacía el combo (se recibe
-      // enseguida con la misma persona); un rechazo por el responsable sí.
-      if (falla) responsable.despues(falla);
+      const r = await guardarPrenda(args, responsable, destino.prenda, nueva ? "crear la prenda" : "sumar las tallas o colores");
       setGuardando(false);
-      if (falla) {
-        const alta = leerErrorAlta(falla);
-        if (alta.tipo === "nombre_duplicado" || alta.tipo === "nombre_casi_igual") {
-          setParecida({ tipo: alta.tipo, productoId: alta.existenteId, mensaje: alta.mensaje });
-          return;
-        }
-        setError(esFalloDeRed(falla) ? AVISO_DE_CORTE_PRENDA : (mensajeDeLaRecepcion(falla) ?? traducirError(falla, nueva ? "crear la prenda" : "sumar las tallas o colores")));
+      if (r.tipo === "parecida") {
+        setParecida({ tipo: r.causa, productoId: r.productoId, mensaje: r.mensaje });
         return;
       }
-      if (!prenda || prenda.variantes.length === 0) {
-        setError("La base respondió, pero no pudimos leer la prenda. Cierra esta hoja y búscala en «Ya la tengo».");
+      if (r.tipo === "error") {
+        setError(r.mensaje);
         return;
       }
+      const { prenda } = r;
       // Las fotos, recién ahora que la prenda existe (como Nuevo producto). El botón sigue en «Creando…» mientras suben.
       // (Una foto que la IA prepara ya está en la lista con su real: `useCatalogoIAAlta` la agrega al elegirla.)
-      if (permisoFotos.fotos && (fotosRef.current.length > 0 || fotoContada.sinEntrar())) {
+      if (permisoFotos.fotos && fotosRef.current.length > 0) {
         setGuardando(true);
         await subirFotos(prenda.productoId);
         setGuardando(false);
@@ -716,34 +633,9 @@ export function HojaPrenda({
         yaTiene={coloresQueYaTiene}
         fotosQueYaTiene={fotosQueYaTiene}
         categoria={{ prefijo: categoria?.prefijo, familia: categoria?.familia, categoria: categoria?.nombre }}
-        archivosIniciales={fotoContada.porEntrar}
-        onArchivosIniciales={fotoContada.alEntrar}
       />
     </CampoGuiado>
   );
-
-  // La foto, en grande arriba de «Cómo es» (Felipe 2026-12-07): la contada, mientras no entra a «Fotos y colores»; después, la principal de la
-  // prenda, con el camino a cambiarla allá. Se ve mientras se pregunta el permiso; si la cuenta no puede guardar fotos, no se ofrece.
-  const principal = useMemo(() => {
-    const f = ordenarFotosAlta(fotos, borrador.colorCodigos)[0];
-    if (f) return { vista: f.vista, estado: null };
-    const p = fotosEnCurso.pendientes[0];
-    if (!p) return null;
-    return { vista: p.ia?.usar ? p.ia.vistaIA : p.vista || null, estado: p.estado === "abriendo" ? ("cargando" as const) : p.estado === "ia" ? ("quitando-fondo" as const) : null };
-  }, [fotos, borrador.colorCodigos, fotosEnCurso.pendientes]);
-  const categoriaDeLaFoto = { prefijo: categoria?.prefijo, familia: categoria?.familia, categoria: categoria?.nombre };
-  const laFotoArriba = !nueva || (permisoLeido && !permisoFotos.fotos) ? null : fotoContada.foto ? (
-    <FotoContada
-      vista={fotoContada.vista}
-      estado={fotoContada.estado}
-      categoria={categoriaDeLaFoto}
-      disabled={guardando}
-      onCambiar={fotoContada.cambiarArchivo}
-      sinFondo={catalogo.disponible ? { activo: fotoContada.foto.sinFondo, onCambiar: fotoContada.cambiarSinFondo } : null}
-    />
-  ) : fotoContada.entro && principal ? (
-    <FotoContada vista={principal.vista} estado={principal.estado} categoria={categoriaDeLaFoto} disabled={guardando} onIrAFotos={() => irAPaso(2)} />
-  ) : null;
 
   const quienRecibe = !responsable.listo && (
     <div id={ID_QUIEN_REGISTRA}>
@@ -796,7 +688,7 @@ export function HojaPrenda({
               else seguir();
             }}
             onKeyDown={enterNoGuarda}
-            className="hoja-con-pasos space-y-4"
+            className={`hoja-con-pasos space-y-4 ${nueva ? "" : "pt-4"}`}
           >
             {!categoria && (
               <Aviso tono="atencion" titulo="No se pudieron leer las tallas y los colores">
@@ -816,7 +708,6 @@ export function HojaPrenda({
 
                   {paso === 1 && (
                     <>
-                      {laFotoArriba}
                       {fichaAnterior && (
                         <FichaDeLaAnterior
                           ficha={fichaAnterior}
@@ -1050,14 +941,6 @@ export function HojaPrenda({
         </IdentidadAltaProveedor>
   );
 
-  if (dentroDeOtraHoja) {
-    return (
-      <section ref={seccionEnLinea} aria-label="Agregar talla o color" className="anim-revelar mt-5 scroll-mt-4 space-y-3 border-t border-sand pt-5">
-        <TituloGrupo>Agregar talla o color</TituloGrupo>
-        {contenido(onCerrar)}
-      </section>
-    );
-  }
   return (
     <Modal titulo={titulo} tamano={nueva || destino.enTabla ? "ancha" : "mediana"} bloqueado={guardando} onClose={onCerrar} antesDeCerrar={avisoSalida.pedirAccion} focoEnLaHoja={nueva}>
       {(cerrar) => contenido(cerrar)}

@@ -1,0 +1,90 @@
+/* Recibir ▸ «¿La caja quedó vacía?», «Todo está en el stock» y «Envío cerrado» (ADR-0781). Las medidas son las de la maqueta que Felipe aprobó
+   (`docs/maquetas/recibir-tres-toques-2026-12/`); el material, las recetas del vidrio. Lo que se desplaza no se desenfoca. */
+
+/* ---------- La hoja ---------- */
+.rz-hoja { gap: 16px; }
+.rz-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rz-tres > p { padding: 14px 16px; border-radius: var(--radius-campo); background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); color: var(--color-tenue); font-size: var(--text-detalle); line-height: 1.4; }
+.rz-tres b { display: block; color: var(--color-tinta); font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.1; }
+.rz-ojo { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--color-avance-medio); border-radius: var(--radius-campo); background: var(--gota-fondo); }
+.rz-ojo > svg { flex: none; }
+.rz-ojo > p { min-width: 0; color: var(--color-tenue); font-size: var(--text-detalle); line-height: 1.4; }
+.rz-ojo b { display: block; color: var(--color-tinta); font-size: var(--text-lg); font-weight: 600; }
+.rz-dice { color: var(--color-secundario); font-size: var(--text-detalle); }
+.rz-llego { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.rz-mal { margin-top: 6px; color: var(--color-rojo-profundo); font-size: var(--text-detalle); }
+
+/* Una fila por lo que no cuadró: la foto, cuánto falta o sobra y, a la derecha, su lista. */
+.rz-difs { display: grid; }
+.rz-dif { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--hilo-fila); color: var(--color-tinta); font-size: var(--text-sm); }
+.rz-dif:last-child, .rz-costo:last-child, .rz-con-costo { border-bottom: 0; }
+.rz-dif > .rp-tela { flex: none; width: 36px; border-radius: var(--radius-sm); }
+.rq-hoja .rz-dif > .rz-que.rz-que { flex: 1; min-width: 0; font-size: var(--text-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.rz-que > small { display: flex; flex-wrap: wrap; column-gap: 12px; color: var(--color-tenue); font-size: var(--text-detalle); }
+.rq-hoja .rz-todo > .rz-que.rz-que { font-size: var(--text-detalle); font-weight: 600; }
+.rz-dif > .rz-corto { flex: none; width: 200px; }
+.rz-corto .rq-elige { min-height: 44px; font-size: var(--text-detalle); }
+/* Con «Otro», su línea ocupa todo el ancho de la fila. */
+.rz-dif > :is(.rz-otro, [role="alert"], p:not(.rz-que)) { flex: 1 0 100%; }
+.rz-otro { min-height: 44px; }
+.rz-costo { padding: 0 4px 10px; border-bottom: 1px solid var(--hilo-fila); }
+.rz-costo > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rz-costo .rm-caja { flex: none; width: 200px; }
+
+.rz-hoja .rz-costo > p:first-of-type > span { gap: 4px; }
+
+.rz-mas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.rz-agregar { justify-self: start; }
+.rz-pie { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--hilo-fila); }
+
+@media (max-width: 639.98px) {
+  .rz-dif > .rz-corto { flex: 1 0 100%; width: auto; }
+  .rz-costo .rm-caja { width: 150px; }
+  .rz-mas { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- «Todo está en el stock» y «Envío cerrado» ---------- */
+.rz-fin { display: grid; flex: 1; place-content: center; justify-items: center; gap: 16px; min-height: 0; padding: 20px; text-align: center; }
+.rz-fin-arriba { flex: none; padding: 26px 0; }
+.rz-sello { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 999px; background: radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, var(--color-vidrio) 95%, transparent), color-mix(in srgb, var(--color-verde) 22%, transparent) 80%); box-shadow: var(--gota-luz), inset 0 0 0 1px color-mix(in srgb, var(--color-verde) 30%, transparent); color: var(--color-verde-profundo); }
+.rz-fin-titulo { font-family: var(--font-serif); font-size: 38px; line-height: 1.15; }
+.rz-fin-dice { max-width: 36ch; color: var(--color-secundario); font-size: var(--text-sm); }
+.rz-fin-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.rz-grande.rz-grande { min-height: 52px; padding-inline: 24px; font-size: var(--text-sm); }
+@media (max-width: 639.98px) { .rz-fin-titulo { font-size: 30px; } }
+
+/* Envío cerrado: lo que no cuadró, lo dañado y lo que falta terminar, una fila cada uno. */
+.rz-pendientes { width: 100%; max-width: 620px; margin: 8px auto 0; padding: 6px 16px; border-radius: var(--radius-campo); background: var(--pozo-fondo); }
+.rz-reng { display: flex; align-items: center; gap: 12px; padding: 10px 4px; color: var(--color-tinta); font-size: var(--text-sm); }
+li:not(:last-child) > .rz-reng, li.rz-reng:not(:last-child) { border-bottom: 1px solid var(--hilo-fila); }
+.rz-reng .rp-tela { flex: none; width: 36px; border-radius: var(--radius-sm); }
+.rz-reng .rz-que { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.rz-n { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rz-n[data-difiere] { color: var(--color-ambar-profundo); }
+.rz-reng .btn-cayla { flex: none; min-height: 44px; }
+
+/* «Elegir etiquetas»: la casilla, la prenda y cuántas; una con varias tallas las abre debajo. */
+.rz-etiquetas { display: grid; gap: 12px; }
+.rz-etq-arriba { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; color: var(--color-secundario); font-size: var(--text-detalle); }
+.rz-etq-arriba .buscador { flex: 1 1 220px; max-width: 320px; }
+.rz-marca { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
+.rz-etq-arriba > .rz-marca { flex: none; padding-inline-start: 4px; }
+.rz-tallas { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--pozo-fondo); box-shadow: var(--pozo-sombra); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.rz-tallas > svg { transition: rotate var(--t-cambio) var(--ease-cayla); }
+.rz-tallas[aria-expanded="true"] > svg { rotate: 180deg; }
+.rz-sus-tallas { padding: 0 0 8px 36px; }
+
+/* «Historial»: de lo último a lo primero, cada hecho con quién lo hizo. */
+.rz-tiempo li { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.rz-tiempo li:not(:last-child)::before { content: ""; position: absolute; inset: 32px auto 0 15.5px; width: 1px; background: var(--hilo-fila); }
+.rz-tiempo .rz-que { display: grid; gap: 2px; min-width: 0; color: var(--color-tinta); font-size: var(--text-detalle); overflow-wrap: anywhere; }
+.rz-tiempo .rz-que > b { font-size: var(--text-sm); font-weight: 600; }
+
+@media (max-width: 639.98px) {
+  .rl-ver-pie:has(> :nth-child(3)) .btn-cayla { padding-inline: 12px; }
+  .rz-sus-tallas { padding-inline-start: 12px; }
+}
+@media (pointer: coarse) { .rz-tallas { min-height: 44px; } }
+
+/* Lo que acompaña al botón principal va en tinta, sin filo (maqueta). */
+:is(.rl-ver-pie, .rz-pie, .rz-etiquetas) .btn-sutil { border-color: transparent; color: var(--color-tinta); }

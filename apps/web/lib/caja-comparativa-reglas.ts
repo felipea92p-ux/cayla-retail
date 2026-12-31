@@ -1,6 +1,8 @@
 // Caja compara hoy contra ayer (ADR-0319). Lógica pura, sin React ni Supabase: todo se calcula en el navegador a partir de los
 // pagos de dos días (`fn_comparativa_caja`) y de la hora de Lima, así que el reloj de cada minuto basta para mover toda la pantalla.
 
+import { hora12 } from "./recordatorio-cierre-reglas";
+
 /** Un pago de una venta completada. `minuto` = minuto del día en Lima (0–1439). */
 export type PagoDelDia = { ventaId: string; minuto: number; metodo: string; monto: number };
 
@@ -28,6 +30,12 @@ export type Veredicto = {
   superado: boolean;
   /** Contra la misma hora de ayer: positivo = vas por encima. `null` si ayer no vendió nada. */
   pctAEstaHora: number | null;
+  /**
+   * Qué se puede decir de ayer a esta hora. `compara`: ayer ya llevaba algo y todavía le faltaba (la frase de siempre). `completo`: ayer
+   * ya no vendió nada más, así que lo que falta para igualarlo es lo mismo que la diferencia de la hora y decirlo dos veces sobra.
+   * `nada`: ayer a esta hora todavía no vendía.
+   */
+  ayerAEstaHoraEs: "nada" | "compara" | "completo";
   ticketsHoy: number;
   ticketsAyerAEstaHora: number;
   ticketPromedio: number;
@@ -46,6 +54,7 @@ export function veredicto(hoy: readonly PagoDelDia[], ayer: readonly PagoDelDia[
     falta: Math.max(0, ayerDia - h),
     superado: ayerDia > 0 && h >= ayerDia,
     pctAEstaHora: ayerAhora > 0 ? ((h - ayerAhora) / ayerAhora) * 100 : null,
+    ayerAEstaHoraEs: ayerAhora <= 0 ? "nada" : ayerDia - ayerAhora < 0.5 ? "completo" : "compara",
     ticketsHoy: tk,
     ticketsAyerAEstaHora: tickets(ayer, ahoraMin),
     ticketPromedio: tk > 0 ? h / tk : 0,
@@ -119,11 +128,12 @@ export function horasComparadas(hoy: readonly PagoDelDia[], ayer: readonly PagoD
 export type MetodoComparado = { metodo: string; hoy: number; ayerDia: number };
 
 /**
- * Cómo te pagaron, hoy contra el día completo de ayer. Orden fijo del sistema; solo los medios que alguno de los dos usó.
+ * Cómo te pagaron, hoy contra el día completo de ayer. Orden fijo, el del cobro de Vender (efectivo, tarjeta, Yape, Plin; ADR-0785);
+ * solo los medios que alguno de los dos usó.
  * El «redondeo» del efectivo (ADR-0311) no es un medio de pago: cuenta en el total vendido, pero no sale como una fila aquí.
  */
 export function metodosComparados(hoy: readonly PagoDelDia[], ayer: readonly PagoDelDia[]): MetodoComparado[] {
-  const orden = ["efectivo", "yape", "tarjeta", "plin", "transferencia", "qr"];
+  const orden = ["efectivo", "tarjeta", "yape", "plin", "transferencia", "qr"];
   const por = (xs: readonly PagoDelDia[], m: string) => suma(xs.filter((p) => p.metodo === m));
   const otros = [...new Set([...hoy, ...ayer].map((p) => p.metodo))].filter((m) => !orden.includes(m) && m !== "redondeo");
   return [...orden, ...otros].map((metodo) => ({ metodo, hoy: por(hoy, metodo), ayerDia: por(ayer, metodo) })).filter((m) => m.hoy > 0 || m.ayerDia > 0);
@@ -137,9 +147,15 @@ export function mejorYPeorHora(filas: readonly HoraComparada[]): { mejor: HoraCo
   return { mejor: mejor.diferencia > 0 ? mejor : null, peor: peor.diferencia < 0 ? peor : null };
 }
 
-/** «15:40» desde minutos del día. */
+/** «3:40 p. m.» desde minutos del día: un solo formato de hora en toda la pantalla (ADR-0785). */
 export function horaTexto(minuto: number): string {
-  return `${Math.floor(minuto / 60)}:${String(Math.floor(minuto % 60)).padStart(2, "0")}`;
+  const m = Math.floor(minuto) % 1440; // el final del eje puede ser la medianoche (1440)
+  return hora12(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`);
+}
+
+/** «3 p. m.»: una hora en punto, en el eje de las barras, donde los minutos no dicen nada. */
+export function horaEnPunto(hora: number): string {
+  return `${hora % 12 || 12} ${hora % 24 >= 12 ? "p. m." : "a. m."}`;
 }
 
 /** Lo que la fila del RPC trae (los montos pueden llegar como texto). */
