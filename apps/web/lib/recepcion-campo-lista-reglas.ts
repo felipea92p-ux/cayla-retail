@@ -127,6 +127,17 @@ export function gruposAlEscribir(grupos: readonly GrupoDeCampo[], q: string): Gr
 /** ¿Lo escrito ya es una de las opciones? Entonces no se ofrece crearla. */
 export const yaEsta = (grupos: readonly GrupoDeCampo[], q: string): boolean => grupos.some((g) => g.opciones.some((o) => mismoNombreCombo(o.texto, q)));
 
+/**
+ * La fila de crear, que no se va de la vista (Felipe 2026-12-30: «también debería poderse crear nueva marca»; antes salía recién al escribir un nombre que no
+ * estaba, y al abrir la lista nadie sabía que se podía). Sin escribir, `sinEscribir` («Marca nueva»); con un nombre que no está, «Crear «…»»; con uno que ya
+ * está, ninguna: se elige ese.
+ */
+export function filaDeCrear(grupos: readonly GrupoDeCampo[], q: string, sinEscribir?: string): { texto: string; nombre: string } | null {
+  const nombre = q.trim().replace(/\s+/g, " ");
+  if (!nombre) return sinEscribir ? { texto: sinEscribir, nombre: "" } : null;
+  return yaEsta(grupos, nombre) ? null : { texto: `Crear «${nombre}»`, nombre };
+}
+
 /** Entre cuántas se busca. */
 export const cuantasHay = (grupos: readonly GrupoDeCampo[]): number => grupos.reduce((a, g) => a + g.opciones.length, 0);
 

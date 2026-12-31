@@ -566,6 +566,7 @@ function Pagina({
                     grupos={gruposDeMarcas(marcas, { enElEnvio: marcasDelEnvio, delProveedor, uso: uso.marcas })}
                     onElegir={(marcaId) => poner({ marcaId, proveedorId: "" })}
                     onCrear={(t) => setCreandoMarca(t)}
+                    crearNueva="Marca nueva"
                   />
                 )}
               </CampoGuiado>

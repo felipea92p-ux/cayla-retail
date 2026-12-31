@@ -37,6 +37,8 @@
 .rf-op:disabled { opacity: 0.5; }
 .rf-nada { padding: 18px 12px; color: var(--color-tenue); font-size: var(--text-detalle); }
 .rf-nada:empty { display: none; }
+/* La fila de crear, al pie y fuera de lo que se desplaza: se ve al abrir la lista, también con ochenta marcas. */
+.rf-pie-crea { flex: none; padding: 6px; border-top: 1px solid var(--hilo-fila); }
 /* Se marcan varias: el visto alcanza. La gota de «la elegida» de un combo, repetida en seis filas, se leía como seis botones. */
 .rf-panel.rf-panel [role="option"][aria-selected="true"] { background: none; box-shadow: none; }
 :root[data-tema="oscuro"] .rf-panel.rf-panel [role="option"][aria-selected="true"] { background: none; box-shadow: none; }
@@ -107,6 +109,11 @@
 .rf-hoja .rf-busca { position: sticky; top: -12px; z-index: 5; margin: 0 -1.5rem; padding: 12px 1.5rem 8px; background: var(--fondo-hoja); }
 .rf-hoja .rf-lista, .rf-hoja .rf-carta, .rf-hoja .rf-telas, .rf-hoja .rf-corre { overflow: visible; padding-inline: 0; }
 .rf-hoja .rf-op { min-height: 48px; padding-inline: 6px; }
+/* En la hoja se desplaza todo junto: la fila de crear se queda pegada al borde de abajo, con las cuentas del pie pegado del sistema (`.pie-hoja-fijo`,
+   globals.css): el pegado se mide desde adentro del relleno de la hoja, y sin ese `bottom` negativo asomaba una marca por debajo. */
+.rf-hoja .rf-pie-crea { position: sticky; bottom: calc(-1.5rem - var(--borde-abajo, 0px)); z-index: 5; margin: 0 -1.5rem calc(-1.5rem - var(--borde-abajo, 0px)); padding: 6px 1.5rem calc(10px + var(--borde-abajo, 0px)); background: var(--fondo-hoja); }
+/* Con las flechas, la opción enfocada no queda debajo de esa fila. */
+.rf-hoja:has(.rf-pie-crea) .rf-op { scroll-margin-bottom: 72px; }
 .rf-hoja .rf-titulo { padding-inline: 6px; }
 .rf-hoja .rf-mezcla, .rf-hoja .rf-dice { padding-inline: 0; }
 .rf-hoja .rf-tonos { padding-inline: 0; }
