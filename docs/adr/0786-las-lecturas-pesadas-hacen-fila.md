@@ -142,10 +142,17 @@ Que la base se trabó por falta de memoria es lo más probable; no quedó regist
 ## Pegarla y encenderla (lo hace Felipe, con las tiendas cerradas)
 
 1. Pegar `20261230230000`: una sola parte. Se niega si alguna de las cinco funciones ya no es la de `main`. No cambia nada: el cupo queda apagado.
+   (Preguntado a producción el 2026-12-30 por la noche: las cinco tienen el texto que la migración espera, son estables, y nadie usa las claves
+   de candado 720101 a 720142.)
 2. Publicar la web de este PR. Antes de eso no se enciende.
 3. Encender: `update retail.cupo_de_lecturas set activo = true where clave = 'pesadas';`
 4. Abrir Finanzas desde tres computadoras a la vez: las pantallas se llenan o dicen «Finanzas está ocupada»; `/api/salud` y una venta de prueba
-   responden normal.
+   responden normal. Mientras cargan, esta consulta muestra los lugares tomados (la clave 720101 es el turno). Si con Finanzas cargando no sale
+   ninguna fila, el cupo no está actuando: avisar antes de dar el paso por hecho.
+   ```sql
+   select classid as clave, objid as lugar, granted as tomado, count(*) from pg_locks
+    where locktype = 'advisory' and classid between 720101 and 720142 group by 1, 2, 3 order by 1, 2;
+   ```
 5. El pool de la API en 15 (Supabase ▸ Data API ▸ Settings ▸ «Pool size»). No bajarlo sin el cupo encendido.
 6. Opcional, para que la caja no espere mientras varias personas abren Finanzas: en Vercel, `CONSULTAS_A_LA_VEZ=4` en Production y «Redeploy»,
    con el antes y el después de ADR-0767 («El experimento»). Se apaga borrando la variable.
