@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { MenuAcciones, type ItemMenu } from "@/components/ui/MenuAcciones";
-import { claveEnElStock, cuantasFilas, porCategoria, type FilaEnElStock } from "@/lib/recepcion-lista-reglas";
+import { categoriaDeLoQueSeMira, claveEnElStock, cuantasFilas, porCategoria, type FilaEnElStock } from "@/lib/recepcion-lista-reglas";
 import { buenasDe, conMiles, textoDanadasAparte, type CategoriaDelEnvio } from "@/lib/recepcion-modelos-reglas";
 import { Tela, type CategoriaDeLaTela } from "./Tela";
 
@@ -93,6 +93,16 @@ export function ParteEnElStock<T extends FilaEnElStock>({
   onOtra?: (categoria: string) => ReactNode;
 }) {
   const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
+  // La última prenda mirada cuya categoría ya se abrió sola: así se abre una vez, y no cada vez que se dibuja.
+  const [llevada, setLlevada] = useState<string | null>(null);
+  const grupos = porCategoria(filas, categorias);
+  // Mirar una prenda abre su categoría, pero no la deja clavada: antes seguía abierta mientras se mirara una suya y el toque no la cerraba.
+  const deLaVista = categoriaDeLoQueSeMira(grupos, viendo);
+  const mirada = deLaVista ? `${viendo}|${deLaVista}` : null;
+  if (mirada !== llevada) {
+    setLlevada(mirada);
+    if (deLaVista && !abiertas.has(deLaVista)) setAbiertas(new Set(abiertas).add(deLaVista));
+  }
   if (filas.length === 0) return null;
   const porNombre = new Map(categorias.flatMap((c) => (c.categoria ? [[llano(c.categoria.nombre), c.categoria] as const] : [])));
   const categoriaDe = (y: T): CategoriaDeLaTela => (y.categoria ? (porNombre.get(llano(y.categoria)) ?? { nombre: y.categoria, prefijo: null, familia: null }) : null);
@@ -111,8 +121,8 @@ export function ParteEnElStock<T extends FilaEnElStock>({
   return (
     <section aria-label="En el stock" data-guia="recepcion.ya-en-stock">
       <TituloDeParte titulo="En el stock" unidades={unidades} />
-      {porCategoria(filas, categorias).map((g) => {
-        const abierta = abiertas.has(g.nombre) || g.filas.some((y) => claveEnElStock(y) === viendo);
+      {grupos.map((g) => {
+        const abierta = abiertas.has(g.nombre);
         return (
           <div key={g.nombre} className="rl-cat" data-abierta={abierta ? "" : undefined} data-recien={g.nombre === recien ? "" : undefined}>
             <button type="button" className="rl-cat-f" data-guia="recepcion.categoria-en-stock" aria-expanded={abierta} onClick={() => alternar(g.nombre)}>

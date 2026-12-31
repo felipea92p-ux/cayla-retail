@@ -4,6 +4,7 @@ import type { LineaEnvio } from "./recepcion-envio-reglas";
 import { agruparLineas } from "./recepcion-grupos-reglas";
 import {
   alTocarOpcion,
+  categoriaDeLoQueSeMira,
   claveEnElStock,
   conBuscador,
   conQueSeAbre,
@@ -191,6 +192,14 @@ describe("«En el stock»", () => {
       ["Blusas", 1, 2, false],
     ]);
     expect(g.reduce((a, x) => a + x.unidades, 0)).toBe(15);
+  });
+
+  it("la categoría de lo que se mira es la de su fila; sin nada a la vista, o con algo que no está, ninguna", () => {
+    const g = porCategoria(ya, cs);
+    expect(categoriaDeLoQueSeMira(g, claveEnElStock({ prenda: "Vestido Sofía", categoria: "Vestidos" }))).toBe("Vestidos");
+    expect(categoriaDeLoQueSeMira(g, claveEnElStock({ prenda: "Falda Emma", categoria: "Faldas" }))).toBe("Faldas");
+    expect(categoriaDeLoQueSeMira(g, claveEnElStock({ prenda: "Falda Emma", categoria: "Shorts" }))).toBeNull();
+    expect(categoriaDeLoQueSeMira(g, null)).toBeNull();
   });
 
   it("la misma prenda en dos categorías son dos filas con su propia llave", () => {
