@@ -38,6 +38,7 @@ import {
   costoDeCadaUna,
   loQueQuedaConElProveedor,
   pagoVigente,
+  bolsasVigentes,
   proximoSticker,
   stickerRepetido,
   sumaDeLasBolsas,
@@ -96,7 +97,7 @@ const YA_NO_ESTA_ASI: ReadonlySet<string> = new Set([
 
 export function FormularioDeCompra({
   datos,
-  b,
+  b: escrito,
   onCambio,
   usados,
   ultimo,
@@ -110,7 +111,7 @@ export function FormularioDeCompra({
   datos: DatosCompraRapida;
   b: Borrador;
   onCambio: (cambio: Partial<Borrador>) => void;
-  /** Los stickers que ya están en otra bolsa y el último que se pegó: para avisar y para ofrecer el que sigue. */
+  /** Los stickers que ya están en otra bolsa y el último que se pegó: para avisar y para poner el que sigue. */
   usados: ReadonlyMap<number, UsoDeSticker>;
   ultimo: number | null;
   hoy: string;
@@ -123,6 +124,8 @@ export function FormularioDeCompra({
   onCancelar: () => void;
 }) {
   const router = useRouter();
+  // Lo que se ve y se guarda: en una compra nueva, el sticker que nadie tocó es el que sigue en el rollo. Lo escrito (`escrito`) es lo que se cambia.
+  const b = useMemo(() => (corrige ? escrito : { ...escrito, bolsas: bolsasVigentes(escrito.bolsas, usados, ultimo) }), [corrige, escrito, usados, ultimo]);
   const por = usePorOtra();
   const esPersona = Boolean(useSedeActiva()?.personaSesionId);
   const responsable = useResponsable();
@@ -165,6 +168,8 @@ export function FormularioDeCompra({
   const queda = loQueQuedaConElProveedor(b.total, pago, marca ? nombreSinSociedad(marca.proveedorNombre) : null);
   const cadaUna = costoDeCadaUna(b.total, b.prendas);
   const varias = b.bolsas.length > 1;
+  // Algún sticker lo puso el sistema: se pide mirarlo contra el que está pegado.
+  const puesto = !corrige && b.bolsas.some((x) => !x.stickerPropio && x.sticker.trim() !== "");
   const suma = sumaDeLasBolsas(b);
   const apunte = apunteDe(b, marca, hoy);
   const reparto = varias ? repartoVigente(apunte.tiendaIds, b.prendas, b.total, apunte.reparto) : {};
@@ -174,7 +179,7 @@ export function FormularioDeCompra({
     setRechazo(null);
     onCambio(cambio);
   };
-  const cambiarBolsa = (i: number, cambio: Partial<FilaDeBolsa>) => cambiar({ bolsas: b.bolsas.map((x, j) => (j === i ? { ...x, ...cambio } : x)) });
+  const cambiarBolsa = (i: number, cambio: Partial<FilaDeBolsa>) => cambiar({ bolsas: escrito.bolsas.map((x, j) => (j === i ? { ...x, ...cambio } : x)) });
 
   async function guardar() {
     if (guardando || !guia.revisar() || !candado.tomar()) return;
@@ -415,7 +420,7 @@ export function FormularioDeCompra({
               ) : null}
             </CampoGuiado>
 
-            <CampoGuiado id="bolsas" guia={guia} titulo={varias ? "Una bolsa por tienda" : "¿A qué tienda va?"} retiene="fila">
+            <CampoGuiado id="bolsas" guia={guia} titulo={varias ? "Una bolsa por tienda" : "¿A qué tienda va?"} ayuda={varias ? (puesto ? "Revisa que cada número sea el pegado" : "El número del sticker de cada una") : undefined} retiene="fila">
               <div className="mcm-bolsas" data-varias={varias || undefined} data-guia="bolsa.tienda">
                 {b.bolsas.map((x, i) => {
                   const nombre = nombreCortoTienda(datos.tiendas.find((t) => t.id === x.tiendaId)?.nombre ?? "") || `la bolsa ${i + 1}`;
@@ -446,16 +451,17 @@ export function FormularioDeCompra({
                           etiqueta={`Número del sticker de ${nombre}`}
                           caja
                           sinPie
-                          antes="Sticker"
+                          antes="Sticker n.º"
                           inputMode="numeric"
                           autoComplete="off"
                           maxLength={6}
                           value={x.sticker}
                           disabled={guardando || x.abierta}
-                          onChange={(e) => cambiarBolsa(i, { sticker: e.target.value })}
+                          // Los otros quedan escritos como se veían: un número que ya se miró contra su bolsa no cambia porque se corrigió este.
+                          onChange={(e) => cambiar({ bolsas: b.bolsas.map((y, j) => (j === i ? { ...y, sticker: e.target.value, stickerPropio: true } : y)) })}
                         />
                         {sigue !== null && !guardando && (
-                          <button type="button" className="mcm-usar" onClick={() => cambiarBolsa(i, { sticker: textoSticker(sigue) })}>
+                          <button type="button" className="mcm-usar" onClick={() => cambiarBolsa(i, { sticker: textoSticker(sigue), stickerPropio: false })}>
                             Usar el {textoSticker(sigue)}
                           </button>
                         )}
@@ -530,7 +536,7 @@ export function FormularioDeCompra({
                       forma="pildora"
                       valor=""
                       // Lo que la tienda ya abrió no se reparte de nuevo: la bolsa que se suma lleva lo demás.
-                      onValor={(id) => cambiar({ bolsas: [...b.bolsas.map((x) => (x.abierta && x.prendas === undefined ? { ...x, prendas: b.prendas } : x)), { tiendaId: id, sticker: "" }] })}
+                      onValor={(id) => cambiar({ bolsas: [...escrito.bolsas.map((x) => (x.abierta && x.prendas === undefined ? { ...x, prendas: b.prendas } : x)), { tiendaId: id, sticker: "" }] })}
                       opciones={libres.map((t) => ({ valor: t.id, texto: nombreCortoTienda(t.nombre) }))}
                       marcador="Otra tienda"
                       etiquetaAccesible="Agregar otra tienda"
@@ -546,7 +552,7 @@ export function FormularioDeCompra({
                     </Chip>
                   )
                 ) : (
-                  <span className="mcm-nota">{yaSalio ? "La tienda la busca por ese número" : "Pégalo en la bolsa: la tienda la busca por ese número"}</span>
+                  <span className="mcm-nota">{yaSalio ? "La tienda la busca por ese número" : puesto ? "Revisa que sea el pegado en la bolsa" : "Pégalo en la bolsa: la tienda la busca por ese número"}</span>
                 )}
               </div>
             </CampoGuiado>
