@@ -1119,6 +1119,11 @@
   "relkind": "r",
   "rls": true
  },
+ "movimientos_automaticos": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "movimientos_dinero": {
   "forzado": false,
   "relkind": "r",
