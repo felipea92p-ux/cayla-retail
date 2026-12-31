@@ -53,8 +53,14 @@
 .rl-cat-f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 10px 6px 8px; border-radius: var(--radius-campo); text-align: left; }
 .rl-cat-f > svg { flex: none; margin-inline: 6px; color: var(--color-secundario); transition: rotate var(--t-cambio) var(--ease-cayla); }
 .rl-cat-f[aria-expanded="true"] > svg { rotate: 180deg; }
-/* Abierta (Felipe 2026-12-30): la categoría va marcada, para que se lea como el título de las prendas de abajo y no como una más. */
-.rl-cat-f[aria-expanded="true"] { background: var(--gota-marca); box-shadow: var(--gota-luz), inset 0 0 0 1px var(--color-borde-control); margin-bottom: 4px; }
+/* Abierta (Felipe 2026-12-30, eligió «Bloque» mirando cinco opciones): la categoría y sus prendas van en un mismo panel hundido, para que se
+   vea de quién son las prendas y dónde terminan. La cabecera sobresale (la gota) sin borde propio: el del panel ya la rodea. El panel es
+   4 px más redondo que lo que lleva adentro, a 4 px de su borde, y sale esos 4 px hacia los lados: lo de adentro conserva su ancho (un
+   nombre no se parte antes que con la categoría cerrada) y su texto sigue en línea con el de las demás categorías. */
+.rl-cat[data-abierta] { margin: 6px -4px; padding: 4px; border-top-color: transparent; border-radius: calc(var(--radius-campo) + 4px); background: var(--hundido-fondo); box-shadow: var(--hundido-sombra), inset 0 0 0 1px var(--hundido-borde); }
+.rl-cat[data-abierta] + .rl-cat { border-top-color: transparent; }
+.rl-cat[data-abierta] > .rl-cat-d { padding-bottom: 0; }
+.rl-cat-f[aria-expanded="true"] { background: var(--gota-marca); box-shadow: var(--gota-luz); margin-bottom: 4px; }
 .rl-cat-f .rl-que small { font-size: var(--text-xs); }
 .rl-cat-d { padding-bottom: 8px; }
 .rl-mas-m.btn-cayla { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 4px 0 0 10px; color: var(--color-secundario); font-size: var(--text-detalle); }
@@ -68,8 +74,15 @@
 /* ---------- Una que ya entró: el tablero, de solo lectura ---------- */
 /* Cuántas entraron y cuándo, en la cabecera, a la derecha del nombre. */
 .rl-ver > .rm-tit > .rm-total { flex: 0 1 auto; justify-content: flex-end; gap: 6px 12px; margin: 0 0 0 auto; }
-.rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: 100%; text-align: right; }
+/* La fecha baja a su propia línea sin ensanchar el bloque: con `flex-basis: 100%` el bloque medía todo en una fila (408 px) y a 1280 px
+   partía el nombre a media palabra («Murciélag-o»). Con ancho 0 no cuenta para la medida, y `min-width` la lleva a todo el renglón. */
+.rl-ver > .rm-tit > .rm-total > .rl-cuando { width: 0; min-width: 100%; margin: 0; text-align: right; }
 .rl-ver > .rm-tit > .rm-acc { margin-inline-start: 0; }
+/* Sin el botón «Nota» detrás, el bloque termina donde termina el tablero de abajo (el cuerpo tiene 10 px más de margen que la cabecera). */
+.rl-ver > .rm-tit > .rm-total:last-child { margin-inline-end: 10px; }
+@container rc-conteo (max-width: 938px) {
+  .rl-ver > .rm-tit > .rm-total:last-child { margin-inline-end: 8px; }
+}
 .rl-cuando { margin-inline-start: auto; color: var(--color-tenue); font-size: var(--text-detalle); }
 .rl-leer { display: grid; place-items: center; min-height: 56px; border-left: 1px solid var(--hilo-fila); color: var(--color-tinta); font-size: var(--text-lg); font-variant-numeric: tabular-nums; font-weight: 500; }
 .rl-leer[data-cero] { color: var(--color-tenue); }
@@ -120,7 +133,8 @@
   /* Con la flecha de vuelta son cuatro piezas: van en fila, no en la rejilla de contar. */
   .rl-ver > .rm-tit { display: flex; flex-wrap: wrap; gap: 10px; }
   .rl-ver > .rm-tit > .rm-total { order: 9; flex-basis: 100%; justify-content: flex-start; margin: 4px 0 0; }
-  .rl-ver > .rm-tit > .rm-total > .rl-cuando { flex-basis: auto; margin-inline-start: auto; }
+  .rl-ver > .rm-tit > .rm-total:last-child { margin-inline-end: 6px; }
+  .rl-ver > .rm-tit > .rm-total > .rl-cuando { width: auto; min-width: 0; margin-inline-start: auto; }
   .rl-ver > .rm-tit > .rm-quees { display: grid; flex: 1; min-width: 0; }
   .rl-ver-pie { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--color-vidrio) 82%, var(--color-papel)); }
 }
