@@ -22,11 +22,13 @@
  * vez de 19, contra una base que ya no daba abasto. Ahora:
  *   · Cada pieza pregunta por su cuenta cada vez más ESPACIADO: al fallar, ya (para que un tropiezo de la red no se note); después, al
  *     doble de su periodo, al doble de eso, y así hasta una vez por minuto, con un desfase al azar (`esperaDeRespaldo`).
- *   · Al pulso se lo vuelve a probar a los 30 s y después cada minuto (`esperaCreciente`), con todas las piezas en una petición. En
- *     cuanto responde, cada pieza recibe lo suyo en ESE viaje y vuelve a su ritmo de siempre, sin esperar el turno que tenía.
+ *   · Al pulso se lo vuelve a probar PRONTO la primera vez —al compás de la pestaña, 5 o 10 s— y después al doble cada vez, hasta una
+ *     vez por minuto (`esperaCreciente`), con todas las piezas en una petición. En cuanto responde, cada pieza recibe lo suyo en ESE
+ *     viaje y vuelve a su ritmo de siempre, sin esperar el turno que tenía. La primera prueba va pronto porque una sola falla casi
+ *     siempre es un tropiezo (la red de la tienda, el celular que vuelve de estar guardado): así cuesta un compás y no medio minuto.
  *   · Volver a la pestaña, a la ventana o a la red no manda a cada pieza a preguntar por su cuenta: prueba el pulso.
- * Que la base NO TENGA el pulso (la migración sin pegar, una cuenta sin permiso) es otra cosa: la base respondió, no está lenta, y
- * cada pieza sigue a su ritmo de siempre.
+ * Que la base responda que NO (no tiene el pulso, esta cuenta no puede llamarlo, o la función está rota y devuelve un error) es otra
+ * cosa: la base respondió, no está lenta, y cada pieza sigue a su ritmo de siempre (`leerRespuestaDelPulso`).
  *
  * Y SI LO QUE FALLA ES LA PREGUNTA DE UNA PIEZA (lo que va a buscar después del latido, o lo que pregunta por su cuenta), la pieza se
  * lo dice al pulso (`anotar`) y el pulso espacia SUS latidos con la misma regla. Cada pedido de sondeo se corta a los 10 s
@@ -47,6 +49,7 @@ import {
   type Peticion,
   type Turno,
 } from "./pulso-de-pestana-reglas";
+import { esFalloDeLaBase } from "./base-caida-reglas";
 
 /** Lo que responde la base a una petición del pulso. */
 export type RespuestaDelPulso =
@@ -55,6 +58,36 @@ export type RespuestaDelPulso =
   | { sinPulso: true }
   /** No respondió, o respondió otra cosa. */
   | { fallo: true };
+
+/** Lo que devolvió supabase-js a la petición del pulso: lo justo para saber si la base respondió. */
+export type ResultadoDeLaBase = { data: unknown; error: { code?: string | null; message?: string } | null; status: number };
+
+/**
+ * Cómo se lee lo que devolvió `fn_pulso`. La pregunta no es «¿salió bien?» sino «¿la base RESPONDIÓ?»:
+ *   · Respondió un latido: se reparte.
+ *   · Respondió que NO: no tiene la función (PGRST202), esta cuenta no puede llamarla (42501), o la función está rota —una migración le
+ *     quitó algo que usaba y la base devuelve un error con su código en milisegundos (un 4xx), o devuelve algo que no es un latido—.
+ *     La base no está lenta: la pestaña queda SIN PULSO y cada pieza sigue por su cuenta a su ritmo de siempre. Leerlo como una caída
+ *     dejaría a todas las pestañas a una pregunta por minuto con la base perfecta, sin que nada avise.
+ *   · NO respondió: la misma lectura que usa todo el ERP (`esFalloDeLaBase`, ADR-0450: sin red o cortada por tiempo, un 5xx, un 429, o
+ *     un código con que la base dice que no da abasto, venga con el estado que venga). El pulso FALLA, y nadie insiste.
+ *   · Lo que no es ni lo uno ni lo otro se vuelve a probar pronto, como una falla: una sesión vencida (401, se arregla sola al
+ *     renovarse), un 408, o un 4xx SIN código (lo devuelve la puerta de entrada, no la base).
+ * Ante la duda es «falla»: espaciar de más atrasa un rato; insistirle a una base que no da abasto la termina de tumbar.
+ */
+export function leerRespuestaDelPulso(respuesta: ResultadoDeLaBase): RespuestaDelPulso {
+  const { data, error, status } = respuesta;
+  if (!error) {
+    if (data !== null && typeof data === "object" && !Array.isArray(data)) return { latido: data as Latido };
+    // Un 200 con otra cosa es la función respondiendo mal; cualquier otro estado sin error no vino de la base.
+    return status === 200 ? { sinPulso: true } : { fallo: true };
+  }
+  if (esFalloDeLaBase(respuesta)) return { fallo: true };
+  const codigo = typeof error.code === "string" ? error.code : "";
+  if (codigo === "PGRST202" || codigo === "42501") return { sinPulso: true };
+  const esUnNo = codigo !== "" && status >= 400 && status < 500 && status !== 401 && status !== 408;
+  return esUnNo ? { sinPulso: true } : { fallo: true };
+}
 
 export type EntornoDelPulso = {
   /** Le pide un latido a la base. Si no responde en `topeMs`, lo corta y responde `fallo`. */
@@ -82,8 +115,10 @@ export type OyenteDelPulso = (latido: Latido | null, pedidoEn: number) => void;
 export const MS_SIN_PULSO = 5 * 60_000;
 export const MS_SIN_PULSO_MAXIMO = 60 * 60_000;
 /**
- * Tras una petición que falló se espera esto antes de volver a probar el pulso, y si la prueba también falla, el doble (un minuto, que
- * es el tope), con su desfase al azar. Mientras, cada pieza pregunta por su cuenta, espaciada.
+ * Tras una prueba del pulso que no se pudo hacer (sin sesión, o reventó antes de salir) se espera esto para volver a mirar. La espera
+ * tras una prueba que FALLÓ es otra: el compás de la pestaña la primera vez y el doble cada vez, hasta un minuto (`anotarRespuestas`).
+ * Hasta el 2026-12-30 esta era también la espera tras toda falla. Mientras cada pieza seguía a su ritmo no costaba nada; con las
+ * piezas espaciadas, cada tropiezo de la red habría dejado la pantalla medio minuto a media marcha.
  */
 export const MS_TRAS_FALLO = 30_000;
 /**
@@ -188,7 +223,9 @@ export function crearPulso(entorno: EntornoDelPulso) {
     if (fallo) {
       enDuda = true;
       fallasSeguidas++;
-      sinPulsoHasta = entorno.ahora() + esperaCreciente(MS_TRAS_FALLO, fallasSeguidas, entorno.azar());
+      // La primera prueba, pronto: al compás de la pestaña (si era un tropiezo de la red, todo vuelve ahí). Después, el doble cada vez,
+      // hasta una por minuto. Es UNA petición liviana por pestaña: lo que cuesta saber cuándo volvió la base.
+      sinPulsoHasta = entorno.ahora() + esperaCreciente(topeDeAhora(entorno.visible()), fallasSeguidas, entorno.azar());
     } else {
       fallasSeguidas = 0;
       if (sinPulso) {

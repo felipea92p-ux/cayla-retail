@@ -16,7 +16,11 @@
  * pulso se cortaba por tiempo y cada pieza volvía a su sondeo suelto al ritmo de siempre: 51 peticiones por minuto por pestaña de
  * Vender en vez de 19, colgadas entre 20 y 90 s, contra una base que ya no daba abasto. Ahora, con el pulso fallando, cada pieza
  * pregunta por su cuenta cada vez más espaciado (`esperaDeRespaldo`), y una respuesta lenta ya no adelanta el latido que sigue
- * (`adelanto`). En cuanto el pulso responde, todo vuelve al ritmo de arriba.
+ * (`adelanto`). En cuanto el pulso responde, todo vuelve al ritmo de arriba; para que un tropiezo de la red no cueste medio minuto,
+ * al pulso se lo prueba al compás siguiente y después cada vez menos (`esperaCreciente`, en el motor).
+ *
+ * «NO RESPONDE» NO ES «RESPONDE QUE NO». Una base que contesta en milisegundos que la función no está, o que está rota, no es una
+ * base lenta: ahí cada pieza sigue a su ritmo de siempre por su cuenta (`leerRespuestaDelPulso`, en el motor).
  */
 
 /** Las señales que `retail.fn_pulso` sabe responder. Una que la base no conozca simplemente no viene. */
