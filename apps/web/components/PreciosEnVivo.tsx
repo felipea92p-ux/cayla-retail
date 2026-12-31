@@ -10,12 +10,14 @@ import { hayPreciosPropios } from "@/lib/precios-en-vivo-registro";
 import { suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
 import { textoDelPulso, versionDelPulso, type Latido } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
+import { conCorteEnCadaRpc, corteDeSondeo } from "@/lib/sondeo-suelto";
+import { esFalloDeLaBase } from "@/lib/base-caida-reglas";
 
 const CADA_MS = 10_000;
 
 /** La lista entera de campañas, solo de respaldo: si la base todavía no tiene `campanas_firma` (PGRST202). Sin la función de
  *  campañas tampoco (PGRST202) no hay campañas: lista vacía, como al cargar Vender. Una lectura que falló es `null`. */
-async function campanasDeLaLista(supabase: ReturnType<typeof createClient>, ubicacionId: string): Promise<FilaCampana[] | null> {
+async function campanasDeLaLista(supabase: Pick<ReturnType<typeof createClient>, "rpc">, ubicacionId: string): Promise<FilaCampana[] | null> {
   const res = await leerCampanasVigentes(supabase, ubicacionId);
   return res.error ? (res.error.code === "PGRST202" ? [] : null) : (res.data ?? []);
 }
@@ -74,15 +76,21 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
         // Sin sesión no se le pregunta a la base (ADR-0758): respondería «permission denied» cada 10 s hasta que la pestaña se vaya al login.
         if (!(await haySesion()) || cancelado) return;
         const supabase = createClient();
+        // No insiste (2026-12-30): cada pedido se corta a los 10 s (`corteDeSondeo`; la lista de respaldo, página por página) y le dice
+        // al pulso cómo le fue (`anotar`): si la base no respondió, la próxima vez que pregunte por su cuenta será más tarde. Que la
+        // base responda que NO (una cuenta sin permiso para las campañas) no es una falla: la versión del catálogo se sigue mirando igual.
         const [resVersion, resFirma] = await Promise.all([
-          supabase.rpc("fn_catalogo_version"),
-          supabase.rpc("campanas_firma", { p_ubicacion_id: ubicacionId }),
+          supabase.rpc("fn_catalogo_version").abortSignal(corteDeSondeo()),
+          supabase.rpc("campanas_firma", { p_ubicacion_id: ubicacionId }).abortSignal(corteDeSondeo()),
         ]);
         if (cancelado) return;
         const version = resVersion.error || resVersion.data === null ? null : Number(resVersion.data);
+        const sinFirma = resFirma.error?.code === "PGRST202";
+        const lista = sinFirma ? await campanasDeLaLista(conCorteEnCadaRpc(supabase), ubicacionId) : null;
+        pulso.anotar(!esFalloDeLaBase(resVersion) && !esFalloDeLaBase(resFirma) && (!sinFirma || lista !== null));
         comparar(
-          resFirma.error?.code === "PGRST202"
-            ? firmaDePrecios(version, await campanasDeLaLista(supabase, ubicacionId))
+          sinFirma
+            ? firmaDePrecios(version, lista)
             : firmaConCampanasDeLaBase(version, resFirma.error || typeof resFirma.data !== "string" ? null : resFirma.data),
         );
       } finally {

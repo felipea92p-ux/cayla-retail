@@ -49,6 +49,18 @@ const SOLO_SONDEAN: { archivo: string; pedidos: number; cadaUno: RegExp[] }[] = 
     ],
   },
   { archivo: "lib/useCajaEnVivo.ts", pedidos: 1, cadaUno: [/\.rpc\("fn_sello_caja",[^;]*\)\.abortSignal\(corteDeSondeo\(\)\)/] },
+  // El marco (montado en todas las pantallas): su respaldo sin pulso. La lista de campañas, solo si la base no tiene la firma, con un
+  // cliente que corta cada página.
+  {
+    archivo: "components/PreciosEnVivo.tsx",
+    pedidos: 2,
+    cadaUno: [
+      /\.rpc\("fn_catalogo_version"\)\.abortSignal\(corteDeSondeo\(\)\)/,
+      /\.rpc\("campanas_firma",[^;]*\)\.abortSignal\(corteDeSondeo\(\)\)/,
+      /campanasDeLaLista\(conCorteEnCadaRpc\(supabase\), ubicacionId\)/,
+      /pulso\.anotar\(!esFalloDeLaBase\(resVersion\) && !esFalloDeLaBase\(resFirma\) && \(!sinFirma \|\| lista !== null\)\)/,
+    ],
+  },
   { archivo: "lib/useDeTurno.ts", pedidos: 1, cadaUno: [/\.rpc\("fn_asesoras_de_turno",[^;]*\)\.abortSignal\(corteDeSondeo\(\)\)/] },
   // La lista de tickets la pide `listarTicketsCompartidos` (otro archivo): aquí se mira que salga con su señal y su tope.
   { archivo: "lib/useTicketsDelPiso.ts", pedidos: 0, cadaUno: [/listarTicketsCompartidos\(createClient\(\), ubicacionId, control\.signal\)/, /control\.abort\(\);\s*\}, MS_TOPE_DE_UN_SONDEO\)/] },
@@ -143,7 +155,6 @@ describe("ningún sondeo vuelve a un reloj propio que insiste", () => {
 const SIN_ANOTAR: Record<string, string> = {
   "lib/pulso-de-pestana-navegador.ts": "es quien arma el pulso, no una pieza",
   "lib/useCajaEnVivo.ts": "tiene su propio retroceso desde antes (salta vueltas: 2, 4, 8… hasta 12), el molde de esta regla",
-  "components/PreciosEnVivo.tsx": "pendiente: ese archivo lo cambia otra rama (claude/consultas-eficientes); su respaldo ya lo espacia el pulso cuando el pulso falla",
 };
 
 describe("la pieza a la que le falla su propia pregunta se lo dice al pulso", () => {
