@@ -114,7 +114,7 @@ export function ParteEnElStock<T extends FilaEnElStock>({
       {porCategoria(filas, categorias).map((g) => {
         const abierta = abiertas.has(g.nombre) || g.filas.some((y) => claveEnElStock(y) === viendo);
         return (
-          <div key={g.nombre} className="rl-cat" data-recien={g.nombre === recien ? "" : undefined}>
+          <div key={g.nombre} className="rl-cat" data-abierta={abierta ? "" : undefined} data-recien={g.nombre === recien ? "" : undefined}>
             <button type="button" className="rl-cat-f" data-guia="recepcion.categoria-en-stock" aria-expanded={abierta} onClick={() => alternar(g.nombre)}>
               {/* Sin foto (Felipe 2026-12-30): repetía la de su primera prenda y la categoría parecía una prenda más. */}
               <span className="rl-que">

@@ -2,7 +2,7 @@
 
 Medido: 1440×900 claro · 375×812 claro · 1440 oscuro · quieto (las animaciones arrancan apagadas); además 1280 y 1920 en la prenda     Servidor: http://auditoria.localhost:3147 contra el banco `cayla-recibir81` (solo lectura: no se confirmó ningún cierre)
 
-Resumen: 0 graves · 0 medias abiertas · 0 leves abiertas · 3 decididos a propósito (1 media y 3 leves corregidas en el camino)
+Resumen: 0 graves · 0 medias abiertas · 0 leves abiertas · 3 decididos a propósito (1 media y 3 leves corregidas en el camino; la categoría abierta pasó a «Bloque», elegido por Felipe)
 
 Alcance: lo que cambiaron los PR #2223 y #2224 (la pestaña «Por cerrar» por defecto, «Seguir» y «Cerrar» en cada fila, la categoría sin foto y marcada al abrirse, el total de la prenda en la cabecera).
 
@@ -22,7 +22,7 @@ Ninguno.
 
 ## Decidido a propósito
 
-- **La categoría abierta es vidrio claro con su borde, no un color.** Mide `--gota-marca` (blanco del 92 % al 60 %) con `--gota-luz` y un filo de `borde-control`: es «lo elegido» del vidrio Serena. Si Felipe la quiere más marcada, es una decisión suya (una receta, no un color suelto).
+- **La categoría abierta es un bloque (Felipe eligió mirando, 2026-12-30).** Vio cinco opciones dibujadas sobre la pantalla real (`capturas/2026-12-30-recibir-auditoria-categoria-opciones.jpg`: hoy, hilo rojo, tinta, bloque, verde suave) y eligió «Bloque»: la categoría y sus prendas en un mismo panel hundido (`--hundido-fondo`, `--hundido-sombra`, `--hundido-borde`), con la cabecera en gota. Medido después: el texto de la abierta y el de las cerradas empiezan en el mismo punto (323/323) y sus cifras terminan igual (545/545); el nombre de una prenda conserva su ancho (76 y 86 px en el ancho más angosto de dos columnas, igual que sin bloque); dos bloques seguidos quedan a 6 px; 0 textos bajo su mínimo entre 83 medidos, en claro y en oscuro; a 375 px va de 14 a 361 sin desborde. Capturas: `…-categoria-bloque-1440.jpg`, `…-375.jpg`, `…-oscuro.png`.
 - **Los espacios fuera de escala de Recibir** (5, 7, 9, 14, 18, 22 y 26 px; 36 valores en el envío) son del diseño propio de la pantalla, aprobado mirando (ADR-0781). No son de estos PR.
 - **El segmento de pestañas en oscuro** dice lo elegido con su gota y su filo (`gotaContraPozo` 1,74 en el medidor de color): es la pieza del sistema (`segmento-cayla`), no de esta pantalla.
 
@@ -42,5 +42,6 @@ Ninguno.
 - **Safari.** Todo se midió en Chrome.
 - **Animado.** Las animaciones arrancan apagadas y así se midió; no se encendieron en «Apariencia».
 - **La alineación del total a 1024 px** después del arreglo (a ese ancho la cabecera toma la forma del celular, que sí se midió a 375).
+- **El bloque de la categoría con `textos:cortados`:** esa prueba abre la pantalla con las categorías cerradas; los nombres dentro del bloque se midieron a mano a 1180, 1230, 1280, 1440 y 375 px.
 - **El medidor de gráficos:** no hay gráficos nuevos en lo cambiado.
 - **«Colaborador · Tienda Trujillo» con «…» en el menú lateral:** lo marca el medidor de textos, es del marco y no de esta pantalla.
