@@ -63,15 +63,15 @@ export function tituloDelAviso(compras: readonly CompraPagada[], sede: string): 
   return `Hay ${compras.length} compras pagadas que vienen a ${sede}`;
 }
 
-/** La línea de cada compra: «Textiles Sol · 46 prendas · viene en ENV-0016». */
+/** La línea de cada compra: «46 prendas de Textiles Sol, viene en ENV-0016». */
 export function lineaDeLaCompra(c: CompraPagada, conProveedor: boolean): string {
-  return `${conProveedor ? `${c.proveedor} · ` : ""}${prendas(c.prendas)} · ${dondeEsta(c)}`;
+  return `${prendas(c.prendas)}${conProveedor ? ` de ${c.proveedor}` : ""}, ${dondeEsta(c)}`;
 }
 
 export type GrupoPorEnvio = { clave: string; envioId: string | null; texto: string };
 
 /**
- * Sin proveedor elegido pueden ser decenas de compras: se dicen por envío («ENV-0016 · 9 compras · 212 prendas»), que es lo que la tienda
+ * Sin proveedor elegido pueden ser decenas de compras: se dicen por envío («ENV-0016 trae 212 prendas de 9 compras»), que es lo que la tienda
  * puede abrir. Lo que todavía no mandan va junto, al final. Una compra repartida en dos envíos se cuenta en el primero.
  */
 export function porEnvio(compras: readonly CompraPagada[]): GrupoPorEnvio[] {
@@ -90,7 +90,7 @@ export function porEnvio(compras: readonly CompraPagada[]): GrupoPorEnvio[] {
     .map(([clave, g]) => ({
       clave,
       envioId: g.envioId,
-      texto: g.envioId ? `${g.numero || "Un envío"} · ${cuantas(g.compras)} · ${prendas(g.prendas)}` : `Todavía sin mandar · ${cuantas(g.compras)} · ${prendas(g.prendas)}`,
+      texto: g.envioId ? `${g.numero || "Un envío"} trae ${prendas(g.prendas)} de ${cuantas(g.compras)}` : `Sin mandar todavía: ${prendas(g.prendas)} de ${cuantas(g.compras)}`,
     }));
 }
 

@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { RecepcionReciente } from "./compras-reglas";
+import type { EnvioEnPortada } from "./portada-de-recibir-reglas";
 import {
+  alternarFiltro,
+  filtrarEnvios,
+  haceCuanto,
+  opcionesDeFiltro,
+  textoDeFiltro,
   cuentaPorVista,
-  enVista,
+  enviosPorCerrar,
+  envioQueSigue,
   filasDeLaSede,
-  llevaMucho,
+  marcasDichas,
   ordenarPorInstante,
+  paraAnular,
   parteEnStock,
+  textoAvance,
+  textoEnElStock,
+  textoVaEnElStock,
   textoBuscableDeFila,
-  textoProveedores,
-  textoRecibido,
-  tramoDeFecha,
+  titularDeLoQueSigue,
+  vistaDe,
   vistaInicial,
   type FilaDeEnvio,
 } from "./envios-de-la-sede-reglas";
@@ -31,8 +41,11 @@ const pendiente = (o: Partial<{ despachoId: string; numero: string | null; cerra
   despachoId: "d9", numero: "ENV-000009", cerradoEn: "2026-11-05T15:00:00Z", porSeparar: 0, porDetallar: 0, porCrear: 0, ...o,
 });
 const fila = (o: Partial<FilaDeEnvio>): FilaDeEnvio => ({
-  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: [], proveedores: [], instante: "2026-11-16T15:00:00Z", unidades: 100, contadas: 0, enStock: 0,
-  queFalta: null, creadoPorMi: false, sinAviso: false, bolsas: 0, href: null, ...o,
+  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: [], proveedores: [], instante: "2026-11-16T15:00:00Z", unidades: 100, contadas: 0, enStock: 0, danadas: 0,
+  faltan: 0, calza: false, version: 1, sinProveedor: [], prendas: [], modelos: 0, nombres: [], queFalta: [], creadoPorMi: false, sinAviso: false, bolsas: 0, href: "/recibir/envio/x", ...o,
+});
+const portada = (o: Partial<EnvioEnPortada>): EnvioEnPortada => ({
+  version: 1, sinAviso: false, contadas: 0, enStock: 0, danadas: 0, esperadas: 0, faltan: 0, calza: false, marcas: [], proveedores: [], proveedorPorConfirmar: false, sinProveedor: [], modelos: 0, nombres: [], prendas: [], ...o,
 });
 
 describe("filasDeLaSede: cada envío, una sola fila con un solo estado", () => {
@@ -55,7 +68,7 @@ describe("filasDeLaSede: cada envío, una sola fila con un solo estado", () => {
       recibidos: [lote({ loteId: "a", despachoId: "d9", envioNumero: "ENV-000009", unidades: 12 })],
     });
     expect(filas).toHaveLength(1);
-    expect(filas[0]).toMatchObject({ estado: "por_terminar", marcas: ["Anqori"], proveedores: ["Textiles Andina SAC"], enStock: 12, unidades: null, queFalta: "79 por separar · 43 por poner tallas", href: "/recibir/envio/d9" });
+    expect(filas[0]).toMatchObject({ estado: "por_terminar", marcas: ["Anqori"], proveedores: ["Textiles Andina SAC"], enStock: 12, unidades: null, queFalta: ["79 por separar", "43 por poner tallas"], faltan: 122, href: "/recibir/envio/d9" });
   });
   it("una orden sin guía y un envío en camino son filas; quien hizo la orden no lleva a recibirla", () => {
     const filas = filasDeLaSede({ envios: [envio({ estado: "abierto", creadoPorMi: true })], ordenes: [orden({})], porTerminar: [], recibidos: [] });
@@ -86,75 +99,166 @@ describe("filasDeLaSede: cada envío, una sola fila con un solo estado", () => {
   });
 });
 
-describe("las vistas", () => {
-  const filas = [fila({ estado: "contando" }), fila({ estado: "por_terminar" }), fila({ estado: "terminado" })];
-  it("«por recibir» es todo menos lo terminado", () => {
-    expect(filas.map((f) => enVista(f, "recibir"))).toEqual([true, true, false]);
-    expect(filas.map((f) => enVista(f, "terminados"))).toEqual([false, false, true]);
-    expect(filas.every((f) => enVista(f, "todos"))).toBe(true);
-    expect(cuentaPorVista(filas)).toEqual({ recibir: 2, terminados: 1, todos: 3 });
+describe("con lo que manda la portada (ADR-0781)", () => {
+  const prenda = { id: "p1", nombre: "Blusa Emma", foto: null, colorHex: null, prefijo: "BLU", familia: null, categoria: "Blusas", enStock: 4, falta: 2 };
+  it("uno sin aviso toma de la portada sus marcas, sus proveedores, sus prendas y cuánto falta", () => {
+    const [f] = filasDeLaSede({
+      envios: [envio({ id: "s", lineas: 0, ordenes: [], unidades: 0, estado: "abierto", proveedores: [], marcas: [] })],
+      ordenes: [], porTerminar: [], recibidos: [],
+      portada: { s: portada({ sinAviso: true, contadas: 6, enStock: 4, faltan: 2, marcas: ["Anqori"], proveedores: ["Textiles Andina SAC"], proveedorPorConfirmar: true, sinProveedor: ["Surena"], modelos: 1, nombres: ["Blusa Emma"], prendas: [prenda] }) },
+    });
+    expect(f).toMatchObject({ contadas: 6, enStock: 4, faltan: 2, marcas: ["Anqori"], proveedores: ["Textiles Andina SAC", "Proveedor por confirmar"], sinProveedor: ["Surena"], modelos: 1 });
+    expect(f!.prendas).toEqual([prenda]);
+    // Se busca un envío por una prenda que trae.
+    expect(textoBuscableDeFila(f!)).toContain("blusa emma");
   });
-  it("abre en lo que hay que atender; sin nada por recibir, en lo terminado", () => {
-    expect(vistaInicial(filas)).toBe("recibir");
-    expect(vistaInicial([fila({ estado: "terminado" })])).toBe("terminados");
-    expect(vistaInicial([])).toBe("recibir");
+  it("uno de Compras conserva las marcas y los proveedores de su guía", () => {
+    const [f] = filasDeLaSede({ envios: [envio({ estado: "abierto" })], ordenes: [], porTerminar: [], recibidos: [], portada: { d1: portada({ contadas: 10, enStock: 10, faltan: 90, marcas: ["Otra"] }) } });
+    expect(f).toMatchObject({ marcas: ["Anqori"], proveedores: ["Textiles Andina SAC"], faltan: 90 });
+  });
+  it("sin la portada, lo que falta es lo que decía el envío menos lo que entró", () => {
+    const [f] = filasDeLaSede({ envios: [envio({ estado: "abierto", unidades: 119 })], ordenes: [], porTerminar: [], recibidos: [], aMedias: { d1: { enStock: 24, contadas: 68 } }, portada: null });
+    expect(f).toMatchObject({ faltan: 95, calza: false, prendas: [] });
+  });
+  it("un fardo de bolsas no trae líneas: lo que falta sale de sus unidades aunque la portada diga 0", () => {
+    const [f] = filasDeLaSede({ envios: [envio({ estado: "abierto", lineas: 0, ordenes: [], unidades: 36, bolsas: 2 })], ordenes: [], porTerminar: [], recibidos: [], portada: { d1: portada({ contadas: 10, enStock: 10, faltan: 0 }) } });
+    expect(f!.faltan).toBe(26);
   });
 });
 
-describe("lo que lleva mucho y los tramos de la fecha", () => {
-  it("contando desde hace 3 días o más avisa; en camino, nunca; por terminar, pasados 7", () => {
-    expect(llevaMucho(fila({ estado: "contando", instante: "2026-11-14T15:00:00Z" }), HOY)).toBe(true);
-    expect(llevaMucho(fila({ estado: "contando", instante: "2026-11-15T15:00:00Z" }), HOY)).toBe(false);
-    expect(llevaMucho(fila({ estado: "en_camino", instante: "2026-11-01T15:00:00Z" }), HOY)).toBe(false);
-    expect(llevaMucho(fila({ estado: "por_terminar", instante: "2026-11-10T15:00:00Z" }), HOY)).toBe(false);
-    expect(llevaMucho(fila({ estado: "por_terminar", instante: "2026-11-09T15:00:00Z" }), HOY)).toBe(true);
-    expect(llevaMucho(fila({ estado: "contando", instante: null }), HOY)).toBe(false);
+describe("las vistas: por lo que hay que hacer", () => {
+  const porContar = fila({ clave: "contar", contadas: 146, enStock: 146, faltan: 12 });
+  const vacio = fila({ clave: "vacio", contadas: 0 });
+  const porCerrar = fila({ clave: "cerrar", contadas: 60, enStock: 60 });
+  const porTerminar = fila({ clave: "por-terminar", estado: "por_terminar", queFalta: ["3 por separar"], faltan: 3 });
+  const camino = fila({ clave: "camino", estado: "en_camino", href: null });
+  const sinGuia = fila({ clave: "sin-guia", estado: "sin_guia", href: null });
+  const cerrado = fila({ clave: "cerrado", estado: "terminado", href: null });
+  const todas = [porContar, vacio, porCerrar, porTerminar, camino, sinGuia, cerrado];
+  it("cada fila va en una sola", () => {
+    expect(todas.map(vistaDe)).toEqual(["terminar", "terminar", "cerrar", "terminar", "camino", "camino", "cerrados"]);
+    expect(cuentaPorVista(todas)).toEqual({ terminar: 3, cerrar: 1, camino: 2, cerrados: 1 });
   });
-  it("los tramos: hoy y ayer, últimos 7 días, antes y sin fecha", () => {
-    const tramo = (instante: string | null) => tramoDeFecha(fila({ instante }), HOY);
-    expect([tramo("2026-11-17T15:00:00Z"), tramo("2026-11-16T15:00:00Z"), tramo("2026-11-10T15:00:00Z"), tramo("2026-11-09T15:00:00Z"), tramo(null)]).toEqual([
-      "Hoy y ayer",
-      "Hoy y ayer",
-      "Últimos 7 días",
-      "Antes",
-      "Sin fecha",
+  it("un envío que nadie contó no está completo: no se ofrece cerrarlo", () => {
+    expect(enviosPorCerrar(todas).map((f) => f.clave)).toEqual(["cerrar"]);
+    expect(enviosPorCerrar([fila({ contadas: 60, enStock: 60, creadoPorMi: true })])).toEqual([]);
+  });
+  it("abre en «Por cerrar»; si ahí no hay nada, en la primera que tiene algo", () => {
+    expect(vistaInicial(todas)).toBe("cerrar");
+    expect(vistaInicial([porCerrar, camino, cerrado])).toBe("cerrar");
+    expect(vistaInicial([porTerminar, camino, cerrado])).toBe("terminar");
+    expect(vistaInicial([camino, cerrado])).toBe("camino");
+    expect(vistaInicial([cerrado])).toBe("cerrados");
+    expect(vistaInicial([])).toBe("cerrar");
+  });
+  it("«Sigue aquí» es el más nuevo que alguien ya empezó; después uno por terminar; después uno vacío", () => {
+    const viejo = { ...porContar, clave: "viejo", instante: "2026-11-10T15:00:00Z" };
+    const vacioDeHoy = { ...vacio, instante: "2026-11-17T15:00:00Z" };
+    expect(envioQueSigue([viejo, vacioDeHoy, porContar, porTerminar])?.clave).toBe("contar");
+    expect(envioQueSigue([vacioDeHoy, porTerminar])?.clave).toBe("por-terminar");
+    expect(envioQueSigue([vacioDeHoy, porCerrar])?.clave).toBe("vacio");
+    expect(envioQueSigue([porCerrar, camino, cerrado])).toBeNull();
+    // Quien hizo la orden no la recibe (decisión 17).
+    expect(envioQueSigue([{ ...porContar, creadoPorMi: true, href: null }])).toBeNull();
+  });
+});
+
+describe("hace cuánto", () => {
+  const cuanto = (instante: string | null) => haceCuanto(fila({ instante }), HOY);
+  it("en días hasta dos semanas, después en semanas y en meses", () => {
+    expect([cuanto("2026-11-17T15:00:00Z"), cuanto("2026-11-16T15:00:00Z"), cuanto("2026-11-11T15:00:00Z"), cuanto("2026-11-03T15:00:00Z"), cuanto("2026-09-29T15:00:00Z"), cuanto("2026-08-17T15:00:00Z"), cuanto(null)]).toEqual([
+      "Hoy", "Ayer", "Hace 6 días", "Hace 2 semanas", "Hace 7 semanas", "Hace 3 meses", "Sin fecha",
     ]);
   });
   it("el día se lee en Lima: las 22:00 del 16 en Lima ya son el 17 en UTC, y siguen siendo «ayer»", () => {
-    expect(tramoDeFecha(fila({ instante: "2026-11-17T03:00:00Z" }), HOY)).toBe("Hoy y ayer");
-    expect(llevaMucho(fila({ estado: "contando", instante: "2026-11-15T03:00:00Z" }), HOY)).toBe(true);
+    expect(cuanto("2026-11-17T03:00:00Z")).toBe("Ayer");
   });
 });
 
-describe("lo recibido, en una línea", () => {
-  it("dice lo que ya entró; si nada entró, lo contado; si nada se contó, las prendas", () => {
-    expect(textoRecibido(fila({ unidades: 119, contadas: 68, enStock: 24 }))).toBe("24 de 119 en stock");
-    expect(textoRecibido(fila({ unidades: 177, contadas: 96 }))).toBe("96 de 177 contadas");
-    expect(textoRecibido(fila({ estado: "en_camino", unidades: 40 }))).toBe("40 prendas");
-    expect(textoRecibido(fila({ unidades: 60, contadas: 60, enStock: 60 }))).toBe("Las 60 en stock");
-    expect(textoRecibido(fila({ estado: "terminado", unidades: 92, enStock: 92 }))).toBe("92 en stock");
+describe("los filtros de la lista", () => {
+  const filas = [
+    fila({ clave: "reciente", instante: "2026-11-15T15:00:00Z", marcas: ["Kantu", "Quena"], contadas: 10, enStock: 9, faltan: 1 }),
+    fila({ clave: "mes", instante: "2026-10-25T15:00:00Z", marcas: ["Quena"], contadas: 10, enStock: 2, faltan: 8 }),
+    fila({ clave: "viejo", instante: "2026-09-01T15:00:00Z", marcas: ["Nativa"], contadas: 10, enStock: 5, faltan: 5 }),
+    fila({ clave: "sin-fecha", instante: null, marcas: ["Kantu"], contadas: 0, enStock: 0, faltan: 0 }),
+  ];
+  const quedan = (...puestos: string[]) => filtrarEnvios(filas, puestos, HOY).map((f) => f.clave);
+  it("sin ninguno, todas: del más nuevo al más antiguo y sin fecha al final", () => {
+    expect(quedan()).toEqual(["reciente", "mes", "viejo", "sin-fecha"]);
   });
-  it("sin saber cuántas trae, no inventa un total", () => {
-    expect(textoRecibido(fila({ unidades: null }))).toBe("Sin contar");
-    expect(textoRecibido(fila({ estado: "por_terminar", unidades: null, queFalta: "79 por separar" }))).toBe("79 por separar");
-    expect(textoRecibido(fila({ estado: "por_terminar", unidades: null, enStock: 12, queFalta: "79 por separar" }))).toBe("12 en stock · 79 por separar");
+  it("cuándo llegó: dos tramos suman, y lo que no tiene fecha no entra en ninguno", () => {
+    expect(quedan("c:semana")).toEqual(["reciente"]);
+    expect(quedan("c:mes")).toEqual(["reciente", "mes"]);
+    expect(quedan("c:semana", "c:antes")).toEqual(["reciente", "viejo"]);
   });
-  it("la parte en el stock ordena; sin total, no tiene", () => {
-    expect(parteEnStock(fila({ unidades: 120, enStock: 30 }))).toBe(0.25);
-    expect(parteEnStock(fila({ unidades: null, enStock: 30 }))).toBeNull();
+  it("marca: dos suman; marca y fecha se cruzan", () => {
+    expect(quedan("m:Kantu", "m:Nativa")).toEqual(["reciente", "viejo", "sin-fecha"]);
+    expect(quedan("m:Quena", "c:semana")).toEqual(["reciente"]);
+  });
+  it("el orden: el más antiguo o el menos avanzado primero", () => {
+    expect(quedan("o:antiguo")).toEqual(["viejo", "mes", "reciente", "sin-fecha"]);
+    expect(quedan("o:menos")).toEqual(["sin-fecha", "mes", "viejo", "reciente"]);
+  });
+  it("de los órdenes cabe uno solo; lo demás se suma y se quita", () => {
+    expect(alternarFiltro(["o:antiguo", "m:Kantu"], "o:menos")).toEqual(["m:Kantu", "o:menos"]);
+    expect(alternarFiltro(["m:Kantu"], "m:Quena")).toEqual(["m:Kantu", "m:Quena"]);
+    expect(alternarFiltro(["m:Kantu", "c:semana"], "m:Kantu")).toEqual(["c:semana"]);
+  });
+  it("cada marca dice cuántos envíos la traen, en orden alfabético", () => {
+    expect(opcionesDeFiltro(filas).filter((o) => o.apartado === "Marca").map((o) => `${o.texto} ${o.cantidad}`)).toEqual(["Kantu 2", "Nativa 1", "Quena 2"]);
+    expect(["c:mes", "o:menos", "m:Kantu"].map(textoDeFiltro)).toEqual(["Último mes", "Menos avanzado primero", "Kantu"]);
   });
 });
 
-describe("de quién llegó, en la fila", () => {
-  it("uno solo, su nombre; más de uno, «Proveedores varios»; ninguno, nada", () => {
-    expect(textoProveedores(["Textiles Andina SAC"])).toBe("Textiles Andina SAC");
-    expect(textoProveedores(["Textiles Andina SAC", "Sur EIRL"])).toBe("Proveedores varios");
-    expect(textoProveedores([])).toBeNull();
+describe("anular: solo lo que se abrió sin aviso, nadie contó y lleva días", () => {
+  const vacio = fila({ sinAviso: true, contadas: 0, instante: "2026-11-10T15:00:00Z" });
+  it("uno de hace una semana, sí; uno de hoy, uno contado o uno de Compras, no", () => {
+    expect(paraAnular(vacio, HOY)).toBe(true);
+    expect(paraAnular({ ...vacio, instante: "2026-11-17T15:00:00Z" }, HOY)).toBe(false);
+    expect(paraAnular({ ...vacio, contadas: 3 }, HOY)).toBe(false);
+    expect(paraAnular({ ...vacio, sinAviso: false }, HOY)).toBe(false);
+    expect(paraAnular({ ...vacio, version: null }, HOY)).toBe(false);
   });
-  it("aunque la fila diga «Proveedores varios», el buscador encuentra a cada uno por su nombre", () => {
-    const [f] = filasDeLaSede({ envios: [envio({ proveedores: ["Textiles Andina SAC", "Confecciones del Sur EIRL"] })], ordenes: [], porTerminar: [], recibidos: [] });
-    expect(textoProveedores(f.proveedores)).toBe("Proveedores varios");
-    expect(textoBuscableDeFila(f)).toContain("confecciones del sur");
+});
+
+describe("cómo va, en una línea", () => {
+  it("dice lo que falta; si no falta nada, lo que entró; si nadie contó, eso", () => {
+    expect(textoAvance(fila({ contadas: 146, enStock: 146, faltan: 12 }))).toBe("Faltan 12 de 158");
+    expect(textoAvance(fila({ contadas: 3, enStock: 2, faltan: 1 }))).toBe("Falta 1 de 3");
+    expect(textoAvance(fila({ contadas: 60, enStock: 60 }))).toBe("60 prendas en el stock");
+    expect(textoAvance(fila({ contadas: 0 }))).toBe("Nadie contó nada");
+    expect(textoAvance(fila({ estado: "en_camino", unidades: 40 }))).toBe("Compras anotó 40 prendas");
+    expect(textoAvance(fila({ estado: "terminado", enStock: 1 }))).toBe("1 prenda en el stock");
+  });
+  it("las dañadas entraron, pero aparte: no se dicen «en el stock»", () => {
+    expect(textoAvance(fila({ contadas: 60, enStock: 60, danadas: 3 }))).toBe("57 prendas en el stock y 3 dañadas aparte");
+    expect(textoVaEnElStock(fila({ contadas: 51, enStock: 39, danadas: 1, faltan: 12 }))).toBe("38 de 51 en el stock y 1 dañada aparte");
+    expect(textoVaEnElStock(fila({ contadas: 51, enStock: 39, faltan: 12 }))).toBe("39 de 51 en el stock");
+    expect(textoEnElStock([fila({ enStock: 60, danadas: 3 }), fila({ enStock: 1 })])).toBe("58 prendas en el stock y 3 dañadas aparte");
+    expect(textoEnElStock([fila({ enStock: 1 })])).toBe("1 prenda en el stock");
+    // Un dato raro de la base (más dañadas que lo que entró) nunca da una cuenta negativa.
+    expect(textoEnElStock([fila({ enStock: 2, danadas: 9 })])).toBe("0 prendas en el stock y 2 dañadas aparte");
+  });
+  it("lo que falta terminar se dice como se habla, sin puntos entre medio", () => {
+    expect(textoAvance(fila({ estado: "por_terminar", unidades: null, queFalta: ["79 por separar"] }))).toBe("79 por separar");
+    expect(textoAvance(fila({ estado: "por_terminar", unidades: null, enStock: 12, queFalta: ["79 por separar", "3 por crear"] }))).toBe("12 en el stock, 79 por separar y 3 por crear");
+  });
+  it("el titular de «Sigue aquí»", () => {
+    expect(titularDeLoQueSigue(fila({ contadas: 146, enStock: 146, faltan: 12 }))).toBe("Faltan 12 prendas");
+    expect(titularDeLoQueSigue(fila({ contadas: 2, enStock: 1, faltan: 1 }))).toBe("Falta 1 prenda");
+    expect(titularDeLoQueSigue(fila({ contadas: 0 }))).toBe("Nadie contó nada");
+  });
+  it("la barra: qué parte ya está en el stock; sin nada que medir, no hay", () => {
+    expect(parteEnStock(fila({ contadas: 30, enStock: 30, faltan: 90 }))).toBe(0.25);
+    expect(parteEnStock(fila({ contadas: 0 }))).toBeNull();
+    expect(parteEnStock(fila({ estado: "en_camino" }))).toBeNull();
+    expect(parteEnStock(fila({ estado: "terminado" }))).toBe(1);
+  });
+  it("las marcas: hasta tres, todas; con más, dos y cuántas quedan", () => {
+    expect(marcasDichas([])).toBeNull();
+    expect(marcasDichas(["Kantu"])).toBe("Kantu");
+    expect(marcasDichas(["Kantu", "Quena", "Amuza"])).toBe("Kantu, Quena y Amuza");
+    expect(marcasDichas(["Kantu", "Quena", "Amuza", "Strend"])).toBe("Kantu, Quena y 2 más");
   });
 });
 
@@ -163,6 +267,13 @@ describe("la búsqueda", () => {
     const [f] = filasDeLaSede({ envios: [envio({ numeroGuia: "T001-552", estado: "abierto" })], ordenes: [], porTerminar: [], recibidos: [] });
     const t = textoBuscableDeFila(f);
     for (const q of ["env-000001", "t001-552", "oc-000010", "anqori", "andina", "contando"]) expect(t.includes(q), q).toBe(true);
+  });
+});
+
+describe("un envío de muchos proveedores", () => {
+  it("el buscador encuentra a cada uno por su nombre", () => {
+    const [f] = filasDeLaSede({ envios: [envio({ proveedores: ["Textiles Andina SAC", "Confecciones del Sur EIRL"] })], ordenes: [], porTerminar: [], recibidos: [] });
+    expect(textoBuscableDeFila(f)).toContain("confecciones del sur");
   });
 });
 

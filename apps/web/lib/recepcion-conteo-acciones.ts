@@ -5,7 +5,7 @@ import { firmar, type Firma } from "@/lib/responsable-reglas";
 import type { ErrorDeBase } from "@/lib/recepcion-envio-acciones";
 import { ultimaCompraDe, type UltimaCompra } from "@/lib/costo-de-antes-reglas";
 import { leerCostoPrenda } from "@/lib/costo-prenda-reglas";
-import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
+import { leerResultadoDeSalida, leerSalidas, RPC_CORREGIR_SALIDA, RPC_LLEVAR_AL_STOCK, RPC_LLEVAR_CON_PRECIO, RPC_SALIDAS_DEL_ENVIO, type ArgsLlevarAlStock, type ArgsLlevarConPrecio, type ResultadoDeSalida, type SalidaDelEnvio } from "@/lib/recepcion-salida-reglas";
 import {
   leerConteosDelEnvio,
   leerCostoAnotado,
@@ -25,8 +25,6 @@ import {
   RPC_CORREGIR_GUIA,
   RPC_FOTO_PAPEL,
   RPC_PRECIO_RECEPCION,
-  RPC_PRECIOS_RECEPCION,
-  RPC_VALIDAR_PRECIOS,
   resultadoDeLigar,
   RPC_GUARDAR_CONTEO,
   RPC_CAMBIAR_LINEA,
@@ -34,8 +32,8 @@ import {
   RPC_LIGAR_PRENDA,
   RPC_PONER_PROVEEDOR,
   RPC_PONER_PROVEEDOR_DE_MARCA,
+  ENCABEZADO_CONTADAS_VISTAS,
   RPC_CANCELAR_RECEPCION,
-  RPC_COSTOS_DE_HOY,
   RPC_CORREGIR_PROVEEDOR,
   RPC_REABRIR_ENVIO,
   RPC_RESOLVER_PENDIENTE,
@@ -48,6 +46,7 @@ import {
   type ArgsResolverPendiente,
   type ConteosDelEnvio,
   type LineaParaCerrar,
+  type PrecioDeHoy,
   type RangoDePrecio,
   type ResultadoDeLigar,
   type ResultadoDeValidar,
@@ -62,7 +61,6 @@ import {
   type ObservacionDeEnvio,
 } from "@/lib/observaciones-envio-reglas";
 import { leerResultadoRecepcion, type ResultadoRecepcion } from "@/lib/recepcion-envio-reglas";
-import type { PrecioDeHoy } from "@/lib/recepcion-combinaciones-reglas";
 
 // Recibir contando primero (ADR-0393): lo que la cara A le pide a la base. Las reglas viven en cada función (el módulo Recibir, la sede, quien
 // hizo la orden no cuenta ni cierra, los candados de stock); aquí solo se arma la llamada con su firma. TODAS las que escriben firman con el
@@ -100,13 +98,15 @@ export async function leerConteos(despachoId: string): Promise<{ conteos: Conteo
   return { conteos: error ? null : leerConteosDelEnvio(data), error: error ?? null };
 }
 
-/** Cierra lo contado: lo detallado entra al stock, lo demás queda pendiente. */
+/** Cierra lo contado: lo detallado entra al stock, lo demás queda pendiente. `sinEspera`: la hoja que cierra varios dibuja su propio avance, fila por fila. */
 export async function cerrarConteo(
   args: { p_despacho_id: string; p_version: number; p_lineas: LineaParaCerrar[]; p_nota: string | null; p_token: string },
   firma: Firma | null,
   duenoId: string | null = null,
+  { sinEspera = false }: { sinEspera?: boolean } = {},
 ): Promise<{ resultado: ResultadoRecepcion | null; error: ErrorDeBase }> {
-  const { data, error } = (await firmar(conDueno(createClient().rpc(RPC_CERRAR_CONTEO as never, args as never), duenoId), firma)) as Respuesta;
+  const llamada = firmar(conDueno(createClient().rpc(RPC_CERRAR_CONTEO as never, args as never), duenoId), firma);
+  const { data, error } = (await (sinEspera ? llamada.setHeader("x-espera", "no") : llamada)) as Respuesta;
   return { resultado: error ? null : leerResultadoRecepcion(data), error: error ?? null };
 }
 
@@ -124,7 +124,10 @@ export async function cambiarPrecioEnRecepcion(
  * propio de la tienda si lo tiene encima del general: `fn_precios_en_sede`, la misma regla que la caja; `undefined` si no se pudo leer, y entonces
  * vale el general). Sin costo: esa columna es de otro permiso.
  */
-export async function leerPreciosDePrenda(productoId: string, ubicacionId: string | null): Promise<{ general: RangoDePrecio | null; enSede: RangoDePrecio | null | undefined }> {
+export async function leerPreciosDePrenda(
+  productoId: string,
+  ubicacionId: string | null,
+): Promise<{ general: RangoDePrecio | null; enSede: RangoDePrecio | null | undefined; porVariante?: Record<string, PrecioDeHoy> }> {
   const supabase = createClient();
   const { data, error } = await supabase.from("variantes").select("id, precio").eq("producto_id", productoId).eq("activo", true);
   const filas = (data ?? []).map((v) => ({ id: (v as { id: string }).id, precio: Number((v as { precio: number | string }).precio) })).filter((f) => Number.isFinite(f.precio));
@@ -135,7 +138,8 @@ export async function leerPreciosDePrenda(productoId: string, ubicacionId: strin
   const { data: propios, error: ep } = await leerPreciosPropiosDeVariantes(supabase, ubicacionId, filas.map((f) => f.id));
   if (ep) return { general, enSede: undefined };
   const efectivos = conPreciosDeSede(new Map(filas.map((f) => [f.id, f.precio])), leerPreciosEnSede(propios));
-  return { general, enSede: rango([...efectivos.values()]) };
+  const porVariante = Object.fromEntries(filas.map((f) => [f.id, { general: f.precio, sede: efectivos.get(f.id) ?? f.precio }]));
+  return { general, enSede: rango([...efectivos.values()]), porVariante };
 }
 
 /** ¿Se podría guardar este precio? Con el motivo si no, sin guardar nada: la pantalla lo pregunta antes de pedir la confirmación. Lectura. */
@@ -147,31 +151,11 @@ export async function validarPrecioEnRecepcion(
   return leerValidacionDePrecio(data, error);
 }
 
-/** El precio de varias combinaciones (color y talla) de una prenda de este envío, todo o nada: `todas` = el general de cada una, `sede` = el de la tienda
- *  que recibe (toda la prenda si se eligieron todas sus tallas al mismo precio; si no, una excepción por combinación). Con el envío abierto. */
-export async function cambiarPreciosEnRecepcion(
-  args: { p_despacho_id: string; p_producto_id: string; p_precios: Record<string, number>; p_alcance: "todas" | "sede" },
-  firma: Firma | null,
-): Promise<{ error: ErrorDeBase }> {
-  const { error } = (await firmar(createClient().rpc(RPC_PRECIOS_RECEPCION as never, args as never), firma)) as Respuesta;
-  return { error: error ?? null };
-}
-
-/** ¿Se podrían guardar esos precios por combinación? Con el motivo si no, sin guardar nada. Lectura. */
-export async function validarPreciosEnRecepcion(
-  args: { p_despacho_id: string; p_producto_id: string; p_precios: Record<string, number>; p_alcance: "todas" | "sede" },
-  firma: Firma | null,
-): Promise<ResultadoDeValidar> {
-  const { data, error } = (await firmar(createClient().rpc(RPC_VALIDAR_PRECIOS as never, args as never), firma)) as Respuesta;
-  return leerValidacionDePrecio(data, error);
-}
-
 /**
  * Lo que valen hoy las combinaciones de estas prendas: el precio general de cada variante y el que se cobra en ESTA tienda (su excepción, el precio de la
  * prenda aquí o el general: `fn_precios_en_sede`, la misma regla que la caja), y cuántas tallas activas tiene cada prenda (para saber si «solo esta tienda»
  * con todas queda como el precio de la prenda). Sin el costo: esa columna es de otro permiso. Si no se pudo leer, `null` y la pantalla sigue sin precios de hoy.
  */
-/** Lo que cuesta hoy cada combinación, para quien ve el dinero de Compras. Si la base no responde, vacío: la hoja dice «sin costo» y el cierre sigue igual. */
 /** Lo que la hoja de Recibir necesita para avisar de un costo dudoso antes de guardar (ADR-0668, A4). `null` si la base no respondió o la
  *  cuenta no ve el costo: la hoja no inventa una duda y la base sigue revisando al cerrar. */
 export async function leerReferenciasDeCosto(pide: { variantes: readonly string[]; categorias: readonly string[]; lineasDelEnvio: readonly string[] }): Promise<ReferenciasDeCosto | null> {
@@ -187,45 +171,6 @@ export async function leerReferenciasDeCosto(pide: { variantes: readonly string[
 export async function leerUltimaCompra(productoId: string): Promise<UltimaCompra | null> {
   const { data, error } = (await createClient().rpc("fn_costo_de_la_prenda" as never, { p_producto_id: productoId } as never)) as unknown as { data: unknown; error: unknown };
   return error ? null : ultimaCompraDe(leerCostoPrenda(data));
-}
-
-export async function leerCostosDeHoy(varianteIds: readonly string[]): Promise<Record<string, number>> {
-  if (varianteIds.length === 0) return {};
-  const { data, error } = (await createClient().rpc(RPC_COSTOS_DE_HOY as never, { p_variantes: [...varianteIds] } as never)) as unknown as Respuesta;
-  if (error || !data) return {};
-  return Object.fromEntries(
-    Object.entries(data as Record<string, number | string>)
-      .map(([id, costo]) => [id, Number(costo)] as const)
-      .filter(([, costo]) => Number.isFinite(costo)),
-  );
-}
-
-export async function leerPreciosDeCombinaciones(
-  productoIds: readonly string[],
-  ubicacionId: string | null,
-): Promise<{ porVariante: Record<string, PrecioDeHoy>; activasPorPrenda: Record<string, number> } | null> {
-  if (productoIds.length === 0) return { porVariante: {}, activasPorPrenda: {} };
-  const supabase = createClient();
-  const { data, error } = await supabase.from("variantes").select("id, producto_id, precio, activo").in("producto_id", [...productoIds]);
-  if (error) return null;
-  const filas = (data ?? []).map((v) => {
-    const f = v as { id: string; producto_id: string; precio: number | string; activo: boolean };
-    return { id: f.id, productoId: f.producto_id, precio: Number(f.precio), activo: f.activo };
-  });
-  let propios = new Map<string, number>();
-  if (ubicacionId && filas.length > 0) {
-    const { data: ps, error: ep } = await leerPreciosPropiosDeVariantes(supabase, ubicacionId, filas.map((f) => f.id));
-    if (!ep) propios = leerPreciosEnSede(ps);
-  }
-  const porVariante: Record<string, PrecioDeHoy> = {};
-  const activasPorPrenda: Record<string, number> = {};
-  for (const f of filas) {
-    if (!Number.isFinite(f.precio)) continue;
-    porVariante[f.id] = { general: f.precio, sede: propios.get(f.id) ?? f.precio };
-    // Las tallas activas con precio: la de obsequio (S/ 0) no cuenta (es lo que decide la base para «toda la prenda»).
-    if (f.activo && f.precio > 0) activasPorPrenda[f.productoId] = (activasPorPrenda[f.productoId] ?? 0) + 1;
-  }
-  return { porVariante, activasPorPrenda };
 }
 
 /** «Hacer ahora»: termina un pendiente o separa lo que quedó sin separar. */
@@ -287,9 +232,17 @@ export async function reabrirEnvio(
   return { abierto: error ? null : leerEnvioAbierto(data), error: error ?? null };
 }
 
-/** Cancela la recepción de un envío que llegó sin aviso y se abrió (ADR-0605): queda anulado, con quién, cuándo y por qué. */
-export async function cancelarRecepcion(args: { p_despacho_id: string; p_version: number; p_motivo: string }, firma: Firma | null): Promise<{ error: ErrorDeBase }> {
-  const { error } = (await firmar(createClient().rpc(RPC_CANCELAR_RECEPCION as never, args as never), firma)) as Respuesta;
+/**
+ * Cancela la recepción de un envío que llegó sin aviso y se abrió (ADR-0605): queda anulado, con quién, cuándo y por qué. `contadasVistas` es lo
+ * que la hoja dijo que se descartaba: si en la base ya es otro número, alguien contó mientras tanto y no se anula (`envio_conteo_cambiado`).
+ */
+export async function cancelarRecepcion(
+  args: { p_despacho_id: string; p_version: number; p_motivo: string },
+  firma: Firma | null,
+  contadasVistas: number,
+): Promise<{ error: ErrorDeBase }> {
+  const consulta = createClient().rpc(RPC_CANCELAR_RECEPCION as never, args as never).setHeader(ENCABEZADO_CONTADAS_VISTAS, String(Math.max(0, Math.trunc(contadasVistas))));
+  const { error } = (await firmar(consulta, firma)) as Respuesta;
   return { error: error ?? null };
 }
 
@@ -309,8 +262,13 @@ export async function abrirEnvioSinAviso(
 }
 
 /** El proveedor de todo lo de una marca en un envío sin aviso abierto (`p_marca_id` nulo = sin marca; Felipe 2026-11-07). Antes de cerrar. */
-export async function ponerProveedorDeMarca(args: { p_despacho_id: string; p_marca_id: string | null; p_proveedor_id: string }, firma: Firma | null): Promise<{ error: ErrorDeBase }> {
-  const { error } = (await firmar(createClient().rpc(RPC_PONER_PROVEEDOR_DE_MARCA as never, args as never), firma)) as Respuesta;
+export async function ponerProveedorDeMarca(
+  args: { p_despacho_id: string; p_marca_id: string | null; p_proveedor_id: string },
+  firma: Firma | null,
+  { sinEspera = false }: { sinEspera?: boolean } = {},
+): Promise<{ error: ErrorDeBase }> {
+  const llamada = firmar(createClient().rpc(RPC_PONER_PROVEEDOR_DE_MARCA as never, args as never), firma);
+  const { error } = (await (sinEspera ? llamada.setHeader("x-espera", "no") : llamada)) as Respuesta;
   return { error: error ?? null };
 }
 
@@ -361,6 +319,15 @@ export async function agregarFotoPapel(args: { p_despacho_id: string; p_papel_id
 /** Mete al stock lo repartido de una prenda sin cerrar el envío. */
 export async function llevarAlStock(args: ArgsLlevarAlStock, firma: Firma | null, duenoId: string | null = null): Promise<{ resultado: ResultadoDeSalida | null; error: ErrorDeBase }> {
   const { data, error } = (await firmar(conDueno(createClient().rpc(RPC_LLEVAR_AL_STOCK as never, args as never), duenoId), firma)) as Respuesta;
+  return { resultado: error ? null : leerResultadoDeSalida(data), error: error ?? null };
+}
+
+/**
+ * Lleva al stock y cambia el precio de venta en UNA transacción: si el stock no entra, el precio no cambia (antes eran dos llamadas, y un fallo de la
+ * segunda dejaba el precio cambiado sin decirlo). La misma marca hace seguro el reintento.
+ */
+export async function llevarAlStockConPrecio(args: ArgsLlevarConPrecio, firma: Firma | null, duenoId: string | null = null): Promise<{ resultado: ResultadoDeSalida | null; error: ErrorDeBase }> {
+  const { data, error } = (await firmar(conDueno(createClient().rpc(RPC_LLEVAR_CON_PRECIO as never, args as never), duenoId), firma)) as Respuesta;
   return { resultado: error ? null : leerResultadoDeSalida(data), error: error ?? null };
 }
 

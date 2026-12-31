@@ -16,7 +16,6 @@ import { leerCantidad } from "./alta-producto";
 import { diaLima, diasEntreFechas, hoyLima } from "./fechas-lima";
 import { sinBlancosDeMiles } from "./numero-escrito";
 import { esFalloDeRed, traducirError } from "./error-escritura";
-import type { CampoDeGuia } from "./guia-campos";
 import { leerNumero, aTexto } from "./orden-compra-alta";
 import {
   CAUSAS_FALTANTE,
@@ -28,7 +27,6 @@ import {
   type CausaSobrante,
   type Conteo,
   type DetalleEnvio,
-  type DiferenciaEnvio,
   type LineaEnvio,
   type PrendaRecepcion,
   type RecibidoEnvio,
@@ -37,7 +35,7 @@ import {
 } from "./recepcion-envio-reglas";
 import { opcionReposicion, type PrendaDebida } from "./nos-debe-reglas";
 import { ordenTalla } from "./catalogo-grupos";
-import { listaDicha } from "./lista-dicha";
+import { listaDicha, prendaDicha } from "./lista-dicha";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Nombres de la base
@@ -55,9 +53,6 @@ export const RPC_ANOTAR_COSTO = "anotar_costo_al_recibir";
 export const RPC_PRECIO_RECEPCION = "cambiar_precio_en_recepcion";
 /** ¿Se podría guardar este precio?, con el motivo si no: la misma regla que `cambiar_precio_en_recepcion`, sin guardar nada (`20261026180000`). Lectura. */
 export const RPC_VALIDAR_PRECIO = "validar_precio_en_recepcion";
-/** El precio de varias combinaciones (color y talla) de una prenda del envío, todo o nada (20261028234000). */
-export const RPC_PRECIOS_RECEPCION = "cambiar_precios_en_recepcion";
-export const RPC_VALIDAR_PRECIOS = "validar_precios_en_recepcion";
 export const RPC_RESOLVER_PENDIENTE = "resolver_pendiente_envio";
 /** «Crear ahora» deja la prenda creada en «Para después» (ADR-0393, 2026-10-26; migración `20261026163000`). */
 export const RPC_LIGAR_PRENDA = "ligar_prenda_a_pendiente";
@@ -101,7 +96,6 @@ export function ejesQuitables(
 export const RPC_REABRIR_ENVIO = "reabrir_envio";
 /** ADR-0605: cancelar la recepción de un envío sin aviso (abierto → anulado, con su motivo). */
 export const RPC_CANCELAR_RECEPCION = "cancelar_recepcion_envio";
-export const RPC_COSTOS_DE_HOY = "fn_costos_de_hoy";
 export const RPC_CORREGIR_PROVEEDOR = "corregir_proveedor_envio";
 export const RPC_SIN_AVISO = "abrir_envio_sin_aviso";
 /** Felipe 2026-10-14: el proveedor de un envío sin aviso que se abrió sin saberlo. */
@@ -115,6 +109,14 @@ export const TOPES_CONTEO = { contadas: 99999, descripcionNueva: 200, nota: 300,
 
 /** Pistas que la pantalla trata distinto del mensaje de la base (que ya viene en palabras de tienda). */
 export const HINT_CONTEO_CAMBIADO = "conteo_cambiado";
+/** `guardar_conteo_envio` no guardó: lo escrito volvía a repartir una prenda que ya entró al stock de esa línea (migración `20261230221000`). */
+export const HINT_YA_ENTRO = "recepcion_ya_entro";
+/** Lo que se le dice a quien contaba: lo mismo si lo nota la pantalla o si lo frena la base. */
+export const TEXTO_YA_ENTRO = "Una parte de esta línea ya entró al stock. Revisa lo que falta contar.";
+/** `cancelar_recepcion_envio` no anuló: lo contado ya no es lo que la hoja «Anular» dijo que se descartaba (migración `20261230221000`). */
+export const HINT_ENVIO_CONTEO_CAMBIADO = "envio_conteo_cambiado";
+/** El encabezado con que la hoja «Anular» dice cuántas prendas contadas vio. */
+export const ENCABEZADO_CONTADAS_VISTAS = "x-contadas-vistas";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Lectores tolerantes
@@ -301,9 +303,9 @@ export function modelosEnCeroDe(lineas: readonly Pick<LineaParaContar, "conteo">
   });
 }
 
-/** «Blusa 2 quedó en 0: no se guarda.» */
+/** «Blusa 2 quedó en 0: no se guarda.» Con más de tres, el primero y cuántos más: la frase no crece con el envío. */
 export const textoModelosEnCero = (nombres: readonly string[]): string =>
-  `${listaDicha(nombres)} ${nombres.length === 1 ? "quedó en 0: no se guarda." : "quedaron en 0: no se guardan."}`;
+  `${nombres.length > 3 ? `${nombres[0]} y ${nombres.length - 1} más` : listaDicha(nombres)} ${nombres.length === 1 ? "quedó en 0: no se guarda." : "quedaron en 0: no se guardan."}`;
 
 /** El tacho: el modelo sale de lo separado, con lo que se había contado de él. */
 export function quitarModelo(s: Separado, m: { productoId: string | null; nombre: string }): Separado {
@@ -476,7 +478,39 @@ export function cambiarCantidadNuevaDescrita(s: Separado, descripcion: string, c
 export function prendaCreadaDeNueva(s: Separado, descripcion: string, prenda: { productoId: string; nombre: string | null; codigo: string | null }): Separado {
   const nueva = s.nuevas.find((x) => x.descripcion === descripcion);
   if (!nueva) return s;
-  return sumarPrenda({ ...s, nuevas: s.nuevas.filter((x) => x !== nueva) }, prenda, nueva.cantidad);
+  const sin = { ...s, nuevas: s.nuevas.filter((x) => x !== nueva) };
+  // Todavía sin contar: queda en 0, lista para contarla (sumarla la dejaría en 1).
+  return nueva.cantidad > 0 ? sumarPrenda(sin, prenda, nueva.cantidad) : agregarPrendaEnCero(sin, prenda);
+}
+
+/** Lo que una prenda del catálogo dice de una talla y color, para reconocerla en otra. */
+type VarianteDePrenda = Pick<PrendaRecepcion["variantes"][number], "id" | "tallaId" | "colorCodigo" | "codigo">;
+type DeUnaPrenda = { productoId: string; variantes: readonly VarianteDePrenda[] };
+
+/** «Es otra prenda»: las tallas y colores de `de` que también tiene `a`, con las que `a` ya tenía. Lo que `a` no tiene queda por repartir. */
+export function repartoEnOtraPrenda(s: Separado, de: DeUnaPrenda, a: DeUnaPrenda): VarianteSeparada[] {
+  const juntas = new Map((s.prendas.find((p) => p.productoId === a.productoId)?.variantes ?? []).map((v) => [v.varianteId, v]));
+  for (const v of s.prendas.find((p) => p.productoId === de.productoId)?.variantes ?? []) {
+    const era = de.variantes.find((x) => x.id === v.varianteId);
+    const es = era && a.variantes.find((x) => x.tallaId === era.tallaId && x.colorCodigo === era.colorCodigo);
+    if (!es) continue;
+    const ya = juntas.get(es.id);
+    juntas.set(es.id, ya ? { ...ya, cantidad: ya.cantidad + v.cantidad, danadas: ya.danadas + v.danadas, solucion: ya.solucion ?? v.solucion } : { ...v, varianteId: es.id, codigo: es.codigo });
+  }
+  return [...juntas.values()];
+}
+
+/**
+ * «Es otra prenda» (ADR-0781): lo contado de `de` pasa a `a`; si ya estaba separada, se suman y va una sola vez. Con las mismas tallas y colores también pasa el
+ * reparto; si a la que sí es le falta alguno, pasa la cantidad y se termina de repartir en su tablero.
+ */
+export function pasarAOtraPrenda(s: Separado, de: DeUnaPrenda, a: DeUnaPrenda & { nombre: string | null; codigo: string | null }): Separado {
+  const cantidad = s.prendas.find((p) => p.productoId === de.productoId)?.cantidad ?? 0;
+  const sin = quitarPrenda(s, de.productoId);
+  if (cantidad === 0) return agregarPrendaEnCero(sin, a);
+  const junta = sumarPrenda(sin, a, cantidad);
+  const reparto = repartoEnOtraPrenda(s, de, a);
+  return sumaVariantes(reparto) === junta.prendas.find((p) => p.productoId === a.productoId)?.cantidad ? detallarPrenda(junta, a.productoId, reparto) : junta;
 }
 
 /**
@@ -540,42 +574,6 @@ export function leerCostoEnStock(v: unknown): CostoEnStock | null {
   const o = objeto(v);
   if (!o) return null;
   return { conCosto: entero(o.con_costo), sinCosto: entero(o.sin_costo), monto: cifra(o.monto) ?? 0, minimo: cifra(o.minimo), maximo: cifra(o.maximo) };
-}
-
-/** Suma lo ya entrado de varias líneas (la categoría vista como una sola en el cierre). `null` si ninguna lo trae. */
-export function sumarCostoEnStock(cs: readonly (CostoEnStock | null | undefined)[]): CostoEnStock | null {
-  const hay = cs.filter((c): c is CostoEnStock => !!c);
-  if (hay.length === 0) return null;
-  const minimos = hay.map((c) => c.minimo).filter((n): n is number => n != null);
-  const maximos = hay.map((c) => c.maximo).filter((n): n is number => n != null);
-  return {
-    conCosto: hay.reduce((a, c) => a + c.conCosto, 0),
-    sinCosto: hay.reduce((a, c) => a + c.sinCosto, 0),
-    monto: Math.round(hay.reduce((a, c) => a + c.monto, 0) * 100) / 100,
-    minimo: minimos.length ? Math.min(...minimos) : null,
-    maximo: maximos.length ? Math.max(...maximos) : null,
-  };
-}
-
-/**
- * Las filas de costo de lo que ya entró al stock (para `costoDelGrupo`): lo que entró con costo, con su monto exacto, y lo que entró sin él.
- * Con la base de antes (sin `en_stock_costo`) no se sabe: todo lo ya entrado cuenta como sin costo, como antes.
- */
-export function filasDeCostoEnStock(enStock: number, c: CostoEnStock | null | undefined): { unidades: number; costo: number | null; monto?: number }[] {
-  if (enStock <= 0) return [];
-  if (!c) return [{ unidades: enStock, costo: null }];
-  const filas: { unidades: number; costo: number | null; monto?: number }[] = [];
-  if (c.conCosto > 0) filas.push({ unidades: c.conCosto, costo: c.monto / c.conCosto, monto: c.monto });
-  const sin = Math.max(0, enStock - c.conCosto);
-  if (sin > 0) filas.push({ unidades: sin, costo: null });
-  return filas;
-}
-
-/** El costo de lo ya entrado, para la fila de «Revisa y cierra»: «S/ 40.68» o «S/ 15.00 a S/ 39.00». `null` si nada entró con costo. */
-export function textoCostoEnStock(c: CostoEnStock | null | undefined): string | null {
-  if (!c || c.conCosto === 0 || c.minimo == null || c.maximo == null) return null;
-  const s = (n: number) => `S/\u00a0${n.toFixed(2)}`;
-  return c.minimo === c.maximo ? s(c.minimo) : `${s(c.minimo)} a ${s(c.maximo)}`;
 }
 
 export type CierreDelEnvio = { tipo: "cierre" | "reapertura"; motivo: string | null; hechoPor: Persona | null; hechoEn: string | null; porDetallar: number | null; faltan: number | null };
@@ -840,13 +838,16 @@ export function argsGuardarConteo(p: {
   };
 }
 
+/** Lo que otra persona tenía en la línea y tu guardado reemplazó. */
+export type LoPisado = { contadas: number; quien: string | null; separado: Separado };
+
 /** Lo que contesta `guardar_conteo_envio`: la línea guardada y, si pisaste lo de otra persona, qué tenía. */
-export function leerGuardado(data: unknown): { conteo: ConteoDeLinea; pisaste: { contadas: number; quien: string | null } | null } | null {
+export function leerGuardado(data: unknown): { conteo: ConteoDeLinea; pisaste: LoPisado | null } | null {
   const r = objeto(Array.isArray(data) ? data[0] : data);
   const conteo = leerConteoDeLinea(r);
   if (!r || !conteo) return null;
   const p = objeto(r.pisaste);
-  return { conteo, pisaste: p ? { contadas: entero(p.contadas), quien: persona(p.contado_por)?.nombre ?? null } : null };
+  return { conteo, pisaste: p ? { contadas: entero(p.contadas), quien: persona(p.contado_por)?.nombre ?? null, separado: leerSeparado(p.separado) } : null };
 }
 
 /**
@@ -897,9 +898,54 @@ export function leerMovido(data: unknown): { origen: ConteoDeLinea; destino: Con
   return { origen, destino, yaEstaba: r.ya_estaba === true };
 }
 
-/** «Lucía había puesto 38: quedó tu 40». */
-export const textoPisaste = (p: { contadas: number; quien: string | null }, ahora: number): string =>
-  `${p.quien ? primerNombre(p.quien) : "Otra persona"} había puesto ${p.contadas}: quedó tu ${ahora}`;
+/** Lo separado, casilla por casilla: cada talla y color, cada prenda sin tallas y cada modelo por su nombre. */
+function casillasDe(s: Separado): Map<string, { que: string; n: number }> {
+  const m = new Map<string, { que: string; n: number }>();
+  for (const p of s.prendas) {
+    if (!p.variantes) m.set(p.productoId, { que: prendaDicha({ nombre: p.nombre ?? "una prenda" }), n: p.cantidad });
+    for (const v of p.variantes ?? []) m.set(v.varianteId, { que: prendaDicha({ nombre: p.nombre, color: v.color, talla: v.talla }), n: v.cantidad });
+  }
+  for (const x of s.nuevas) m.set(`nueva:${x.descripcion ?? ""}`, { que: x.descripcion ?? "lo que no se sabe qué es", n: x.cantidad });
+  return m;
+}
+
+/**
+ * Lo que la otra persona cambió desde lo que tú veías y tu guardado dejó distinto: es lo único que hay que volver a mirar. Lo que cambiaste tú no se
+ * cuenta como perdido. Una línea junta todas las prendas de su categoría y marca: lo pisado puede ser de una prenda que ni tenías abierta.
+ */
+export function loQueSePiso(vistas: Separado, suyas: Separado, quedaron: Separado): { que: string; puso: number }[] {
+  const antes = casillasDe(vistas);
+  const ahora = casillasDe(quedaron);
+  const deElla = casillasDe(suyas);
+  const claves = new Set([...deElla.keys(), ...antes.keys()]);
+  return [...claves].flatMap((k) => {
+    const puso = deElla.get(k)?.n ?? 0;
+    if (puso === (antes.get(k)?.n ?? 0) || puso === (ahora.get(k)?.n ?? 0)) return [];
+    return [{ que: deElla.get(k)?.que ?? antes.get(k)?.que ?? "", puso }];
+  });
+}
+
+/**
+ * «Lucía contó a la vez y quedó lo tuyo. Revisa: había puesto 1 en Vestido Floreado, negro, talla S». El total no basta: dos personas que suman una
+ * prenda cada una, en tallas distintas, dejan el mismo número y se perdía una sin que nadie lo notara (medido el 2026-12-30). Sin saber qué cambió,
+ * «Lucía había puesto 38: quedó tu 40».
+ */
+export function textoPisaste(p: LoPisado, conteo: { contadas: number; separado: Separado }, vistas: Separado): string {
+  const quien = p.quien ? primerNombre(p.quien) : "Otra persona";
+  const [primero, ...resto] = loQueSePiso(vistas, p.separado, conteo.separado);
+  if (primero) {
+    const mas = resto.length === 0 ? "" : resto.length === 1 ? ", y otro cambio" : `, y ${resto.length} cambios más`;
+    return `${quien} contó a la vez y quedó lo tuyo. Revisa: había puesto ${primero.puso} en ${primero.que}${mas}`;
+  }
+  if (p.contadas === conteo.contadas) return `${quien} contó a la vez y quedó lo tuyo: revisa sus tallas`;
+  return `${quien} había puesto ${p.contadas}: quedó tu ${conteo.contadas}`;
+}
+
+/** Otra persona guardó mientras se llevaba al stock (`conteo_cambiado`). La base nombra la línea entera («Vestidos · Boreal (fuera de la guía)»); aquí basta quién y qué hacer. */
+export function textoConteoCambiado(mensaje: string | null | undefined): string {
+  const quien = /\(lo guardó ([^)]+)\)/.exec(mensaje ?? "")?.[1];
+  return `${quien && quien !== "otra persona" ? primerNombre(quien) : "Otra persona"} contó a la vez: revisa las cantidades y vuelve a llevarla`;
+}
 
 export const primerNombre = (n: string | null | undefined): string => (n ?? "").trim().split(/\s+/)[0] ?? "";
 
@@ -1029,10 +1075,10 @@ export type CambioDePrecio = {
   rango?: RangoDePrecio;
 };
 
-/** «Precio de compra · Camisas y Blusas · S/ 18.50 → S/ 19.80» o, de venta, con dónde vale. Con tallas de precios distintos, el rango («S/ 69.90 a S/ 79.90 → …»). */
+/** «S/ 18.50 → S/ 19.80» o, de venta, con dónde vale: «S/ 69.90 → S/ 75.00 en todas las sedes». Con tallas de precios distintos, el rango («S/ 69.90 a S/ 79.90 → …»). */
 export function textoCambioDePrecio(c: CambioDePrecio, sede: string): string {
   const monto = (n: number) => `S/\u00a0${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const donde = c.tipo === "venta" ? (c.alcance === "sede" ? ` · solo ${sede}` : " · todas las sedes") : "";
+  const donde = c.tipo === "venta" ? (c.alcance === "sede" ? ` solo en ${sede}` : " en todas las sedes") : "";
   const antes = c.rango ? `${monto(c.rango.desde)} a ${monto(c.rango.hasta)} → ` : c.antes != null ? `${monto(c.antes)} → ` : c.tipo === "compra" ? "sin costo → " : "sin precio → ";
   return `${antes}${monto(c.despues)}${donde}`;
 }
@@ -1052,21 +1098,6 @@ export function cambioDePrecioDeCompra(nombre: string, antes: string, ahora: str
   if (nuevo.problema || nuevo.valor == null) return null;
   const previo = leerCostoCierre(antes).valor;
   return previo === nuevo.valor ? null : { tipo: "compra", nombre, antes: previo, despues: nuevo.valor, alcance: null };
-}
-
-/**
- * Un costo sin nada escrito antes (lo de fuera de la guía) se compara con lo que cuesta hoy la prenda: si no, un S/ 9 999 sobre una prenda de S/ 58
- * se leía «sin costo → S/ 9,999.00» (`/flujo-de-negocio`, 2026-11-03). Con costos distintos entre tallas, el rango; sin ningún costo conocido, igual que
- * antes. Devuelve `null` si queda en lo mismo que ya cuesta: no hay nada que confirmar.
- */
-export function conCostoDeHoy(c: CambioDePrecio, varianteIds: readonly string[], costosDeHoy: Readonly<Record<string, number>>): CambioDePrecio | null {
-  if (c.tipo !== "compra" || c.antes != null) return c;
-  const costos = varianteIds.map((id) => costosDeHoy[id]).filter((n): n is number => n !== undefined);
-  if (costos.length === 0) return c;
-  const desde = Math.min(...costos);
-  const hasta = Math.max(...costos);
-  if (desde !== hasta) return { ...c, rango: { desde, hasta } };
-  return desde === c.despues ? null : { ...c, antes: desde };
 }
 
 /** El precio de venta de una prenda cambió: lo escrito (válido) contra su precio de hoy. Con precios distintos entre tallas (un rango) cualquier
@@ -1097,7 +1128,12 @@ export type PrecioEditado = {
   alcance: "todas" | "sede";
   /** Por qué la base no guardaría lo escrito (`validar_precio_en_recepcion`): sale junto al campo y se borra al cambiar el precio o el alcance. */
   rechazo?: string | null;
+  /** El de cada talla y color activos, para «Distinto por color o talla». Sin él, la pantalla no afirma cuál cambia. */
+  porVariante?: Readonly<Record<string, PrecioDeHoy>>;
 };
+
+/** El precio de hoy de una variante: el general y el que se cobra en esta sede. */
+export type PrecioDeHoy = { general: number; sede: number };
 
 /** El precio de hoy contra el que se compara lo escrito: el de la sede si el precio vale solo para ella, si no el general. */
 export function hoyDelPrecio(e: Pick<PrecioEditado, "actual" | "actualSede" | "alcance">): RangoDePrecio | null | undefined {
@@ -1229,56 +1265,6 @@ export function faltaParaCerrar(p: {
   return f;
 }
 
-/** Los campos de la guía de foco del cierre (ADR-0284): los mismos que `faltaParaCerrar`, también los ya hechos (llevan su ✓). */
-export function camposDelCierre(
-  p: Parameters<typeof faltaParaCerrar>[0] & {
-    /** Sin aviso (Felipe 2026-11-07): las marcas cuyo proveedor falta; `cerrar_conteo_envio` no cierra sin él (`envio_sin_proveedor`). Lo sin marca es opcional: entra
-     *  «Por confirmar» y lo completa Compras (ADR-0752). Ver `deQuienLlego`. */
-    deQuien?: readonly FilaDeQuien[];
-    /** Lo escrito en «Número de guía» (Felipe 2026-10-14): opcional, se corrige si el papel dice otra cosa. */
-    guia?: string;
-  },
-): CampoDeGuia[] {
-  const falta = faltaParaCerrar(p);
-  const campos: CampoDeGuia[] = [];
-  for (const l of p.lineas) {
-    if (!lineaVisible(l)) continue;
-    const nombre = nombreDeLinea(l);
-    const dif = diferenciaDe(l);
-    const pideCausa = (dif != null && dif !== 0 && l.conteo) || (!l.linea && !p.sinAviso && contadasDe(l) > 0);
-    if (l.linea && !l.conteo) {
-      // La fila ya dice cuál: el error solo dice qué hacer (Felipe 2026-11-12).
-      campos.push({ id: idCampoCierre("contar", l.clave), nombre, requerido: true, hecho: false, pendiente: "Cuéntala, aunque no haya llegado nada." });
-      continue;
-    }
-    if (pideCausa) {
-      const f = falta.find((x) => x.clave === "causa" && x.linea === l.clave);
-      campos.push({ id: idCampoCierre("causa", l.clave), nombre: `Qué pasó · ${nombre}`, requerido: true, hecho: !f, pendiente: f ? `${f.texto}.` : "" });
-    }
-    // El costo de la LÍNEA. Sin aviso no se pide: lo que entra al stock ya lleva el de cada prenda (`camposDeCostoAlCerrar`) y lo que sigue sin
-    // identificar dirá el suyo cuando entre. Uno mal escrito que quedó de antes sí se lista: si no, se descartaría en silencio.
-    const costo = (p.decisiones[l.clave] ?? DECISION_VACIA).costo;
-    if (!l.linea && contadasDe(l) > 0 && !esRegaloFuera(l, p.decisiones[l.clave] ?? DECISION_VACIA) && (!p.sinAviso || leerCostoCierre(costo).problema !== null)) {
-      const f = falta.find((x) => x.clave === "costo" && x.linea === l.clave);
-      campos.push({ id: idCampoCierre("costo", l.clave), nombre: `Costo · ${nombre}`, requerido: true, hecho: !f, pendiente: f ? `${f.texto}.` : "" });
-    }
-  }
-  if (p.guia !== undefined) {
-    campos.push({ id: "guia", nombre: "Número de guía", requerido: false, hecho: p.guia.trim() !== "", pendiente: "Si el papel de la guía dice otra cosa, corrígela." });
-  }
-  for (const f of p.deQuien ?? []) {
-    campos.push({
-      id: idCampoProveedor(f.clave),
-      nombre: `De quién llegó · ${f.marca?.nombre ?? "Sin marca"}`,
-      requerido: f.marca !== null,
-      hecho: f.proveedor !== null,
-      pendiente: f.marca ? `Elige de quién llegó ${f.marca.nombre}: pregúntale a Compras.` : PIE_SIN_MARCA,
-    });
-  }
-  campos.push({ id: "responsable", nombre: "Quién cierra", requerido: true, hecho: p.responsable, pendiente: "Elige quién cierra." });
-  return campos;
-}
-
 /**
  * «De quién llegó», en un envío sin aviso (Felipe 2026-11-07: «casi nunca llega de uno solo»): una fila por marca de lo contado, con su proveedor. La base
  * ya lo puso solo cuando la marca tiene un único proveedor; si no se puede saber (dos proveedores, o «Sin marca»), la fila lo pide. `puestos` es lo que la
@@ -1360,99 +1346,7 @@ export type LineaParaCerrar = {
 export type CostosDePrendas = Readonly<Record<string, string>>;
 
 /** La clave del costo de una prenda nueva descrita (ADR-0519): su descripción tal cual quedó en el conteo. */
-export const claveCostoDeNueva = (descripcion: string): string => `nueva:${descripcion}`;
-
-/** Lo que dice el campo de costo de una prenda: lo suyo si lo tocó (aunque lo haya dejado vacío); si no, el costo de su línea. */
-export const costoDePrendaTexto = (textoLinea: string, propios: CostosDePrendas | undefined, clave: string): string =>
-  propios && Object.hasOwn(propios, clave) ? (propios[clave] ?? "") : textoLinea;
-
-/** Cada prenda de una línea que se puede costear: las identificadas (con producto) y las nuevas ya descritas. Lo que no tiene nombre todavía no
- *  está aquí (Felipe 2026-10-26: no se cambia el costo de algo que no se sabe qué es). */
-export type PrendaConCosto = { clave: string; nombre: string; unidades: number; nueva: boolean; producto: PrendaSeparada | null };
-
-export function prendasConCosto(l: Pick<LineaParaContar, "conteo">): PrendaConCosto[] {
-  const sep = l.conteo?.separado;
-  if (!sep) return [];
-  return [
-    ...sep.prendas.map((p): PrendaConCosto => ({ clave: p.productoId, nombre: p.nombre ?? p.codigo ?? "la prenda", unidades: p.cantidad, nueva: false, producto: p })),
-    ...sep.nuevas.flatMap((n): PrendaConCosto[] =>
-      n.descripcion ? [{ clave: claveCostoDeNueva(n.descripcion), nombre: n.descripcion, unidades: n.cantidad, nueva: true, producto: null }] : [],
-    ),
-  ];
-}
-
-/**
- * Lo que se sabe de un modelo para su «Ver detalle» en «Revisa y cierra» (Felipe 2026-11-07: «ver el detalle que se le puso para diferenciar esa prenda de
- * las demás»): lo que se escribió al agregarlo («para no confundirlo con otro»), si su nombre es provisional («Blusa 1»), quién lo contó y cuándo (lo más
- * reciente de las líneas donde vive). Una prenda ya existente no trae nota: su ficha la lee la pantalla.
- */
-export function detalleDelModelo(
-  lineas: readonly Pick<LineaParaContar, "conteo">[],
-  m: Pick<PrendaConCosto, "nueva" | "nombre" | "clave">,
-): { nota: string | null; provisional: boolean; contaron: string[]; contadoEn: string | null } {
-  const nueva = m.nueva ? lineas.flatMap((l) => l.conteo?.separado.nuevas ?? []).find((n) => n.descripcion === m.nombre) : undefined;
-  const conEsto = lineas.filter((l) => (m.nueva ? (l.conteo?.separado.nuevas ?? []).some((n) => n.descripcion === m.nombre) : (l.conteo?.separado.prendas ?? []).some((p) => p.productoId === m.clave)));
-  const contaron = [...new Set(conEsto.map((l) => l.conteo?.contadoPor?.nombre ?? null).filter((n): n is string => !!n))];
-  const contadoEn = conEsto.map((l) => l.conteo?.contadoEn ?? null).filter((x): x is string => !!x).sort().at(-1) ?? null;
-  return { nota: nueva?.nota?.trim() || null, provisional: nueva?.porDefecto === true, contaron, contadoEn };
-}
-
-/** El costo de un grupo de «Revisa y cierra», al pie de su tarjeta: lo que suma lo que ya tiene costo y cuántas prendas entran sin él. */
-export function costoDelGrupo(filas: readonly { unidades: number; costo: number | null; monto?: number }[]): { total: number; conCosto: number; sinCosto: number } {
-  let total = 0;
-  let conCosto = 0;
-  let sinCosto = 0;
-  for (const f of filas) {
-    if (f.costo == null) sinCosto += f.unidades;
-    else {
-      // `monto`: lo que ya entró al stock, sumado talla por talla en la base (sin redondear un promedio).
-      total += f.monto ?? f.costo * f.unidades;
-      conCosto += f.unidades;
-    }
-  }
-  return { total: Math.round(total * 100) / 100, conCosto, sinCosto };
-}
-
-/**
- * Cuántas unidades contadas de la línea todavía no son una prenda con nombre (ni identificada ni descrita): entran con el costo de la línea.
- * Lo que ya entró al stock está identificado (salió de `separado` al entrar), como en `sinIdentificarDelGrupo` (2026-11-08).
- */
-export function unidadesSinIdentificar(l: Pick<LineaParaContar, "conteo">): number {
-  const contadas = l.conteo?.contadas ?? 0;
-  return Math.max(0, contadas - (l.conteo?.enStock ?? 0) - prendasConCosto(l).reduce((a, p) => a + p.unidades, 0));
-}
-
-/** Lo que cada prenda cuesta de verdad al cerrar: su costo propio si es un monto y distinto del de la línea; vacío o igual al de la línea, el de la línea. */
-export function costosPropiosParaCerrar(l: LineaParaContar, textoLinea: string, propios: CostosDePrendas | undefined): Record<string, number> {
-  const r: Record<string, number> = {};
-  if (!propios) return r;
-  const deLinea = leerCostoCierre(textoLinea).valor;
-  for (const p of prendasConCosto(l)) {
-    if (!Object.hasOwn(propios, p.clave)) continue;
-    const c = leerCostoCierre(propios[p.clave] ?? "");
-    if (c.problema || c.valor == null || c.valor === deLinea) continue;
-    r[p.clave] = c.valor;
-  }
-  return r;
-}
-
-/** Los costos propios que están mal escritos, para frenar «Cerrar» antes de ir a la base (la base los rechaza con las mismas reglas). */
-export function costosDePrendaConProblema(
-  lineas: readonly LineaParaContar[],
-  propios: Readonly<Record<string, CostosDePrendas>>,
-): { linea: ClaveLinea; productoId: string; nombre: string; problema: string }[] {
-  const r: { linea: ClaveLinea; productoId: string; nombre: string; problema: string }[] = [];
-  for (const l of lineas) {
-    const t = propios[l.clave];
-    if (!t) continue;
-    for (const p of prendasConCosto(l)) {
-      if (!Object.hasOwn(t, p.clave)) continue;
-      const c = leerCostoCierre(t[p.clave] ?? "");
-      if (c.problema) r.push({ linea: l.clave, productoId: p.clave, nombre: p.nombre, problema: c.problema });
-    }
-  }
-  return r;
-}
+const claveCostoDeNueva = (descripcion: string): string => `nueva:${descripcion}`;
 
 /** `p_lineas` de `cerrar_conteo_envio`: una por conteo, con la versión que se vio. Las causas que ya no aplican se sueltan (la base las
  *  rechaza: «De … no falta nada»). */
@@ -1460,11 +1354,8 @@ export function lineasParaCerrar(
   lineas: readonly LineaParaContar[],
   decisiones: Readonly<Record<string, DecisionCierre>>,
   sinAviso: boolean,
-  costosPrendas: Readonly<Record<string, CostosDePrendas>> = {},
-  /** El costo propio de combinaciones (color y talla), por línea: `{ clave de línea: { variante_id | producto_id: costo } }` (`costosParaLinea`). */
-  costosCombinaciones: Readonly<Record<string, Readonly<Record<string, number>>>> = {},
-  /** ADR-0668 (A4): por línea, los montos que la persona confirmó en la hoja antes de cerrar. */
-  confirmadosEnLaHoja: Readonly<Record<string, readonly number[]>> = {},
+  /** El costo de lo que cuesta distinto de su línea: `{ clave de línea: { variante_id | producto_id: costo } }` (`costosQueYaTenia`). */
+  costos: Readonly<Record<string, Readonly<Record<string, number>>>> = {},
 ): LineaParaCerrar[] {
   return lineas
     .filter((l) => l.conteo !== null)
@@ -1479,7 +1370,7 @@ export function lineasParaCerrar(
       const regalo = !l.linea && sobrante === "regalo";
       // Un regalo de fuera de la guía entra a S/ 0: se manda 0 y ningún costo propio (la base los ignora igual).
       const costo = regalo ? 0 : leerCostoCierre(d.costo).valor;
-      const propios = regalo ? {} : { ...costosPropiosParaCerrar(l, d.costo, costosPrendas[l.clave]), ...(costosCombinaciones[l.clave] ?? {}) };
+      const propios = regalo ? {} : (costos[l.clave] ?? {});
       return {
         ...(l.linea ? { despacho_item_id: l.linea.id } : { extra_posicion: c.extraPosicion ?? 0 }),
         version: c.version,
@@ -1491,24 +1382,23 @@ export function lineasParaCerrar(
         // escrito antes no viaja.
         nota: (sobrante === VALOR_OTRO || faltante === VALOR_OTRO) && d.nota.trim() ? d.nota.trim().slice(0, TOPES_CONTEO.nota) : null,
         ...(Object.keys(propios).length > 0 ? { costos_prendas: propios } : {}),
-        ...confirmaMontosDeLinea(regalo, d.confirmaCosto, costo, propios, confirmadosEnLaHoja[l.clave] ?? []),
+        ...confirmaMontosDeLinea(regalo, d.confirmaCosto, costo, propios),
       };
     });
 }
 
 /**
  * Los montos confirmados de una línea (ADR-0668, A4). El «sí» del aviso de la base se da y se manda en el mismo instante: confirma los montos
- * que la línea tiene en ese momento (los que la persona acaba de ver). Lo confirmado en la hoja se suma tal cual.
+ * que la línea tiene en ese momento (los que la persona acaba de ver).
  */
 function confirmaMontosDeLinea(
   regalo: boolean,
   confirma: boolean,
   costo: number | null,
   propios: Readonly<Record<string, number>>,
-  enLaHoja: readonly number[],
 ): { confirma_montos?: number[] } {
   if (regalo) return {};
-  const montos = montosConfirmados([...(confirma ? [costo ?? 0, ...Object.values(propios)] : []), ...enLaHoja]);
+  const montos = confirma ? montosConfirmados([costo ?? 0, ...Object.values(propios)]) : [];
   return montos.length > 0 ? { confirma_montos: montos } : {};
 }
 
@@ -1552,8 +1442,8 @@ export function textoAnotarNueva(texto: string, r: { halladas: number; fallo: bo
 }
 
 export function nombreDeLinea(l: Pick<LineaParaContar, "categoria" | "marca" | "linea">): string {
-  const base = [l.categoria?.nombre, l.categoria ? marcaDeLinea(l).nombre : null].filter(Boolean).join(" · ") || "esta línea";
-  return l.linea?.descripcion ? `${base} · ${l.linea.descripcion}` : base;
+  const base = l.categoria ? `${l.categoria.nombre}${l.marca ? ` de ${l.marca.nombre}` : " sin marca"}` : "esta línea";
+  return l.linea?.descripcion ? `${base} (${l.linea.descripcion})` : base;
 }
 
 // ---- Lo que anotó la compra: las prendas exactas de una línea, de un toque a «¿Qué blusas son?» ---------------------------------------
@@ -1593,11 +1483,6 @@ export function separarAnotada(s: Separado, p: PrendaAnotada, cantidad: number):
   return describirNuevas(cambiarNuevasSinDescribir(s, Math.max(sinDescribir, n)), p.nombre, n);
 }
 
-/** El texto del botón principal: «Cerrar el envío · 40 contadas en Tienda TRU». */
-export function textoBotonCerrar(contadas: number, sede: string | null, reabierto: boolean): string {
-  return `${reabierto ? "Cerrar de nuevo" : "Cerrar el envío"} · ${contadas.toLocaleString("es-PE")} ${contadas === 1 ? "contada" : "contadas"}${sede ? ` en ${sede}` : ""}`;
-}
-
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Lo que queda para después (el envío cerrado)
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1607,17 +1492,6 @@ export type ParaDespues =
   | { tipo: "detalle"; linea: ClaveLinea; pendiente: PendienteDeLinea; cantidad: number; titulo: string; sub: string }
   | { tipo: "crear"; linea: ClaveLinea; pendiente: PendienteDeLinea; cantidad: number; titulo: string; sub: string };
 
-/**
- * Lo que dice el botón de cada fila de «Para después»: lo que hace, con las mismas palabras que «¿Qué … son?» al contar («+ Crear ahora»,
- * «Tallas y colores ahora»). Un pendiente «detalle» —una prenda que ya existe y espera sus tallas y colores, sea porque se separó sin
- * ellas o porque se acaba de crear— dice lo que le falta, no el genérico «Hacer ahora» de «Separar».
- */
-export const BOTON_DE_PENDIENTE: Record<ParaDespues["tipo"], string> = {
-  separar: "Hacer ahora",
-  detalle: "Tallas y colores ahora",
-  crear: "Crear o asociar",
-};
-
 /** Lo que queda por terminar, línea por línea: lo sin separar, cada «detalle» y cada «crear» con lo que todavía no entró. */
 export function paraDespues(lineas: readonly LineaParaContar[]): ParaDespues[] {
   const r: ParaDespues[] = [];
@@ -1625,11 +1499,11 @@ export function paraDespues(lineas: readonly LineaParaContar[]): ParaDespues[] {
     const c = l.conteo;
     if (!c) continue;
     const nombre = nombreDeLinea(l);
-    if (c.sinSeparar > 0) r.push({ tipo: "separar", linea: l.clave, cantidad: c.sinSeparar, titulo: `Separar ${textoPrendas(c.sinSeparar)}`, sub: `${nombre} · no se sabe qué prendas son` });
+    if (c.sinSeparar > 0) r.push({ tipo: "separar", linea: l.clave, cantidad: c.sinSeparar, titulo: `Separar ${textoPrendas(c.sinSeparar)}`, sub: `${nombre}, no se sabe qué prendas son` });
     for (const p of c.pendientes) {
       if (p.estado !== "pendiente" || p.quedan <= 0) continue;
-      if (p.tipo === "detalle") r.push({ tipo: "detalle", linea: l.clave, pendiente: p, cantidad: p.quedan, titulo: `${p.producto?.nombre ?? "Prenda"} · ${p.quedan} sin tallas`, sub: `${nombre} · faltan tallas y colores` });
-      else r.push({ tipo: "crear", linea: l.clave, pendiente: p, cantidad: p.quedan, titulo: `${p.quedan === 1 ? "1 prenda nueva" : `${p.quedan} prendas nuevas`}${p.descripcion ? ` · ${p.descripcion}` : ""}`, sub: `${nombre} · por crear en el catálogo` });
+      if (p.tipo === "detalle") r.push({ tipo: "detalle", linea: l.clave, pendiente: p, cantidad: p.quedan, titulo: `${p.producto?.nombre ?? "Prenda"}: ${p.quedan} sin tallas`, sub: `${nombre}, faltan tallas y colores` });
+      else r.push({ tipo: "crear", linea: l.clave, pendiente: p, cantidad: p.quedan, titulo: `${p.quedan === 1 ? "1 prenda nueva" : `${p.quedan} prendas nuevas`}${p.descripcion ? `: ${p.descripcion}` : ""}`, sub: `${nombre}, por crear en el catálogo` });
     }
   }
   return r;
@@ -1652,136 +1526,13 @@ export function resumenDelCierre(lineas: readonly LineaParaContar[]): { sePueden
   return { sePuedenVender, guardadas };
 }
 
-/**
- * La línea bajo «ENV-… recibido» en el aviso al cerrar (Felipe 2026-11-16, maqueta `recibir-cierre-recibo-2026-11`): qué entró y qué no cuadró, en pocas
- * palabras. Reemplaza al aviso de esquina «ENV-… cerrado» (`textoDelEnvioCerrado`): el aviso nuevo ya dice lo mismo y ofrece qué hacer después.
- * Sin guía (llegó sin aviso) no hay con qué compararse: nunca dice «llegó completo».
- */
-export function lineaDelAviso(c: { alAlmacen: number; paraDespues: number; sobran: number; faltan: number; conGuia: boolean }): string {
-  const n = (x: number) => x.toLocaleString("es-PE");
-  const partes: string[] = [];
-  if (c.alAlmacen > 0) partes.push(`${n(c.alAlmacen)} al almacén`);
-  if (c.paraDespues > 0) partes.push(`${n(c.paraDespues)} para después`);
-  if (c.sobran > 0) partes.push(`${n(c.sobran)} de más a Compras`);
-  if (c.faltan > 0) partes.push(c.faltan === 1 ? "falta 1" : `faltan ${n(c.faltan)}`);
-  if (c.conGuia && c.sobran === 0 && c.faltan === 0) partes.push("llegó completo");
-  return partes.join(" · ") || "Nada entró al almacén";
-}
-
 /** La línea sobre el botón de cerrar: «Al cerrar: 0 se pueden vender ya · 5 quedan guardadas para terminar después.» */
 export function textoResumenDelCierre(r: { sePuedenVender: number; guardadas: number }): string {
   // Al cerrar entran al almacén, no al piso: para venderlas todavía hay que bajarlas (prueba ciega, 2026-11-03).
   const entran = `${r.sePuedenVender.toLocaleString("es-PE")} ${r.sePuedenVender === 1 ? "queda en el almacén; bájala al piso para venderla" : "quedan en el almacén; bájalas al piso para venderlas"}`;
   const guardadas = `${r.guardadas.toLocaleString("es-PE")} ${r.guardadas === 1 ? "queda guardada" : "quedan guardadas"} para terminar después`;
   if (r.sePuedenVender === 0) return r.guardadas === 0 ? "Al cerrar: todavía no hay nada contado." : `Al cerrar: ${guardadas}.`;
-  return r.guardadas === 0 ? `Al cerrar: ${entran}.` : `Al cerrar: ${entran} · ${guardadas}.`;
-}
-
-/** Una fila del resumen que se firma al cerrar: una palabra y su cifra. `ambar` es lo que no cuadró con la guía. */
-export type FilaDeLaFirma = { texto: string; cifra: string; tono: "neutro" | "ambar" };
-
-/**
- * La firma del cierre aparece solo si algo no cuadró con la guía (Felipe 2026-11-16, maqueta `recibir-cierre-recibo-2026-11`): lo normal —5 de cada 6
- * envíos con guía llegan exactos— se cierra de un toque, como antes. Lo que llegó sin aviso no tiene con qué compararse y nunca cuenta como «de más».
- */
-export const pideFirmaAlCerrar = (c: { faltan: number; sobran: number }): boolean => c.faltan > 0 || c.sobran > 0;
-
-/** Lo que pasa al cerrar, una palabra y un número por fila (Felipe 2026-11-16: «hay mucho texto»). Solo van las filas con cifra, salvo «Al almacén». */
-export function filasDeLaFirma(c: { alAlmacen: number; sobran: number; faltan: number; paraDespues: number }): FilaDeLaFirma[] {
-  const n = (x: number) => x.toLocaleString("es-PE");
-  const filas: FilaDeLaFirma[] = [{ texto: "Al almacén", cifra: n(c.alAlmacen), tono: "neutro" }];
-  if (c.sobran > 0) filas.push({ texto: "De más · a Compras", cifra: `+${n(c.sobran)}`, tono: "ambar" });
-  if (c.faltan > 0) filas.push({ texto: "Faltan · a Compras", cifra: `−${n(c.faltan)}`, tono: "ambar" });
-  if (c.paraDespues > 0) filas.push({ texto: "Para después", cifra: n(c.paraDespues), tono: "neutro" });
-  return filas;
-}
-
-/** Lo que no cuadró de un envío cerrado, una fila por respuesta. */
-export type NoCuadro = {
-  tipo: "faltante" | "sobrante";
-  causa: string | null;
-  nota: string | null;
-  cantidad: number;
-  /** De qué es: las prendas que entraron por esas líneas o, si ninguna entró, su categoría y marca. */
-  que: string[];
-};
-
-/**
- * Lo que no cuadró, juntando lo que tuvo la misma respuesta (Felipe 2026-11-16, maqueta `recibir-cierre-recibo-2026-11`): en ENV-000023 eran tres
- * filas iguales —«+138 Polos · Otro», «+58 Pantalones · Otro», «+7 Vestidos · Otro»— que dicen menos que una sola con las tres prendas. Se juntan las de
- * la misma clase (falta o sobra), la misma causa y la misma nota, en el orden en que llegan.
- */
-export function noCuadroAgrupado(
-  diferencias: readonly DiferenciaEnvio[],
-  lineas: readonly { clave: ClaveLinea; conteo: { prendasEnStock?: string[] } | null }[],
-): NoCuadro[] {
-  const grupos = new Map<string, NoCuadro>();
-  for (const d of diferencias) {
-    if (d.cantidad <= 0) continue;
-    const clave: ClaveLinea = d.despachoItemId ? `item:${d.despachoItemId}` : `extra:${d.extra ?? 0}`;
-    const prendas = lineas.find((l) => l.clave === clave)?.conteo?.prendasEnStock ?? [];
-    const que = prendas.length > 0 ? prendas : [[d.categoria, d.marca].filter(Boolean).join(" · ") || "Sin categoría"];
-    const llave = [d.tipo, d.causa ?? "", d.nota ?? ""].join("|");
-    const g = grupos.get(llave) ?? { tipo: d.tipo, causa: d.causa, nota: d.nota, cantidad: 0, que: [] };
-    g.cantidad += d.cantidad;
-    for (const q of que) if (!g.que.includes(q)) g.que.push(q);
-    grupos.set(llave, g);
-  }
-  return [...grupos.values()];
-}
-
-export type VeredictoDelCerrado = {
-  titulo: string;
-  texto: string;
-  /** La insignia al lado del título; `null` si el botón ya dice lo que sigue. */
-  chip: { tono: "verde" | "neutro"; texto: string } | null;
-  /** El botón que lleva a terminar lo primero de «Para después»; `null` si no hay nada pendiente o ya hay prendas para etiquetar. */
-  accion: string | null;
-};
-
-/**
- * Qué dice el envío cerrado sobre el stock (formidable 2026-10-13, cambio 1). Con algo adentro: listas para etiquetar. Sin nada adentro y
- * con pendientes: un veredicto —están guardadas pero todavía no se pueden vender— y la acción que lo resuelve. La prueba ciega esperaba ver
- * sus prendas en el inventario y no leyó «Todavía nada entró al stock» como «falta esto». Siempre «prendas» (no la categoría: «las 5
- * polos» no concuerda).
- */
-export function veredictoDelCerrado(lineas: readonly LineaParaContar[], pendientes: readonly ParaDespues[]): VeredictoDelCerrado {
-  const { enStock } = cifrasDelEnvio(lineas);
-  if (enStock > 0) {
-    return {
-      titulo: `${textoPrendas(enStock)} ya ${enStock === 1 ? "está" : "están"} en el stock del almacén`,
-      texto: `${enStock === 1 ? "Es la que ya tiene" : "Son las que ya tienen"} tallas y colores. Todo llegó sin etiqueta: lo que sigue es imprimir la etiqueta de precio y colgarlas.`,
-      chip: { tono: "verde", texto: "Listas para etiquetar" },
-      accion: null,
-    };
-  }
-  const guardadas = pendientes.reduce((a, p) => a + p.cantidad, 0);
-  if (guardadas === 0) {
-    return { titulo: "Nada entró al stock", texto: "En este envío no se contó ninguna prenda.", chip: { tono: "neutro", texto: "Sin prendas" }, accion: null };
-  }
-  const una = guardadas === 1;
-  const tipos = new Set(pendientes.map((p) => p.tipo));
-  const solo = tipos.size === 1 ? pendientes[0].tipo : null;
-  const falta =
-    solo === "separar"
-      ? una ? "decir qué modelo es, con su talla y su color" : "decir qué modelo es cada una, con su talla y su color"
-      : solo === "detalle"
-        ? una ? "ponerle su talla y su color" : "ponerles su talla y su color"
-        : solo === "crear"
-          ? una ? "crearla en el catálogo, con su talla y su color" : "crearlas en el catálogo, con su talla y su color"
-          : "terminar lo de abajo: qué modelo es cada una, su talla y su color";
-  const primera = pendientes[0].tipo;
-  // Con un solo pendiente, su «Hacer ahora» está justo abajo: un segundo botón que hace lo mismo hizo dudar a la prueba ciega
-  // (formidable, lista aparte del 2026-10-14; Felipe mandó resolverla). Con dos o más, el botón lleva al primero.
-  const unSoloPendiente = pendientes.length === 1;
-  return {
-    titulo: una ? "La prenda está guardada, pero todavía no se puede vender" : `Las ${guardadas.toLocaleString("es-PE")} prendas están guardadas, pero todavía no se pueden vender`,
-    texto: `${una ? "Está" : "Están"} en el almacén. Para ${una ? "venderla" : "venderlas"} falta ${falta}.${unSoloPendiente ? " Se hace abajo, con «Hacer ahora»." : ""}`,
-    chip: null,
-    accion: unSoloPendiente
-      ? null
-      : primera === "separar" ? (una ? "Separarla ahora" : "Separarlas ahora") : primera === "detalle" ? (una ? "Ponerle tallas ahora" : "Ponerles tallas ahora") : una ? "Crearla ahora" : "Crearlas ahora",
-  };
+  return r.guardadas === 0 ? `Al cerrar: ${entran}.` : `Al cerrar: ${entran}. ${guardadas}.`;
 }
 
 /** La insignia de la cabecera (maqueta A: «1 fardo en camino», «6 pendientes del fardo»): en qué está el envío, en una línea. */
@@ -1790,25 +1541,6 @@ export function insigniaDelEnvio(estado: string, pendientes: number): { tono: "p
   if (estado === "abierto") return { tono: "ambar", texto: "Contando" };
   if (estado === "cerrado") return pendientes > 0 ? { tono: "pizarra", texto: `${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"} del envío` } : { tono: "verde", texto: "Recibido" };
   return { tono: "neutro", texto: "Anulado" };
-}
-
-/**
- * La columna «Para después» del cierre (maqueta A): qué queda guardado de una línea y por qué, una frase por cosa —una prenda sin tallas,
- * las nuevas (descritas o no) y lo que nadie separó—. Vacía si todo entra al stock.
- */
-export function detalleParaDespues(l: LineaParaContar): string[] {
-  const c = l.conteo;
-  if (!c) return [];
-  const cat = (l.categoria?.nombre ?? "prendas").toLowerCase();
-  const r: string[] = [];
-  for (const p of c.separado.prendas) if (p.variantes === null && p.cantidad > 0) r.push(`${p.nombre ?? "Prenda"} · ${p.cantidad} sin tallas ni colores`);
-  for (const n of c.separado.nuevas) {
-    if (n.cantidad <= 0) continue;
-    r.push(n.descripcion ? `${n.descripcion} · ${n.cantidad} por crear` : `${n.cantidad} ${cat} ${n.cantidad === 1 ? "nueva" : "nuevas"} por crear`);
-  }
-  const sinSeparar = Math.max(0, contadasDe(l) - (c.enStock ?? 0) - totalSeparado(c.separado));
-  if (sinSeparar > 0) r.push(`${sinSeparar} ${cat} sin separar`);
-  return r;
 }
 
 /** Una combinación que entró al stock de un envío, con lo bueno (lo dañado queda en cuarentena y no se etiqueta). */
@@ -1838,38 +1570,6 @@ export function loQueEntroPorPrenda(recibidos: readonly Pick<RecibidoEnvio, "var
       return { nombre, cantidad: combinaciones.reduce((s, c) => s + c.cantidad, 0), combinaciones };
     })
     .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, "es"));
-}
-
-/** Lo que entró de UNA prenda, en tabla: un color por fila y una talla por columna (Felipe 2026-11-16, maqueta `recibir-cierre-recibo-2026-11`). Con 70 casillas
- *  sueltas no se veía lo raro —un polo con «Estándar» además de S, M y L, un color sin su L—; en tabla salta a la vista. Cada celda lleva su variante,
- *  para elegir de cuáles imprimir la etiqueta. Sin talla es «Única»; sin color, «Sin color». */
-export type MatrizQueEntro = {
-  tallas: string[];
-  filas: { color: string; celdas: Record<string, { varianteId: string; cantidad: number }>; total: number }[];
-};
-export function matrizDeLoQueEntro(p: Pick<PrendaQueEntro, "combinaciones">): MatrizQueEntro {
-  const tallas = [...new Set(p.combinaciones.map((c) => c.talla?.trim() || "Única"))].sort(ordenTalla);
-  const filas = new Map<string, MatrizQueEntro["filas"][number]>();
-  for (const c of p.combinaciones) {
-    const color = c.color?.trim() || "Sin color";
-    const talla = c.talla?.trim() || "Única";
-    const f = filas.get(color) ?? { color, celdas: {}, total: 0 };
-    const ya = f.celdas[talla];
-    f.celdas[talla] = ya ? { varianteId: ya.varianteId, cantidad: ya.cantidad + c.cantidad } : { varianteId: c.varianteId, cantidad: c.cantidad };
-    f.total += c.cantidad;
-    filas.set(color, f);
-  }
-  return { tallas, filas: [...filas.values()] };
-}
-
-/** Las etiquetas de lo elegido: una por prenda buena de cada combinación marcada (`/etiquetas-de-precio?unidades=…&envio=…`). Sin nada marcado, `null`. */
-export function urlEtiquetasDeLoQueEntro(despachoId: string, prendas: readonly PrendaQueEntro[], marcadas: ReadonlySet<string>): { href: string; etiquetas: number } | null {
-  const elegidas = prendas.flatMap((p) => p.combinaciones).filter((c) => marcadas.has(c.varianteId));
-  if (elegidas.length === 0) return null;
-  return {
-    href: `/etiquetas-de-precio?unidades=${elegidas.map((c) => `${c.varianteId}:${c.cantidad}`).join(",")}&envio=${despachoId}`,
-    etiquetas: elegidas.reduce((s, c) => s + c.cantidad, 0),
-  };
 }
 
 /** Lo que entró al stock del envío y lo que falta: las dos cifras del cierre. */
@@ -2074,7 +1774,7 @@ export function textoResuelto(r: { entraron: number; quedaronPendientes: number 
   const partes = [];
   if (r.entraron) partes.push(`${textoPrendas(r.entraron)} ${r.entraron === 1 ? "entró" : "entraron"} al stock`);
   if (r.quedaronPendientes) partes.push(`${r.quedaronPendientes} ${r.quedaronPendientes === 1 ? "quedó" : "quedaron"} para después`);
-  return partes.join(" · ") || "Listo";
+  return partes.join(" y ") || "Listo";
 }
 
 /** Por qué no se puede reabrir, en palabras de tienda (la pista de `fn_envio_reabrir_bloqueo`). */
@@ -2180,4 +1880,14 @@ export function mensajeAlGuardar(error: { message?: string | null; hint?: string
     return `Se cortó la conexión al ${contexto}: no sabemos si llegó a guardarse. Revisa el internet y vuelve a intentarlo: si ya se guardó, no se repite.`;
   }
   return traducirError(e, contexto);
+}
+
+/**
+ * Lo mismo para el conteo, que se guarda solo mientras se toca. El motivo queda a la vista sobre las tallas hasta que vuelve la red: en una línea, o en el celular tapa
+ * lo que se cuenta. No hace falta más: el número sigue escrito y repetir el guardado no suma nada.
+ */
+export function mensajeDelConteo(error: Parameters<typeof mensajeAlGuardar>[0]): string {
+  const e = error ? { message: error.message ?? "", code: error.code ?? null, details: error.details ?? null, hint: error.hint ?? null } : null;
+  if (e && !mensajeDeLaRecepcion(error) && esFalloDeRed(e)) return "No se guardó. Revisa el internet.";
+  return mensajeAlGuardar(error, "guardar lo contado");
 }

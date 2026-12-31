@@ -43,17 +43,6 @@ export function referenciaDe(costoTexto: string | null, precio: number | null): 
   return costo == null && p == null ? null : { costo, precio: p };
 }
 
-/** El costo y el precio que comparten todas las líneas de la compra de una categoría; si difieren, ese dato no se usa (no se adivina cuál es). */
-export function referenciaComun(pares: readonly ReferenciaDelModelo[]): ReferenciaDelModelo | null {
-  const unico = (vs: (number | null)[]) => {
-    const con = [...new Set(vs.filter((v): v is number => v != null && v > 0))];
-    return con.length === 1 ? con[0] : null;
-  };
-  const costo = unico(pares.map((r) => r.costo));
-  const precio = unico(pares.map((r) => r.precio));
-  return costo == null && precio == null ? null : { costo, precio };
-}
-
 /** Cuánto se parece por plata: «mismo» (los dos a menos de 2 %), «parecido» (en promedio a menos de 15 %) o nada. */
 export type ParecidoPorPlata = "mismo" | "parecido" | null;
 

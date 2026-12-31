@@ -10,7 +10,6 @@ import {
   fraseDeLaTabla,
   motivoParaLaBase,
   paradaQueRecibio,
-  pieAlMover,
   resumenDeLaTanda,
   seGuardaAlVolver,
   sinVolverAlStock,
@@ -124,12 +123,6 @@ describe("corregir sin cambiar el total", () => {
   it("solo talla y color mueven sin tocar lo contado: la cantidad, la otra prenda y «Otra cosa» sí lo pueden cambiar", () => {
     expect(OPCIONES_DE_CORRECCION.filter((o) => soloSeMueve(o.clave)).map((o) => o.clave)).toEqual(["talla", "color"]);
   });
-  it("el pie dice qué hacer con la diferencia, en singular y en plural", () => {
-    expect(pieAlMover(3, 6)).toBe("Quita 3 de donde estaban.");
-    expect(pieAlMover(3, 4)).toBe("Quita 1 de donde estaba.");
-    expect(pieAlMover(3, 1)).toBe("Faltan 2 por poner.");
-    expect(pieAlMover(3, 2)).toBe("Falta 1 por poner.");
-  });
 });
 
 describe("lo que sale del stock se dice", () => {
@@ -216,10 +209,10 @@ describe("tablaQueVuelve", () => {
   };
   const categoria = [{ id: "s", valor: "S", habitual: true }];
 
-  it("trae lo escrito y deja a la vista todos los colores: el destino de lo mal puesto suele ser otro", () => {
+  it("trae lo escrito y solo sus colores: los demás esperan debajo del tablero", () => {
     const t = tablaQueVuelve(prenda, ["NEG", "BEI"], categoria, [variante("s-neg", 3)]);
     expect(t.conteo.cantidades).toEqual({ "s-neg": "3" });
-    expect([...t.colores].sort()).toEqual(["BEI", "NEG"]);
+    expect(t.colores).toEqual(["NEG"]);
   });
   it("las tallas de siempre más las que traen cantidad", () => {
     const t = tablaQueVuelve(prenda, ["NEG", "BEI"], categoria, [variante("m-neg", 2)]);
@@ -264,6 +257,10 @@ describe("avisoDeLaTanda", () => {
   it("con un solo color, o sin color, no los cuenta", () => {
     expect(avisoDeLaTanda("Blusa Mar", 3, [{ cantidad: 3, talla: "M", color: "Negro" }]).detalle).toBe("3 de Blusa Mar");
     expect(avisoDeLaTanda("Blusa Mar", 3, [{ cantidad: 3 }]).detalle).toBe("3 de Blusa Mar");
+    // Lo dañado va a la cuarentena: no se dice como stock.
+    expect(avisoDeLaTanda("Falda Short", 6, [{ cantidad: 6 }], 1).detalle).toBe("5 de Falda Short. La dañada quedó aparte");
+    expect(avisoDeLaTanda("Falda Short", 6, [{ cantidad: 6 }], 2).detalle).toBe("4 de Falda Short. Las 2 dañadas quedaron aparte");
+    expect(avisoDeLaTanda("Falda Short", 1, [{ cantidad: 1 }], 1)).toEqual({ texto: "La dañada quedó aparte", detalle: "Falda Short: no entra al stock" });
   });
   it("un color sin prendas no cuenta, y los miles van con su separador", () => {
     const lineas = [

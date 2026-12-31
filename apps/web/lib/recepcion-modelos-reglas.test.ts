@@ -1,67 +1,47 @@
 import { describe, expect, it } from "vitest";
 import {
-  avanceDeCategoria,
-  camposDelConteoPorModelo,
   cantidadDeModelo,
-  categoriaAbierta,
   categoriasDelEnvio,
   categoriasDelFiltro,
-  categoriasEnOrden,
   cifrasDelResumen,
   claveDeCategoria,
-  conSigno,
   costoDeLaParada,
-  esToqueRepetido,
   estadoDeParada,
   focoTrasElFiltro,
   hayFiltro,
   filtrosPuestos,
-  fraseDelAvance,
-  etiquetaDelAvance,
   tallasParaDespues,
   faltanTallas,
-  siguienteFaltanTallas,
   porLlevarAlStock,
   tipoDeParada,
-  destinoDelEnter,
-  contadorDeParada,
   siguientePendiente,
-  primeroPorContar,
-  faltaAparteDeContar,
   gruposDelFiltro,
-  idCampoParada,
-  idCampoCategoria,
   modelosDelGrupo,
   hayQueIdentificar,
   modeloSeQuita,
   nombrePorDefecto,
   nombreDeParada,
   opcionesDelFiltro,
-  origenDelGrupo,
   paradaContada,
   paradaEnFoco,
   paradasDelGrupo,
+  repartirElegida,
   repartirModelo,
+  repartirOtraPrenda,
   repartirOtroCambio,
-  resumenDeCategoria,
   sePuedeQuitarCategoria,
   SIN_FILTRO,
   SIN_PROVEEDOR,
-  textoDeCosto,
   paradaDelNombre,
   marcaSugeridaDelModelo,
   parecidasDelNombre,
   yaEnStockDelEnvio,
-  categoriasConLoQueYaEntro,
-  tallasDeYaEnStock,
-  totalesPorTalla,
   lineasParaCorregir,
   claveTrasCorregir,
-  type CategoriaDelEnvio,
   type ParadaDelConteo,
 } from "./recepcion-modelos-reglas";
-import { agregarModeloEnCero, agregarPrendaEnCero, devolverModelo, quitarModelo, renombrarModelo } from "./recepcion-conteo-reglas";
-import { agruparLineas, idCampoIdentificar, repartirSeparado, sinIdentificarDelGrupo, type GrupoDeLineas } from "./recepcion-grupos-reglas";
+import { agregarModeloEnCero, agregarPrendaEnCero, devolverModelo, quitarModelo, renombrarModelo, repartoEnOtraPrenda } from "./recepcion-conteo-reglas";
+import { agruparLineas, repartirSeparado, sinIdentificarDelGrupo, type GrupoDeLineas } from "./recepcion-grupos-reglas";
 import { leerConteosDelEnvio, lineasParaContar, prendaCreadaDeNueva, TOPES_CONTEO, totalSeparado, type LineaParaContar, type Separado } from "./recepcion-conteo-reglas";
 import type { LineaEnvio, RecibidoEnvio } from "./recepcion-envio-reglas";
 
@@ -201,7 +181,6 @@ describe("paradas: lo que el Dial puede contar", () => {
     const g = grupo(deLaGuia(linea("l1", 6)));
     expect(hayQueIdentificar(g)).toBe(false);
     expect(paradasDelGrupo(g)).toEqual([]);
-    expect(camposDelConteoPorModelo(categoriasDelEnvio([g])).map((c) => c.nombre)).toEqual(["Los modelos de Vestidos"]);
   });
 
   it("si la compra anotó solo una parte, lo demás también entra como modelos, sin un total", () => {
@@ -233,18 +212,15 @@ describe("paradas: lo que el Dial puede contar", () => {
     expect(modelosDelGrupo(g).find((m) => m.nombre === "Vestido Mar")?.estado).toBe("fuera");
   });
 
-  it("un nombre por defecto: el primer número libre; contado conviene cambiarlo, pero no frena, y al renombrarlo se libera", () => {
+  it("un nombre por defecto: el primer número libre; lleva su nota, y al renombrarlo deja de serlo", () => {
     const nuevas = [{ cantidad: 2, descripcion: "Vestido 1", porDefecto: true, nota: "con lazo" }, { cantidad: 0, descripcion: "Vestido 3", porDefecto: true }];
     const extra = (s: Separado): LineaParaContar => ({ ...deLaGuia(linea("x", 0), { contadas: totalSeparado(s), separado: { prendas: [], nuevas: [] } }), clave: "extra:1", linea: null, dijeron: null, conteo: { ...deLaGuia(linea("x", 0), { contadas: totalSeparado(s) }).conteo!, separado: s } });
     const c = categoriasDelEnvio(agruparLineas([extra({ prendas: [], nuevas })]));
     expect(nombrePorDefecto("Vestido", c[0])).toBe("Vestido 2");
     expect(nombrePorDefecto("Vestido", null)).toBe("Vestido 1");
     expect(c[0].paradas[0].modelo?.nota).toBe("con lazo");
-    const campoNombre = camposDelConteoPorModelo(c).find((x) => x.nombre === "El nombre de Vestido 1");
-    expect(campoNombre).toMatchObject({ requerido: false, sugerido: true, hecho: false });
     const renombrado = renombrarModelo({ prendas: [], nuevas }, "vestido 1", { nombre: " Vestido  Luna ", nota: null });
     expect(renombrado.nuevas[0]).toEqual({ cantidad: 2, descripcion: "Vestido Luna" });
-    expect(camposDelConteoPorModelo(categoriasDelEnvio(agruparLineas([extra(renombrado)]))).some((x) => x.nombre.startsWith("El nombre de"))).toBe(false);
   });
 
   it("el tacho: solo en lo que agregó quien cuenta; al quitarlo baja lo contado", () => {
@@ -303,13 +279,6 @@ describe("costoDeLaParada: lo que cuesta cada prenda de lo que se cuenta", () =>
     expect(costoDeLaParada(paradaDe(g, "Vestido Antonella"))).toEqual({ desde: 80, hasta: 80 });
   });
 
-  it("la misma prenda comprada dos veces a distinto costo dice de uno a otro", () => {
-    const g = grupo(deLaGuia(sofia({ costoUnitario: 30 })), deLaGuia(linea("l-sofia-2", 2, { descripcion: "Vestido Sofía", costoUnitario: 35, prendaElegida: { productoId: "p-sofia", nombre: "Vestido Sofía", codigo: "VES-1" } })));
-    const c = costoDeLaParada(paradaDe(g, "Vestido Sofía"));
-    expect(c).toEqual({ desde: 30, hasta: 35 });
-    expect(textoDeCosto(c!)).toBe("S/\u00a030.00 a S/\u00a035.00");
-  });
-
   it("lo corregido en el conteo le gana al costo de la orden", () => {
     const base = deLaGuia(sofia({ costoUnitario: 30 }), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] } });
     const corregido = { ...base, conteo: { ...base.conteo!, costoUnitario: 33 } };
@@ -341,10 +310,6 @@ describe("costoDeLaParada: lo que cuesta cada prenda de lo que se cuenta", () =>
   it("sin costo, o en 0 porque nadie lo dijo, no dice nada", () => {
     expect(costoDeLaParada(paradasDelGrupo(grupo(deLaGuia(sofia({ costoUnitario: 0 }))))[0])).toBeNull();
   });
-
-  it("se lee con sus miles", () => {
-    expect(textoDeCosto({ desde: 1250.5, hasta: 1250.5 })).toBe("S/\u00a01,250.50");
-  });
 });
 
 describe("categoriasDelEnvio: cada categoría una sola vez", () => {
@@ -366,30 +331,6 @@ describe("categoriasDelEnvio: cada categoría una sola vez", () => {
     expect(categorias[0].dijeron).toBe(8);
   });
 
-  it("cada modelo sigue siendo de su grupo: contar uno no toca al otro proveedor", () => {
-    const [vestidos] = categoriasDelEnvio(delEnvio());
-    const anto = vestidos.paradas[1];
-    expect(origenDelGrupo(anto.grupo)).toBe("Textiles Andina · Otra Marca");
-    const r = repartirModelo(anto.grupo, anto.modelo!, 3);
-    expect(r.cambios.map((c) => c.clave)).toEqual(["item:l-anto"]);
-  });
-
-  it("con guía, cuadra contra lo que dijeron", () => {
-    const sinContar = categoriasDelEnvio(agruparLineas([deLaGuia(sofia())]))[0];
-    expect(resumenDeCategoria(sinContar)).toBe("Dijeron 5 · sin contar");
-    const contada = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 3 }), deLaGuia(lima())]))[0];
-    expect(resumenDeCategoria(contada)).toBe("Dijeron 12 · Contaste 3 · Faltan 9");
-    const grande = categoriasDelEnvio(agruparLineas([deLaGuia(linea("g", 12000, { descripcion: "Vestido Paula" }), { contadas: 9500 })]))[0];
-    expect(resumenDeCategoria(grande)).toBe("Dijeron 12,000 · Contaste 9,500 · Faltan 2,500");
-    expect(resumenDeCategoria(categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 5 })]))[0])).toBe("Dijeron 5 · Contaste 5 · Cuadra");
-    expect(resumenDeCategoria(categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 7 })]))[0])).toBe("Dijeron 5 · Contaste 7 · Sobran 2");
-  });
-
-  it("sin guía, lo contado y cuántos modelos trae", () => {
-    const extra: LineaParaContar = { ...deLaGuia(linea("x", 0), { contadas: 2, separado: { prendas: [], nuevas: [{ cantidad: 2, descripcion: "Vestido Mar" }, { cantidad: 0, descripcion: "Vestido Sol" }] } }), clave: "extra:1", linea: null, dijeron: null };
-    expect(resumenDeCategoria(categoriasDelEnvio(agruparLineas([extra]))[0])).toBe("2 contadas · 2 modelos");
-  });
-
   it("está hecha solo con todo contado y sin nada por identificar", () => {
     const sep = { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] };
     expect(categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 5, separado: sep })]))[0].hecha).toBe(true);
@@ -398,19 +339,7 @@ describe("categoriasDelEnvio: cada categoría una sola vez", () => {
   });
 });
 
-describe("abrir una categoría no cambia lo que se cuenta", () => {
-  it("abierta la de lo que se cuenta y, leyendo la lista, todas", () => {
-    expect(categoriaAbierta(true, false, false)).toBe(true);
-    expect(categoriaAbierta(false, false, false)).toBe(false);
-    expect(categoriaAbierta(false, true, false)).toBe(true);
-  });
-
-  it("la persona la puede dejar al revés, también la de lo que se cuenta", () => {
-    expect(categoriaAbierta(false, false, true)).toBe(true);
-    expect(categoriaAbierta(true, false, true)).toBe(false);
-    expect(categoriaAbierta(false, true, true)).toBe(false);
-  });
-
+describe("la llave de una categoría", () => {
   it("la llave es la categoría, aunque venga de dos proveedores; lo que no tiene categoría va solo", () => {
     const [a, b] = agruparLineas([deLaGuia(linea("l1", 1)), deLaGuia(linea("l2", 1, { proveedor: ANDINA }))]);
     expect(a.clave).not.toBe(b.clave);
@@ -418,88 +347,6 @@ describe("abrir una categoría no cambia lo que se cuenta", () => {
     expect(claveDeCategoria(a)).toBe(categoriasDelEnvio([a, b])[0].clave);
     const sinCategoria = { ...a, principal: { ...a.principal, categoria: null } };
     expect(claveDeCategoria(sinCategoria)).toBe(a.clave);
-  });
-});
-
-describe("categoriasEnOrden: por cantidad, de menos a más o de más a menos", () => {
-  const modelo = (id: string, enviado: number, categoria = VESTIDOS) => linea(id, enviado, { categoria, descripcion: `Modelo ${id}`, prendaElegida: { productoId: `p-${id}`, nombre: `Modelo ${id}`, codigo: null } });
-  const envio = (...conteos: Cuerpo[]) =>
-    categoriasDelEnvio(
-      agruparLineas([
-        deLaGuia(modelo("a", 50), conteos[0] ?? null),
-        deLaGuia(modelo("b", 900), conteos[1] ?? null),
-        deLaGuia(modelo("c", 200), conteos[2] ?? null),
-        deLaGuia(modelo("f1", 5000, FALDAS)),
-        deLaGuia(modelo("f2", 3000, FALDAS)),
-      ]),
-    );
-  const nombres = (c: { paradas: Parameters<typeof nombreDeParada>[0][] }) => c.paradas.map(nombreDeParada);
-
-  it("sin orden deja todo como viene en la compra", () => {
-    const categorias = envio();
-    expect(categoriasEnOrden(categorias, null)).toBe(categorias);
-  });
-
-  it("de menos a más ordena las categorías por su total y, dentro, sus modelos", () => {
-    const [primera, segunda] = categoriasEnOrden(envio(), "asc");
-    expect(primera.categoria?.nombre).toBe("Vestidos");
-    expect(nombres(primera)).toEqual(["Modelo a", "Modelo c", "Modelo b"]);
-    expect(segunda.categoria?.nombre).toBe("Faldas");
-    expect(nombres(segunda)).toEqual(["Modelo f2", "Modelo f1"]);
-  });
-
-  it("de más a menos, al revés", () => {
-    const [primera, segunda] = categoriasEnOrden(envio(), "desc");
-    expect(primera.categoria?.nombre).toBe("Faldas");
-    expect(nombres(primera)).toEqual(["Modelo f1", "Modelo f2"]);
-    expect(nombres(segunda)).toEqual(["Modelo b", "Modelo c", "Modelo a"]);
-  });
-
-  it("con la misma cantidad queda el orden de la compra", () => {
-    const iguales = categoriasDelEnvio(agruparLineas([deLaGuia(modelo("a", 10)), deLaGuia(modelo("b", 10)), deLaGuia(modelo("c", 10))]));
-    expect(nombres(categoriasEnOrden(iguales, "asc")[0])).toEqual(["Modelo a", "Modelo b", "Modelo c"]);
-    expect(nombres(categoriasEnOrden(iguales, "desc")[0])).toEqual(["Modelo a", "Modelo b", "Modelo c"]);
-  });
-
-  it("va por lo que anotó Compras: contar no mueve las filas bajo el dedo de quien cuenta", () => {
-    const antes = categoriasEnOrden(envio(), "desc");
-    const contando = categoriasEnOrden(envio({ contadas: 40000 }, { contadas: 1 }), "desc");
-    expect(contando.map((c) => nombres(c))).toEqual(antes.map((c) => nombres(c)));
-  });
-
-  it("lo que Compras no anotó va por lo contado", () => {
-    const sep = { prendas: [prendaSep("p-otra", "Vestido Otro", 500)], nuevas: [] };
-    const [vestidos] = categoriasEnOrden(categoriasDelEnvio(agruparLineas([deLaGuia(modelo("a", 50), { contadas: 550, separado: sep }), deLaGuia(modelo("b", 900))])), "desc");
-    expect(nombres(vestidos)).toEqual(["Modelo b", "Vestido Otro", "Modelo a"]);
-  });
-
-  it("no pierde nada ni toca la lista original", () => {
-    const categorias = envio();
-    const original = categorias.map((c) => nombres(c));
-    const ordenadas = categoriasEnOrden(categorias, "asc");
-    expect(ordenadas.flatMap((c) => nombres(c)).sort()).toEqual(original.flat().sort());
-    expect(categorias.map((c) => nombres(c))).toEqual(original);
-  });
-
-  it("«Falta: …» de la guía dice los modelos en el orden en que se ven", () => {
-    const campos = camposDelConteoPorModelo(categoriasEnOrden(envio(), "desc"));
-    expect(campos.map((c) => c.nombre)).toEqual(["Modelo f1", "Modelo f2", "Modelo b", "Modelo c", "Modelo a"]);
-  });
-
-  it("el pie de la lista no repite lo que falta por contar: solo dice lo demás (cambio 3 de /formidable)", () => {
-    const categorias = envio();
-    const paradas = categorias.flatMap((c) => c.paradas);
-    const deContar = camposDelConteoPorModelo(categorias);
-    // Contar cada modelo lo dice la línea de avance: en el pie no queda nada.
-    expect(deContar.length).toBeGreaterThan(0);
-    expect(faltaAparteDeContar(deContar, paradas)).toEqual([]);
-    // Lo que no es contar se queda: elegir quién cuenta, una categoría sin modelos, prendas sin identificar.
-    const quien = { id: "quien-cuenta", nombre: "Quién cuenta", requerido: true, hecho: false, pendiente: "Elige quién está contando." };
-    const sinModelos = { id: idCampoCategoria("vestidos"), nombre: "Los modelos de Vestidos", requerido: true, hecho: false, pendiente: "Agrega cada modelo." };
-    expect(faltaAparteDeContar([quien, ...deContar, sinModelos], paradas).map((c) => c.nombre)).toEqual(["Quién cuenta", "Los modelos de Vestidos"]);
-    // Un nombre que conviene poner usa el id de su modelo, pero no es contar (no es requerido): también se queda.
-    const nombre = { id: idCampoParada(paradas[0]), nombre: "El nombre de Vestido 1", requerido: false, sugerido: true, hecho: false, pendiente: "Ponle su nombre." };
-    expect(faltaAparteDeContar([nombre, ...deContar], paradas)).toEqual([nombre]);
   });
 });
 
@@ -644,29 +491,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
       expect(ps.some((p) => faltanTallas(p))).toBe(false);
     });
 
-    it("un modelo de un envío con aviso entra en «Faltan tallas» aunque su fila diga «Faltan N» o «Sobran N»", () => {
-      const conTallas = [{ variante_id: "v1", cantidad: 4, danadas: 0, danada_solucion: null, talla: "S", color: "Negro", codigo: null }];
-      // La fila lleva UN solo aviso, el más urgente: «Faltan 6» (a medias) o «Sobran 2» van antes que el ámbar «Faltan tallas» (`EstadoModelo`). La regla, en cambio, es de lo contado sin
-      // tallas que se pidió repartir ahora: ese modelo está igual en el filtro, en el número de la píldora y en el pie, y no en «Tallas para después». Si el filtro se limitara a las filas
-      // con el aviso ámbar, quedaría fuera de los dos filtros de tallas.
-      for (const [contadas, estado] of [[4, "a-medias"], [12, "sobran"]] as const) {
-        // Sofía vino anotada por 10, sin tallas y pedida para ahora; Lima ya tiene sus tallas y es desde donde se mira.
-        const ls = [
-          deLaGuia(sofia({ enviado: 10 }), { contadas, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", contadas)], nuevas: [] } }),
-          deLaGuia(lima(), { contadas: 4, separado: { prendas: [prendaSep("p-lima", "Vestido Lima", 4, conTallas)], nuevas: [] } }),
-        ];
-        const ps = paradasDe(ls);
-        expect(ps.find((p) => nombreDeParada(p) === "Vestido Sofía")?.modelo).toMatchObject({ esperadas: 10, contadas, estado, conTallas: false });
-        const enAhora = enAhoraDe(ps, "Vestido Sofía");
-        expect(nombresDelFiltro(ls, "faltan-tallas", enAhora)).toEqual(["Vestido Sofía"]);
-        expect(nombresDelFiltro(ls, "despues", enAhora)).toEqual([]);
-        const cifras = cifrasDelResumen(categoriasDelEnvio(agruparLineas(ls)), enAhora);
-        expect(cifras.estados["faltan-tallas"]).toBe(1);
-        expect(cifras.estados.despues).toBe(0);
-        expect(nombreDeParada(siguienteFaltanTallas(ps, claveDe(ps, "Vestido Lima"), enAhora)!)).toBe("Vestido Sofía");
-      }
-    });
-
     it("ningún modelo está en los dos, con cualquier reparto de «ahora» y «después»", () => {
       const ps = paradasDe(lineas());
       const nombres = ps.map(nombreDeParada);
@@ -683,51 +507,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
         expect(a.filter((n) => b.includes(n))).toEqual([]);
       }
     });
-
-    it("el pie lleva al siguiente de «Faltan tallas», da la vuelta y no nombra el que se mira", () => {
-      const conTallas = [{ variante_id: "v1", cantidad: 4, danadas: 0, danada_solucion: null, talla: "S", color: "Negro", codigo: null }];
-      const ls = [...lineas().slice(0, 2), deLaGuia(lima(), { contadas: 4, separado: { prendas: [prendaSep("p-lima", "Vestido Lima", 4, conTallas)], nuevas: [] } })];
-      const ps = paradasDe(ls);
-      // Las dos sin tallas se pidieron para ahora: el pie las recorre.
-      const enAhora = enAhoraDe(ps, "Vestido Sofía", "Vestido Antonella");
-      const lleva = (desde: string | null) => {
-        const p = siguienteFaltanTallas(ps, desde, enAhora);
-        return p ? nombreDeParada(p) : null;
-      };
-      const conAviso = ps.filter((p) => faltanTallas(p, enAhora)).map(nombreDeParada);
-      expect(conAviso).toHaveLength(2);
-      expect(lleva(claveDe(ps, "Vestido Lima"))).toBe(conAviso[0]);
-      expect(lleva(claveDe(ps, conAviso[0]))).toBe(conAviso[1]);
-      expect(lleva(claveDe(ps, conAviso[1]))).toBe(conAviso[0]);
-      expect(lleva(null)).toBe(conAviso[0]);
-      // Lo que se dejó para después no tiene el aviso: el pie no lleva a él.
-      expect(siguienteFaltanTallas(ps, claveDe(ps, conAviso[0]), enAhoraDe(ps, conAviso[0]))).toBeNull();
-    });
-
-    it("con un filtro puesto, el pie solo busca en lo que la lista muestra", () => {
-      const conTallas = (n: number) => [{ variante_id: "v1", cantidad: n, danadas: 0, danada_solucion: null, talla: "S", color: "Negro", codigo: null }];
-      // Sofía y Lima están repartidas y por llevar al stock; Antonella se pidió para ahora y no tiene tallas.
-      const ls = [
-        deLaGuia(sofia(), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5, conTallas(5))], nuevas: [] } }),
-        deLaGuia(antonella(), { contadas: 3, separado: { prendas: [prendaSep("p-anto", "Vestido Antonella", 3)], nuevas: [] } }),
-        deLaGuia(lima(), { contadas: 4, separado: { prendas: [prendaSep("p-lima", "Vestido Lima", 4, conTallas(4))], nuevas: [] } }),
-      ];
-      const ps = paradasDe(ls);
-      const enAhora = enAhoraDe(ps, "Vestido Antonella");
-      const desde = claveDe(ps, "Vestido Sofía");
-      // Sin filtro, el pie lleva a Antonella.
-      expect(nombreDeParada(siguienteFaltanTallas(ps, desde, enAhora, null)!)).toBe("Vestido Antonella");
-      // Con «Por llevar al stock», Antonella no se ve: el pie no la nombra y dice «Es el último de lo que filtraste».
-      const aLaVista = categoriasDelFiltro(agruparLineas(ls), { ...SIN_FILTRO, estado: "llevar" }, desde, enAhora).flatMap((c) => c.paradas);
-      expect(aLaVista.map(nombreDeParada)).not.toContain("Vestido Antonella");
-      expect(siguienteFaltanTallas(ps, desde, enAhora, aLaVista)).toBeNull();
-      // Con «Faltan tallas» puesto, sí: está a la vista.
-      const conElFiltro = categoriasDelFiltro(agruparLineas(ls), { ...SIN_FILTRO, estado: "faltan-tallas" }, desde, enAhora).flatMap((c) => c.paradas);
-      expect(nombreDeParada(siguienteFaltanTallas(ps, desde, enAhora, conElFiltro)!)).toBe("Vestido Antonella");
-      // Una búsqueda que la deja fuera también cuenta como filtro.
-      const buscando = categoriasDelFiltro(agruparLineas(ls), { ...SIN_FILTRO, texto: "lima" }, desde, enAhora).flatMap((c) => c.paradas);
-      expect(siguienteFaltanTallas(ps, desde, enAhora, buscando)).toBeNull();
-    });
   });
 
   it("las cifras del resumen son las de TODO el envío", () => {
@@ -738,38 +517,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
     expect(Math.round(r.avance ?? 0)).toBe(33);
     expect(r.estados).toEqual({ cuadran: 1, diferencia: 0, "por-contar": 2, "faltan-tallas": 0, despues: 1, llevar: 0 });
     expect(r.tipos).toEqual({ restock: { modelos: 2, contados: 1 }, nuevo: { modelos: 1, contados: 0 } });
-  });
-
-  it("la línea de arriba de la lista: qué falta, o cómo quedó (ADR-0645)", () => {
-    // Uno contado y dos por contar.
-    expect(fraseDelAvance(cifrasDelResumen(todas()))).toEqual({ texto: "Faltan 2 modelos por contar", tono: null });
-    const uno = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] } }), deLaGuia(lima())]));
-    expect(fraseDelAvance(cifrasDelResumen(uno))?.texto).toBe("Falta 1 modelo por contar");
-    // Todo contado y cuadra: verde.
-    const cuadra = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] } })]));
-    expect(fraseDelAvance(cifrasDelResumen(cuadra))).toEqual({ texto: "Todo contado", tono: "verde" });
-    // Todo contado y no cuadra: ámbar, con la diferencia.
-    const falta = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 3, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 3)], nuevas: [] } })]));
-    expect(fraseDelAvance(cifrasDelResumen(falta))).toEqual({ texto: "Todo contado · diferencia −2", tono: "ambar" });
-    // Sin nada que contar todavía, no dice nada.
-    expect(fraseDelAvance(cifrasDelResumen([]))).toBeNull();
-  });
-
-  it("la etiqueta del número: «contadas» mientras se cuenta, «Llegaron N de M» al terminar (auditoría 2026-11-12)", () => {
-    expect(etiquetaDelAvance(cifrasDelResumen(todas()), false)).toEqual({ antes: "", despues: "de 15 prendas contadas" });
-    const falta = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 3, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 3)], nuevas: [] } })]));
-    expect(etiquetaDelAvance(cifrasDelResumen(falta), false)).toEqual({ antes: "Llegaron", despues: "de 5" });
-    // Sin aviso no hay «de N».
-    expect(etiquetaDelAvance({ contadas: 1, dijeron: null, estados: { cuadran: 0, diferencia: 0, "por-contar": 1, "faltan-tallas": 0, despues: 0, llevar: 0 } }, true).despues).toBe("prenda contada");
-    expect(etiquetaDelAvance({ contadas: 4, dijeron: null, estados: { cuadran: 1, diferencia: 0, "por-contar": 0, "faltan-tallas": 0, despues: 0, llevar: 0 } }, true)).toEqual({ antes: "Llegaron", despues: "prendas" });
-    // Una sola prenda que se esperaba y llegó.
-    expect(etiquetaDelAvance({ contadas: 1, dijeron: 1, estados: { cuadran: 1, diferencia: 0, "por-contar": 0, "faltan-tallas": 0, despues: 0, llevar: 0 } }, false)).toEqual({ antes: "Llegó", despues: "de 1" });
-    expect(etiquetaDelAvance({ contadas: 0, dijeron: 1, estados: { cuadran: 0, diferencia: 0, "por-contar": 1, "faltan-tallas": 0, despues: 0, llevar: 0 } }, false).despues).toBe("de 1 prenda contada");
-  });
-
-  it("sin aviso, todo contado es verde aunque no haya con qué comparar", () => {
-    const suelta: LineaParaContar = { clave: "extra:1", linea: null, conteo: deLaGuia(linea("x", 0), { contadas: 4 }).conteo, categoria: VESTIDOS, marca: CAYLA, proveedor: SUR, dijeron: null };
-    expect(fraseDelAvance(cifrasDelResumen(categoriasDelEnvio(agruparLineas([suelta]))))).toEqual({ texto: "Todo contado", tono: "verde" });
   });
 
   it("lo que falta contar no es todavía un faltante", () => {
@@ -801,16 +548,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
     expect(r.dijeron).toBeNull();
     expect(r.avance).toBeNull();
     expect(r.contadas).toBe(4);
-  });
-
-  it("una diferencia se lee con su signo", () => {
-    expect([conSigno(3), conSigno(-1200), conSigno(0)]).toEqual(["+3", "−1,200", "0"]);
-  });
-
-  it("el avance de una categoría: con lo que dijeron, su parte; sin eso, lleno si se contó algo", () => {
-    expect(avanceDeCategoria({ dijeron: 200, contadas: 50 })).toBe(25);
-    expect(avanceDeCategoria({ dijeron: null, contadas: 3 })).toBe(100);
-    expect(avanceDeCategoria({ dijeron: null, contadas: 0 })).toBe(0);
   });
 
   describe("el filtro completo", () => {
@@ -857,12 +594,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
   describe("moverse por la lista", () => {
     const paradas = () => todas()[0].paradas;
 
-    it("el segundo toque de un doble clic no salta otro modelo", () => {
-      expect(esToqueRepetido(1000, 1120)).toBe(true);
-      expect(esToqueRepetido(1000, 1400)).toBe(false);
-      expect(esToqueRepetido(0, 5000)).toBe(false);
-    });
-
     it("al cambiar el filtro: si lo que se cuenta sigue a la vista, no se mueve; si no, a lo primero sin contar", () => {
       const lista = todas();
       const sofiaClave = paradas()[0].clave;
@@ -873,23 +604,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
 
     it("sin nada a la vista se queda donde está", () => {
       expect(focoTrasElFiltro([], "x")).toBe("x");
-    });
-
-    it("«Faltan N por contar» lleva al modelo que se mira si no se contó; si no, al primero sin contar desde ahí (cambio 3 de /formidable)", () => {
-      const ps = paradas();
-      const porNombre = (n: string) => ps.find((p) => nombreDeParada(p) === n)!;
-      const [sofia, antonella, lima] = ["Vestido Sofía", "Vestido Antonella", "Vestido Lima"].map(porNombre);
-      // El que se mira no está contado: es él.
-      expect(primeroPorContar(ps, antonella.clave)?.clave).toBe(antonella.clave);
-      // El que se mira ya está contado: el primero sin contar hacia adelante.
-      expect(primeroPorContar(ps, sofia.clave)?.clave).toBe(siguientePendiente(ps, sofia.clave)?.clave);
-      expect(paradaContada(primeroPorContar(ps, sofia.clave)!)).toBe(false);
-      // Sin nada en foco, el primero sin contar de la lista.
-      expect(primeroPorContar(ps, null)?.clave).toBe(ps.find((p) => !paradaContada(p))!.clave);
-      // Con todo contado no hay adónde ir.
-      expect(primeroPorContar([sofia], sofia.clave)).toBeNull();
-      expect(primeroPorContar([], null)).toBeNull();
-      expect(lima).toBeDefined();
     });
 
     it("al final de la lista, lo que sigue es lo que quedó sin contar: da la vuelta y no se devuelve a sí mismo (ADR-0645)", () => {
@@ -914,100 +628,6 @@ describe("Re stock, Producto nuevo y los estados del resumen", () => {
       // Si lo que se cuenta no está en la lista, el primero sin contar.
       expect(siguientePendiente(ps, "otra")?.clave).toBe(ps.find((p) => !paradaContada(p))!.clave);
     });
-  });
-});
-
-describe("destinoDelEnter: Enter nunca abre un modelo que ya tiene cantidad (Felipe 2026-11-14)", () => {
-  // Quien dicta cantidades hacia abajo sin mirar pisaba un conteo ya hecho: Enter abría el siguiente con su cifra seleccionada y la próxima tecla la reemplazaba.
-  const mar = (extra: Partial<LineaEnvio> = {}) => linea("l-mar", 4, { descripcion: "Vestido Mar", ...extra });
-  const sol = (extra: Partial<LineaEnvio> = {}) => linea("l-sol", 6, { descripcion: "Vestido Sol", ...extra });
-  // Sofía contada (5), Antonella «No llegó» (0 escrito), Lima sin contar, Mar contada (2), Sol sin contar.
-  const lista = () =>
-    categoriasDelEnvio(
-      agruparLineas([
-        deLaGuia(sofia(), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [] } }),
-        deLaGuia(antonella(), { contadas: 0 }),
-        deLaGuia(lima()),
-        deLaGuia(mar(), { contadas: 2, separado: { prendas: [], nuevas: [{ cantidad: 2, descripcion: "Vestido Mar" }] } }),
-        deLaGuia(sol()),
-      ]),
-    ).flatMap((c) => c.paradas);
-  const de = (ps: readonly ParadaDelConteo[], n: string) => ps.find((p) => nombreDeParada(p) === n)!;
-  const nombreDe = (p: ParadaDelConteo | null) => (p ? nombreDeParada(p) : null);
-
-  it("la lista de prueba es la que dice su nombre", () => {
-    const ps = lista();
-    expect(ps.map((p) => [nombreDeParada(p), contadorDeParada(p), p.modelo?.estado])).toEqual([
-      ["Vestido Sofía", 5, "cuadra"],
-      ["Vestido Antonella", 0, "no-llego"],
-      ["Vestido Lima", 0, "por-contar"],
-      ["Vestido Mar", 2, "a-medias"],
-      ["Vestido Sol", 0, "por-contar"],
-    ]);
-  });
-
-  it("en medio de la lista se salta lo que ya tiene cantidad", () => {
-    const ps = lista();
-    expect(nombreDe(destinoDelEnter(ps, de(ps, "Vestido Lima").clave))).toBe("Vestido Sol");
-  });
-
-  it("se detiene en un «No llegó» que está adelante: su contador está en cero", () => {
-    const ps = lista();
-    expect(nombreDe(destinoDelEnter(ps, de(ps, "Vestido Sofía").clave))).toBe("Vestido Antonella");
-  });
-
-  it("al final da la vuelta solo hacia lo que falta contar: un «No llegó» de arriba no se repasa", () => {
-    const ps = lista();
-    expect(nombreDe(destinoDelEnter(ps, de(ps, "Vestido Sol").clave))).toBe("Vestido Lima");
-  });
-
-  it("con todo contado y sin ceros adelante, no hay destino", () => {
-    const ps = lista().filter((p) => ["Vestido Sofía", "Vestido Antonella", "Vestido Mar"].includes(nombreDeParada(p)));
-    expect(destinoDelEnter(ps, de(ps, "Vestido Mar").clave)).toBeNull();
-  });
-
-  it("si lo que se cuenta es lo único sin contar, no hay destino", () => {
-    const ps = lista().filter((p) => ["Vestido Sofía", "Vestido Lima", "Vestido Mar"].includes(nombreDeParada(p)));
-    expect(destinoDelEnter(ps, de(ps, "Vestido Lima").clave)).toBeNull();
-  });
-
-  it("si lo que se cuenta no está en la lista (el buscador lo dejó fuera), el primero en cero de lo que se ve", () => {
-    const ps = lista();
-    expect(nombreDe(destinoDelEnter(ps, "otra"))).toBe("Vestido Antonella");
-    expect(nombreDe(destinoDelEnter(ps, null))).toBe("Vestido Antonella");
-    expect(destinoDelEnter([], "otra")).toBeNull();
-  });
-
-  it("un modelo agregado al contar, en 0, sigue siendo destino: adelante y al dar la vuelta", () => {
-    const g = grupo(deLaGuia(sofia(), { contadas: 5, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5)], nuevas: [{ cantidad: 0, descripcion: "Vestido Nube" }] } }));
-    const ps = paradasDelGrupo(g);
-    const nube = de(ps, "Vestido Nube");
-    expect([contadorDeParada(nube), paradaContada(nube)]).toEqual([0, false]);
-    expect(nombreDe(destinoDelEnter(ps, de(ps, "Vestido Sofía").clave))).toBe("Vestido Nube");
-    expect(nombreDe(destinoDelEnter([nube, ...ps.filter((p) => p !== nube)], de(ps, "Vestido Sofía").clave))).toBe("Vestido Nube");
-  });
-
-  it("un modelo con prendas ya en el stock no es destino: su contador las muestra", () => {
-    const reabierta = categoriasDelEnvio(agruparLineas([deLaGuia(lima()), deLaGuia(sofia({ enviado: 2 }), { contadas: 2, en_stock: 2 })])).flatMap((c) => c.paradas);
-    const enStock = de(reabierta, "Vestido Sofía");
-    expect([enStock.modelo?.enStock, contadorDeParada(enStock)]).toEqual([2, 2]);
-    expect(destinoDelEnter(reabierta, de(reabierta, "Vestido Lima").clave)).toBeNull();
-  });
-
-  it("la falla del código publicado, sin comprobar en los datos de producción (no se arregla aquí): un anotado que quedó en «No llegó» sin que nadie lo tocara sigue siendo destino si está adelante", () => {
-    // Envío con aviso: Sofía anotada, de una sola línea y en la línea principal de su grupo. Se agrega con + otro modelo dentro de su grupo: lo agregado se guarda en esa
-    // línea, la línea pasa a tener conteo y Sofía se deduce «contada» en 0, o sea «No llegó». Si Enter se la saltara, la falla quedaría más escondida que hoy.
-    const g = grupo(deLaGuia(sofia()));
-    const conAgregado = aplicar(g, repartirOtroCambio(g, agregarModeloEnCero(g.separado, { nombre: "Vestido Mar" })).cambios);
-    const falda = grupo(deLaGuia(linea("l-falda", 2, { categoria: FALDAS, descripcion: "Falda Rita" }), { contadas: 2, separado: { prendas: [], nuevas: [{ cantidad: 2, descripcion: "Falda Rita" }] } }));
-    const ps = categoriasDelEnvio([falda, conAgregado]).flatMap((c) => c.paradas);
-    expect(ps.map(nombreDeParada)).toEqual(["Falda Rita", "Vestido Sofía", "Vestido Mar"]);
-    const sofiaQuedo = de(ps, "Vestido Sofía");
-    expect([sofiaQuedo.modelo?.estado, paradaContada(sofiaQuedo)]).toEqual(["no-llego", true]);
-    expect(nombreDe(destinoDelEnter(ps, de(ps, "Falda Rita").clave))).toBe("Vestido Sofía");
-    expect(nombreDe(destinoDelEnter(ps, sofiaQuedo.clave))).toBe("Vestido Mar");
-    // Desde el último, la vuelta no vuelve a ella: ya no figura como «por contar».
-    expect(destinoDelEnter(ps, de(ps, "Vestido Mar").clave)).toBeNull();
   });
 });
 
@@ -1256,41 +876,6 @@ describe("contar un modelo", () => {
   });
 });
 
-describe("la guía de foco", () => {
-  it("sin nada en la lista, lo que sigue es agregar lo que llegó", () => {
-    expect(camposDelConteoPorModelo([]).map((c) => [c.id, c.hecho])).toEqual([["contar-agregar", false]]);
-  });
-
-  it("pide cada modelo anotado; lo que no venía anotado no pide nada", () => {
-    const g = agruparLineas([
-      deLaGuia(sofia(), { contadas: 7, separado: { prendas: [prendaSep("p-sofia", "Vestido Sofía", 5), prendaSep("p-x", "Vestido Mar", 2)], nuevas: [] } }),
-      deLaGuia(antonella()),
-    ]);
-    const categorias = categoriasDelEnvio(g);
-    const campos = camposDelConteoPorModelo(categorias);
-    expect(campos.map((c) => [c.nombre, c.hecho])).toEqual([
-      ["Vestido Sofía", true],
-      ["Vestido Antonella", false],
-    ]);
-    const parada = categorias[0].paradas.find((p) => p.modelo?.clave === "p-anto")!;
-    expect(campos[1].id).toBe(idCampoParada(parada));
-  });
-
-  it("pide identificar lo que quedó contado sin saber qué es, y lo lleva a la placa", () => {
-    const categorias = categoriasDelEnvio(agruparLineas([deLaGuia(sofia(), { contadas: 8 })]));
-    const campos = camposDelConteoPorModelo(categorias);
-    const identificar = campos.find((c) => c.id === idCampoIdentificar(categorias[0].grupos[0].clave));
-    expect(identificar?.hecho).toBe(false);
-    expect(identificar?.pendiente).toMatch(/^Faltan 8 prendas por identificar en Vestidos/);
-  });
-
-  it("sin aviso: lo de fuera de la guía no pide su número, pero sí que se sepa qué es", () => {
-    const extra: LineaParaContar = { ...deLaGuia(linea("x", 0), { contadas: 4 }), clave: "extra:1", linea: null, dijeron: null };
-    const categorias = categoriasDelEnvio(agruparLineas([extra]));
-    expect(camposDelConteoPorModelo(categorias).map((c) => c.id)).toEqual([idCampoIdentificar("extra:1")]);
-  });
-});
-
 describe("quitar una categoría entera (ADR-0605)", () => {
   it("una categoría se quita solo si nada de ella venía en la guía y nada entró al stock", () => {
     const fuera: LineaParaContar = { ...deLaGuia(linea("x", 0), { contadas: 4 }), clave: "extra:1", linea: null, dijeron: null };
@@ -1326,6 +911,14 @@ describe("parecidasDelNombre: antes de crear una repetida", () => {
 
 describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () => {
   const r = (prenda: string | null, cantidad: number, categoria: string | null = null) => ({ prenda, cantidad, categoria });
+  it("lo dañado cuenta como llegado y no lleva etiqueta: va a la cuarentena", () => {
+    const [f] = yaEnStockDelEnvio([
+      { prenda: "Falda Short", categoria: "Faldas", talla: "28", color: "Celeste", varianteId: "a", cantidad: 1, danadas: 1 },
+      { prenda: "Falda Short", categoria: "Faldas", talla: "30", color: "Celeste", varianteId: "b", cantidad: 5, danadas: 2 },
+    ]);
+    expect(f).toMatchObject({ cantidad: 6, danadas: 3, lineas: [{ varianteId: "b", cantidad: 3 }] });
+  });
+
   it("suma por prenda, sin importar la talla ni cómo se escribió", () => {
     expect(yaEnStockDelEnvio([r("Polo Dalia", 2), r("polo dalia", 3), r("Blusa Rosa", 1)]).map((y) => [y.prenda, y.cantidad])).toEqual([
       ["Blusa Rosa", 1],
@@ -1335,8 +928,6 @@ describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () =
   it("sin recibidos o sin nombre no dibuja nada, y lo que ya se ve como modelo con su cifra no se repite", () => {
     expect(yaEnStockDelEnvio(null)).toEqual([]);
     expect(yaEnStockDelEnvio([r(null, 3), r("Polo", 0)])).toEqual([]);
-    expect(yaEnStockDelEnvio([r("Polo Dalia", 2)], [{ nombre: "Polo Dalia", enStock: 2 }])).toEqual([]);
-    expect(yaEnStockDelEnvio([r("Polo Dalia", 2)], [{ nombre: "Polo Dalia", enStock: 0 }])).toHaveLength(1);
   });
   it("trae su categoría, y la misma prenda en dos categorías son dos filas", () => {
     const y = yaEnStockDelEnvio([r("Falda Jean", 2, "Faldas"), r("Falda Jean", 1, "Shorts")]);
@@ -1345,12 +936,12 @@ describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () =
       ["Shorts", 1],
     ]);
   });
-  it("arma la matriz talla × color: tallas en el orden de la curva, colores en el orden en que llegaron, sin talla al final", () => {
+  it("arma el tablero talla × color: tallas en el orden de la curva, colores en el orden en que llegaron, sin talla al final", () => {
     const [y] = yaEnStockDelEnvio([
       { prenda: "Polo", cantidad: 1, talla: "M", color: "Rojo" },
-      { prenda: "Polo", cantidad: 2, talla: "S", color: "Rojo" },
+      { prenda: "Polo", cantidad: 2, talla: "S", color: "Rojo", danadas: 1, marca: "Kantu" },
       { prenda: "Polo", cantidad: 1, talla: "M", color: "Rojo" },
-      { prenda: "Polo", cantidad: 4, talla: "L", color: "Azul" },
+      { prenda: "Polo", cantidad: 4, talla: "L", color: "Azul", danadas: 1 },
       { prenda: "Polo", cantidad: 3, talla: null, color: null },
     ]);
     expect(y.tallas).toEqual(["S", "M", "L", null]);
@@ -1359,10 +950,9 @@ describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () =
       { color: "Azul", porTalla: [0, 0, 4, 0], total: 4 },
       { color: null, porTalla: [0, 0, 0, 3], total: 3 },
     ]);
-    expect(totalesPorTalla(y)).toEqual([2, 2, 4, 3]);
-    expect(tallasDeYaEnStock(y)).toBe(4);
-    // La matriz suma lo mismo que la fila: nada se pierde al repartir.
+    // El tablero suma lo mismo que la fila; las dañadas van contadas adentro, no aparte.
     expect(y.colores.reduce((a, c) => a + c.total, 0)).toBe(y.cantidad);
+    expect([y.cantidad, y.danadas, y.marca]).toEqual([11, 2, "Kantu"]);
   });
   it("junta lo que entró por variante, para imprimir esas etiquetas y nada más (Felipe 2026-12-07)", () => {
     const v = (prenda: string, varianteId: string | null, cantidad: number) => ({ prenda, cantidad, varianteId, categoria: "Chalecos" });
@@ -1382,41 +972,6 @@ describe("yaEnStockDelEnvio: lo que un cierre anterior ya metió al stock", () =
     const [y] = yaEnStockDelEnvio([{ prenda: "Polo", cantidad: 1 }, { prenda: "Polo", cantidad: 2, productoId: "p-polo" }, { prenda: "polo", cantidad: 1, productoId: null }]);
     expect(y.productoId).toBe("p-polo");
     expect(yaEnStockDelEnvio([{ prenda: "Blusa", cantidad: 1 }])[0].productoId).toBeNull();
-  });
-});
-
-describe("categoriasConLoQueYaEntro: lo que ya entró, cada cosa en su categoría", () => {
-  const cat = (clave: string, nombre: string) => ({ clave, categoria: { id: clave, nombre }, grupos: [], paradas: [] }) as unknown as CategoriaDelEnvio;
-  const faldas = cat("c-faldas", "Faldas");
-  const vestidos = cat("c-vestidos", "Vestidos");
-  const y = (prenda: string, categoria: string | null) => ({ prenda, categoria });
-  const ya = [y("Falda Jean", "Faldas"), y("Vestido Lino", "vestidos"), y("Bolso", null), y("Casaca", "Casacas")];
-  const sin = { tipo: null, estado: null, texto: "" };
-
-  it("cada prenda va a su categoría por el nombre (sin importar mayúsculas), y lo que no encuentra la suya queda al pie", () => {
-    const r = categoriasConLoQueYaEntro([faldas, vestidos], [faldas, vestidos], ya, sin);
-    expect(r.porCategoria.get("c-faldas")?.map((x) => x.prenda)).toEqual(["Falda Jean"]);
-    expect(r.porCategoria.get("c-vestidos")?.map((x) => x.prenda)).toEqual(["Vestido Lino"]);
-    expect(r.sueltos.map((x) => x.prenda)).toEqual(["Bolso", "Casaca"]);
-    expect(r.categorias).toEqual([faldas, vestidos]);
-  });
-  it("una categoría que el filtro de proveedor o marca escondió no se vuelve suelta: lo suyo se esconde con ella", () => {
-    const r = categoriasConLoQueYaEntro([faldas], [faldas, vestidos], ya, sin);
-    expect(r.porCategoria.has("c-vestidos")).toBe(false);
-    expect(r.sueltos.map((x) => x.prenda)).toEqual(["Bolso", "Casaca"]);
-    expect(r.categorias).toEqual([faldas]);
-  });
-  it("buscando, solo lo que coincide, y la categoría escondida vuelve si lo suyo coincide", () => {
-    const r = categoriasConLoQueYaEntro([faldas], [faldas, vestidos], ya, { ...sin, texto: "lino" });
-    expect(r.categorias.map((c) => c.clave)).toEqual(["c-faldas", "c-vestidos"]);
-    expect([...r.porCategoria.keys()]).toEqual(["c-vestidos"]);
-    expect(r.sueltos).toEqual([]);
-  });
-  it("con «Re stock», «Producto nuevo» o un estado puestos, lo que ya entró no se muestra", () => {
-    const r = categoriasConLoQueYaEntro([faldas], [faldas, vestidos], ya, { ...sin, estado: "por-contar" });
-    expect(r.porCategoria.size).toBe(0);
-    expect(r.sueltos).toEqual([]);
-    expect(r.categorias).toEqual([faldas]);
   });
 });
 
@@ -1442,7 +997,7 @@ describe("crear la prenda de un modelo anotado por nombre: la referencia desapar
     ]);
   });
 
-  it("ya en el stock, la fila lleva el nombre de lo que entró por su línea y no se repite en «ya entraron»", () => {
+  it("ya en el stock, la fila lleva el nombre de lo que entró por su línea y «En el stock» la nombra igual", () => {
     const recibidos: RecibidoEnvio[] = [
       { despachoItemId: "l-sofia", extra: null, varianteId: "v1", productoId: "p-sofia", prenda: "Vestido Sofía", talla: "M", color: "Negro", cantidad: 5, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
       { despachoItemId: "l-lima", extra: null, varianteId: "v2", productoId: "p-lima", prenda: "Vestido Lima Midi", talla: "S", color: "Rojo", cantidad: 7, danadas: 0, costoUnitario: 30, categoria: "Vestidos", marca: "CAYLA" },
@@ -1460,7 +1015,11 @@ describe("crear la prenda de un modelo anotado por nombre: la referencia desapar
       ["Vestido Sofía", 5, 5, "cuadra"],
       ["Vestido Lima Midi", 7, 7, "cuadra"],
     ]);
-    expect(yaEnStockDelEnvio(recibidos, ms)).toEqual([]);
+    // Y «En el stock» las nombra igual.
+    expect(yaEnStockDelEnvio(recibidos).map((y) => [y.prenda, y.cantidad])).toEqual([
+      ["Vestido Lima Midi", 7],
+      ["Vestido Sofía", 5],
+    ]);
   });
 });
 
@@ -1493,5 +1052,108 @@ describe("corregir la categoría y la marca mientras se cuenta (Felipe 2026-11-1
     const p = deNombre(g, "Vestido Lima");
     expect(p.clave).toBe("p-sur|c-vestidos|m-cayla::nombre:vestido lima");
     expect(claveTrasCorregir(p, FALDAS.id, OTRA.id)).toBe("p-sur|c-faldas|m-otra::nombre:vestido lima");
+  });
+});
+
+describe("repartirElegida: la fila dice qué prenda es (ADR-0781)", () => {
+  const midi = { productoId: "p-midi", nombre: "Vestido Lima Midi", codigo: "VES-9" };
+  const filas = (g: GrupoDeLineas) => modelosDelGrupo(g).map((m) => [m.nombre, m.productoId, m.esperadas, m.contadas, m.estado]);
+  const elegida = (g: GrupoDeLineas, nombre: string | null) => {
+    const m = nombre === null ? null : (modelosDelGrupo(g).find((x) => x.nombre === nombre) ?? null);
+    const r = repartirElegida(g, m, midi);
+    return { r, g: aplicar(g, r.cambios) };
+  };
+
+  it("anotada por nombre y sin contar: la prenda cae en su línea, en 0, y sigue por contar", () => {
+    const { r, g } = elegida(grupo(deLaGuia(sofia()), deLaGuia(lima())), "Vestido Lima");
+    expect(r.cambios.map((c) => [c.linea.linea?.id, c.contadas])).toEqual([["l-lima", 0]]);
+    expect(filas(g)).toEqual([
+      ["Vestido Sofía", "p-sofia", 5, 0, "por-contar"],
+      ["Vestido Lima Midi", "p-midi", 7, 0, "por-contar"],
+    ]);
+  });
+
+  it("ya contada: lo contado pasa a la prenda y el total no cambia", () => {
+    const antes = grupo(deLaGuia(sofia()), deLaGuia(lima(), { contadas: 4, separado: { prendas: [], nuevas: [{ cantidad: 4, descripcion: "Vestido Lima" }] } }));
+    const { r, g } = elegida(antes, "Vestido Lima");
+    expect(r.contadas).toBe(4);
+    expect(filas(g)[1]).toEqual(["Vestido Lima Midi", "p-midi", 7, 4, "a-medias"]);
+  });
+
+  it("agregada al contar y en 0: queda en 0, no en 1", () => {
+    const base = grupo(deLaGuia(sofia()));
+    const con = aplicar(base, repartirOtroCambio(base, agregarModeloEnCero(base.separado, { nombre: "Vestido nuevo" })).cambios);
+    const { g } = elegida(con, "Vestido nuevo");
+    expect(filas(g)).toContainEqual(["Vestido Lima Midi", "p-midi", null, 0, "por-contar"]);
+    expect(filas(g).some(([nombre]) => nombre === "Vestido nuevo")).toBe(false);
+  });
+
+  it("contado sin decir de qué modelo: todas pasan a la prenda y ya no queda nada por identificar", () => {
+    const antes = grupo(deLaGuia(linea("l-x", 12), { contadas: 9, separado: { prendas: [], nuevas: [] } }));
+    expect(sinIdentificarDelGrupo(antes)).toBe(9);
+    const { r, g } = elegida(antes, null);
+    expect(r.contadas).toBe(9);
+    expect(sinIdentificarDelGrupo(g)).toBe(0);
+    expect(filas(g)).toEqual([["Vestido Lima Midi", "p-midi", null, 9, "contado"]]);
+  });
+
+  it("volver a 0 en su tablero no olvida qué prenda era", () => {
+    const { g } = elegida(grupo(deLaGuia(lima(), { contadas: 1, separado: { prendas: [], nuevas: [{ cantidad: 1, descripcion: "Vestido Lima" }] } })), "Vestido Lima");
+    const enCero = aplicar(g, repartirModelo(g, modelosDelGrupo(g)[0], 0).cambios);
+    expect(filas(enCero)).toEqual([["Vestido Lima Midi", "p-midi", 7, 0, "por-contar"]]);
+  });
+});
+
+describe("repartirOtraPrenda: «Es otra prenda» (ADR-0781)", () => {
+  const v = (id: string, tallaId: string, colorCodigo: string) => ({ id, tallaId, colorCodigo, codigo: `COD-${id}` });
+  const sep = (varianteId: string, cantidad: number, danadas = 0) => ({ varianteId, cantidad, danadas, solucion: null, talla: "M", color: "Negro", codigo: null });
+  const SOFIA = { productoId: "p-sofia", nombre: "Vestido Sofía", codigo: "VES-1", variantes: [v("s-m", "t-m", "NEG"), v("s-l", "t-l", "NEG")] };
+  const MIDI = { productoId: "p-midi", nombre: "Vestido Midi", codigo: "VES-9", variantes: [v("m-m", "t-m", "NEG"), v("m-l", "t-l", "NEG")] };
+  const filas = (g: GrupoDeLineas) => modelosDelGrupo(g).map((m) => [m.nombre, m.productoId, m.esperadas, m.contadas]);
+  // Como lo devuelve la base.
+  const deLaBase = (producto_id: string, nombre: string, codigo: string, vs: ReturnType<typeof sep>[]) => ({
+    producto_id,
+    nombre,
+    codigo,
+    cantidad: vs.reduce((a, x) => a + x.cantidad, 0),
+    variantes: vs.map((x) => ({ variante_id: x.varianteId, cantidad: x.cantidad, danadas: x.danadas, solucion: x.solucion, talla: x.talla, color: x.color, codigo: x.codigo })),
+  });
+  const contada = (vs: ReturnType<typeof sep>[], ...otras: ReturnType<typeof deLaBase>[]) => {
+    const prendas = [deLaBase("p-sofia", "Vestido Sofía", "VES-1", vs), ...otras];
+    return { contadas: prendas.reduce((a, x) => a + x.cantidad, 0), separado: { prendas, nuevas: [] } };
+  };
+
+  it("con las mismas tallas y colores, el conteo entero pasa a la que sí es, dañadas incluidas", () => {
+    const g = grupo(deLaGuia(antonella()), deLaGuia(sofia(), contada([sep("s-m", 3), sep("s-l", 2, 1)])));
+    const r = repartirOtraPrenda(g, SOFIA, MIDI);
+    // En la línea de la que era, no en la primera; y el total no cambia.
+    expect(r.cambios.map((c) => [c.linea.linea?.id, c.contadas])).toEqual([["l-sofia", 5]]);
+    expect(r.cambios[0].separado.prendas).toEqual([
+      { productoId: "p-midi", nombre: "Vestido Midi", codigo: "VES-9", cantidad: 5, variantes: [{ ...sep("m-m", 3), codigo: "COD-m-m" }, { ...sep("m-l", 2, 1), codigo: "COD-m-l" }] },
+    ]);
+  });
+
+  it("si le falta una talla, pasa la cantidad y se reparte de nuevo", () => {
+    const g = grupo(deLaGuia(sofia(), contada([sep("s-m", 3), sep("s-l", 2)])));
+    const r = repartirOtraPrenda(g, SOFIA, { ...MIDI, variantes: [MIDI.variantes[0]] });
+    expect(r.cambios[0].separado.prendas).toEqual([expect.objectContaining({ productoId: "p-midi", cantidad: 5, variantes: null })]);
+  });
+
+  it("lo que la que sí es no tiene queda por repartir; el resto se conserva", () => {
+    const g = grupo(deLaGuia(sofia(), contada([sep("s-m", 3), sep("s-l", 2)], deLaBase("p-midi", "Vestido Midi", "VES-9", [sep("m-m", 4)]))));
+    expect(repartoEnOtraPrenda(g.separado, SOFIA, { ...MIDI, variantes: [MIDI.variantes[0]] }).map((v) => [v.varianteId, v.cantidad])).toEqual([["m-m", 7]]);
+  });
+
+  it("si la que sí es ya estaba contada, se suman y va una sola vez", () => {
+    const r = repartirOtraPrenda(grupo(deLaGuia(sofia(), contada([sep("s-m", 3)], deLaBase("p-midi", "Vestido Midi", "VES-9", [sep("m-m", 4)])))), SOFIA, MIDI);
+    expect(r.contadas).toBe(7);
+    expect(r.cambios[0].separado.prendas).toEqual([expect.objectContaining({ productoId: "p-midi", cantidad: 7, variantes: [expect.objectContaining({ varianteId: "m-m", cantidad: 7 })] })]);
+  });
+
+  it("anotada por Compras y sin contar: la que sí es queda en 0, en la misma línea", () => {
+    const g = grupo(deLaGuia(antonella()), deLaGuia(sofia()));
+    const r = repartirOtraPrenda(g, SOFIA, MIDI);
+    expect(r.cambios.map((c) => [c.linea.linea?.id, c.contadas])).toEqual([["l-sofia", 0]]);
+    expect(filas(aplicar(g, r.cambios))).toContainEqual(["Vestido Midi", "p-midi", null, 0]);
   });
 });

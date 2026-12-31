@@ -33,8 +33,8 @@ export function AyudaCabecera({
   etiqueta?: string;
   /**
    * Con mouse, el globo también se abre mientras el puntero pasa por esta caja (una fila entera, no solo el «?»), y se cierra al salir. Es un
-   * camino EXTRA: el toque y el teclado siguen abriendo con el «?» (ley 6 de /formidable). Solo «¿Qué tiene esta prenda?» lo usa (Felipe
-   * 2026-11-29: «solo en estas casillas»); llevarlo a todo el ERP pasa por /unificar.
+   * camino EXTRA: el toque y el teclado siguen abriendo con el «?» (ley 6 de /formidable). Solo lo usan «¿Qué tiene esta prenda?» (Felipe
+   * 2026-11-29: «solo en estas casillas») y el «Costo» de Recibir (Felipe 2026-12-30); llevarlo a todo el ERP pasa por /unificar.
    */
   abrirAlPasar?: RefObject<HTMLElement | null>;
 }) {

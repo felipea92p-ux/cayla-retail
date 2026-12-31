@@ -1,5 +1,6 @@
 "use client";
 
+import { listaDicha } from "@/lib/lista-dicha";
 import { useEffect, useRef, useState } from "react";
 import { ListChecks, Plus, Sparkles, X } from "lucide-react";
 import { avisar } from "@/components/ui/Avisos";
@@ -148,7 +149,7 @@ export function SepararPrendas({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="label-cayla text-xs text-tinta/75">
           ¿Qué {nombre} son?{" "}
-          {!enHacerAhora && <span className="font-medium normal-case tracking-normal text-taupe">· identifica todas las que contaste</span>}
+          {!enHacerAhora && <span className="font-medium normal-case tracking-normal text-secundario">Identifica todas las que contaste</span>}
         </p>
         {tope > 0 &&
           (enHacerAhora ? (
@@ -181,14 +182,12 @@ export function SepararPrendas({
             <span className="min-w-0">
               <b className="block truncate text-detalle text-tinta">{p.nombre ?? "Prenda"}</b>
               <small className="block text-sm text-taupe">
-                {[
-                  marca.nombre,
-                  p.variantes
-                    ? p.variantes.map((v) => `${[v.talla, v.color].filter(Boolean).join(" ")} ${v.cantidad}`).join(" · ")
-                    : enHacerAhora
-                      ? "falta poner sus tallas y colores"
-                      : "sin tallas: queda por detallar si no las pones",
-                ].join(" · ")}
+                {marca.nombre},{" "}
+                {p.variantes
+                  ? listaDicha(p.variantes.map((v) => `${v.cantidad} ${[v.talla, v.color].filter(Boolean).join(" ")}`))
+                  : enHacerAhora
+                    ? "falta poner sus tallas y colores"
+                    : "sin tallas: queda por detallar si no las pones"}
               </small>
             </span>
             <span className="rc-fila-fin">
@@ -225,7 +224,7 @@ export function SepararPrendas({
             </span>
             <span className="min-w-0">
               <b className="block truncate text-detalle text-tinta">{n.descripcion}</b>
-              <small className="block text-sm text-taupe">Nueva · se crea después, con su nombre, tallas y precio</small>
+              <small className="block text-sm text-taupe">Nueva: se crea después, con su nombre, tallas y precio</small>
             </span>
             <span className="rc-fila-fin">
               {onCrearNueva && (
@@ -343,7 +342,7 @@ export function BuscarPrendaEnLinea({
         }}
         buscando={buscando}
         placeholder={corto ? `Busca otra (Ej. ${sugerirNombre(categoria).texto})` : `Busca una prenda conocida por su nombre (Ej. ${sugerirNombre(categoria).texto})`}
-        etiqueta={`Buscar entre ${categoria.nombre} · ${marca.nombre}`}
+        etiqueta={`Buscar entre ${categoria.nombre}, ${marca.nombre}`}
       />
       {texto && !buscando && prendas !== null && (
         <ul data-resultados className="space-y-0.5 rounded-2xl border border-sand bg-papel p-1.5 shadow-[0_8px_24px_color-mix(in_srgb,var(--color-sombra)_12%,transparent)]">
@@ -361,7 +360,7 @@ export function BuscarPrendaEnLinea({
                 <MiniaturaPrenda fotoUrl={p.fotoUrl} prefijo={categoria.prefijo} familia={categoria.familia} categoria={categoria.nombre} />
                 <span className="min-w-0 flex-1">
                   <b className="text-sm text-tinta">{p.nombre}</b>
-                  <small className="ml-1.5 text-sm text-taupe">{[p.codigo, `${new Set(p.variantes.map((v) => v.talla ?? "Única")).size} tallas`].filter(Boolean).join(" · ")}</small>
+                  <small className="ml-1.5 text-sm text-taupe">{p.codigo ? `${p.codigo}, ` : ""}{new Set(p.variantes.map((v) => v.talla ?? "Única")).size} tallas</small>
                 </span>
                 <span className="label-cayla text-xs text-taupe">Elegir</span>
               </button>

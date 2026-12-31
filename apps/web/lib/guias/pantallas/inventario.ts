@@ -1731,6 +1731,21 @@ export const GUIA_RECIBIR: Guia = {
       texto: "Escribe un número, una guía o un proveedor, o usa las píldoras (en el celular, tres íconos): «Estado» (abierto, por abrir —en camino o sin guía— o los que no puedes abrir tú), «Proveedor» y «Fechas», el día en que salió el envío («Hace más de una semana» muestra lo que tarda en llegar). «Limpiar todo» los quita.",
     },
     {
+      // ADR-0781: la portada dice primero qué toca hacer. «Seguir contando» lleva a otra pantalla: se explica, no se toca.
+      id: "sigue",
+      ancla: "recibir.sigue",
+      opcional: true,
+      titulo: "Lo que toca hacer ahora",
+      texto: "El último envío que se quedó a medias: cuántas prendas faltan y cuáles son. «Seguir contando» te lleva a ellas.",
+    },
+    {
+      id: "por-cerrar",
+      ancla: "recibir.por-cerrar",
+      opcional: true,
+      titulo: "Los que ya están completos",
+      texto: "Todo lo contado ya está en el stock. El botón los muestra marcados: quitas el que no quieras y los cierras de una vez. Si a uno le falta algo, te dice qué y se abre aparte.",
+    },
+    {
       // La tarjeta única (Felipe 2026-11-17, propuesta «C · Índice»): lo que falta recibir, lo que quedó por terminar y lo terminado, cada envío
       // una sola vez. Los pasos de «envios-oc» y «Lo recibido» de más abajo son de la cara anterior, que sale si la base no cuenta primero.
       id: "envios",
@@ -1743,8 +1758,8 @@ export const GUIA_RECIBIR: Guia = {
       id: "envios-vista",
       ancla: "recibir.envios-vista",
       opcional: true,
-      titulo: "Por recibir, terminados o todos",
-      texto: "Elige qué ver: lo que falta recibir, lo que ya terminó o todo junto. El número dice cuántos hay en cada uno.",
+      titulo: "Por terminar, por cerrar o en camino",
+      texto: "«Por terminar»: falta contar o llevar algo al stock. «Por cerrar»: ya está completo. «En camino»: nadie lo abrió. El número dice cuántos hay en cada uno.",
     },
     {
       // Busca en el navegador, sin tocar la base: el piloto no escribe, solo se explica.
@@ -1752,46 +1767,29 @@ export const GUIA_RECIBIR: Guia = {
       ancla: "recibir.envios-buscar",
       opcional: true,
       titulo: "Hallar un envío entre muchos",
-      texto: "Escribe su número, la guía, el proveedor, la marca o la orden de compra, y la lista se queda con lo que coincide.",
+      texto: "Escribe una marca, el nombre de una prenda, el proveedor, el número o la guía, y la lista se queda con lo que coincide. Busca en las cuatro pestañas.",
     },
     {
-      id: "envios-estado",
-      ancla: "recibir.envios-estado",
+      id: "envios-filtrar",
+      ancla: "recibir.envios-filtrar",
       opcional: true,
-      titulo: "En qué va cada uno",
-      texto: "«En camino»: nadie lo abrió. «Contando»: se está recibiendo. «Por terminar»: ya se contó y falta separar por color, poner tallas o crear la prenda. Toca «Estado» o «Desde» para ordenar o ver solo algunos.",
+      titulo: "Filtrar u ordenar",
+      texto: "Quédate con los de una marca o de una fecha, o pon lo más antiguo primero. Lo que marcas queda a la vista: su ✕ lo quita.",
     },
     {
       id: "envios-recibido",
       ancla: "recibir.envios-recibido",
       opcional: true,
-      titulo: "Cuánto se recibió",
-      texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra. La fecha en ámbar avisa que lleva días sin terminar.",
-    },
-    // En el teléfono la tabla va en tarjetas y no tiene cabeceras: los dos pasos de arriba encienden la celda de la primera tarjeta.
-    {
-      id: "envios-estado-celular",
-      ancla: "recibir.envios-estado-celda",
-      opcional: true,
-      solo: "celular",
-      titulo: "En qué va cada uno",
-      texto: "«En camino»: nadie lo abrió. «Contando»: se está recibiendo. «Por terminar»: ya se contó y falta separar por color, poner tallas o crear la prenda.",
+      titulo: "Cuánto falta",
+      texto: "La barra es lo que ya está en el stock: ámbar si falta algo, verde si está completo.",
     },
     {
-      id: "envios-recibido-celular",
-      ancla: "recibir.envios-recibido-celda",
-      opcional: true,
-      solo: "celular",
-      titulo: "Cuánto se recibió",
-      texto: "En verde, lo que ya está en el stock; en gris, lo contado que todavía no entra.",
-    },
-    {
-      // «Recibir», «Seguir recibiendo» y «Terminar» abren una hoja que guarda o llevan a otra pantalla: se explican sin tocarlos.
+      // «Seguir», «Cerrar», «Abrir» y «Anular» abren una hoja que guarda o llevan a otra pantalla: se explican sin tocarlos.
       id: "envios-fila",
       ancla: "recibir.envios-fila",
       opcional: true,
       titulo: "Cada envío",
-      texto: "Arriba, sus marcas; debajo, su código y su proveedor («Proveedores varios» si llegó de más de uno). Su botón dice lo que toca: «Recibir», «Seguir recibiendo» o «Terminar». Si hiciste la orden, la recibe otra persona.",
+      texto: "Las fotos de lo que trae, sus marcas y su código. Su botón dice lo que toca: «Seguir», «Cerrar», «Abrir» si viene en camino, o «Anular» si nadie contó nada en días. Uno completo trae dos: «Seguir», para sumarle prendas, y «Cerrar». Si hiciste la orden, la recibe otra persona.",
     },
     {
       // ADR-0393: con la base al día, la puerta es «Llegó sin aviso» (reemplaza a «Llegó mercadería»).
@@ -1799,7 +1797,7 @@ export const GUIA_RECIBIR: Guia = {
       ancla: "recibir.sin-aviso",
       opcional: true,
       titulo: "¿Llegó algo sin aviso?",
-      texto: "Lo que vino directo del proveedor: toca «Sin aviso», pon la guía si la trae y quién recibe, y se cuenta modelo por modelo; cada marca dice de quién es. Si la hoja avisa de una compra ya pagada que viene para acá, recíbela en su envío y no por aquí: entraría dos veces. En la demo no lo abrimos.",
+      texto: "Lo que vino directo del proveedor: toca «Sin aviso», di quién recibe y empieza a contar; cada marca dice de quién es. Si trae guía o es de un solo proveedor, dilo ahí. Si la hoja avisa de una compra ya pagada que viene para acá, recíbela en su envío y no por aquí: entraría dos veces. En la demo no lo abrimos.",
     },
     {
       id: "proveedor",
@@ -1894,7 +1892,7 @@ export const GUIA_RECIBIR: Guia = {
       opcional: true,
       preparar: [{ tipo: "clic", ancla: "recibir.envios-terminados" }],
       titulo: "Lo terminado",
-      texto: "Lo que ya terminó de recibirse, lo más nuevo arriba. Un envío que se sigue recibiendo no sale aquí: está en «Por recibir».",
+      texto: "Lo que ya terminó de recibirse, lo más nuevo arriba. Un envío que se sigue recibiendo no sale aquí: está en «Por terminar».",
     },
     {
       id: "envios-detalle",
@@ -1920,7 +1918,7 @@ export const GUIA_RECIBIR: Guia = {
       id: "ver-todo",
       ancla: "recibir.ver-todo",
       opcional: true,
-      // Al volver desde «Todo lo recibido», primero a la pantalla de recibir, que abre en «Por recibir»: el botón vive en «Terminados».
+      // Al volver desde «Todo lo recibido», primero a la pantalla de recibir, que abre en lo que toca hacer: el botón vive en «Cerrados».
       preparar: [{ tipo: "escape" }, { tipo: "clic", ancla: "recibir.volver", siEsta: true }, { tipo: "clic", ancla: "recibir.envios-terminados", siEsta: true }],
       titulo: "Todo lo recibido",
       texto: "Para ver todo lo recibido, más atrás de las últimas y con y sin factura, toca «Ver todo lo recibido» (te lo abrimos).",
@@ -1988,10 +1986,9 @@ export const GUIA_RECIBIR: Guia = {
 // muestra solo lo que hay. Recibir mete stock y mueve el costo, así que la guía EXPLICA: «Empezar a recibir», «Recibir N prendas», crear la
 // prenda y «+ Algo que no estaba en la guía» no se tocan. El único toque es abrir la hoja de «Es nueva» (no guarda) y cerrarla con Escape. No
 // elige una prenda ni marca «No llegó nada de esto»: el piloto no podría deshacerlo sin pisar lo que la persona ya contó.
-/** Contar en el celular (ADR-0645): la lista vive en una hoja que se abre desde la isla de abajo. En escritorio ese botón no está a la vista y el piloto no toca nada. */
-const LISTA_DEL_CELULAR: AccionGuia = { tipo: "clic", ancla: "recepcion.lista-abrir", siEsta: true };
-/** El pie del contador: está a la vista mientras se cuenta, en escritorio y en el celular (la lista, en el celular, no). */
-const CONTADOR_A_LA_VISTA = "recepcion.siguiente";
+/** La mesa en el celular (ADR-0781) tiene dos caras: la prenda en la mano y lo registrado. En escritorio las dos están a la vista, ese control no existe y el piloto no toca nada. */
+const A_REGISTRADAS: AccionGuia = { tipo: "clic", ancla: "recepcion.cara-lista", siEsta: true };
+const A_CONTAR: AccionGuia = { tipo: "clic", ancla: "recepcion.cara-contar", siEsta: true };
 
 // Prendas en consignación (ADR-0751): las prendas que un dueño deja para vender, etiquetadas sin catálogo. La demo nunca guarda: «Agregar»
 // solo arma la tanda en la pantalla, pero tampoco se toca (no deja una tanda armada a medias); «Guardar» se explica.
@@ -2092,14 +2089,7 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       id: "bienvenida",
       ancla: null,
       titulo: "Recibir lo que llegó",
-      texto: "Aquí recibes en tu sede lo que llegó: abres un fardo, cuentas cuántas llegaron de cada modelo y cierras. Las tallas y lo nuevo pueden quedar para después; lo que faltó o vino de más queda anotado para Compras. Es una demo: no se guarda nada.",
-    },
-    {
-      id: "hacer-dueno",
-      ancla: "recibir.hacer-dueno",
-      opcional: true,
-      titulo: "¿De quién es lo que entra?",
-      texto: "Al meter al stock lo que quedó «para después» en Tienda Lima, marca si es de CAYLA o de CLAURE: sin eso no se puede guardar. En otras tiendas no se pregunta. En la demo no se toca.",
+      texto: "Aquí recibes en tu sede lo que llegó: sacas una prenda de la caja, cuentas sus colores y tallas, y la llevas al stock. Cuando la caja queda vacía, cierras. Lo que faltó o vino de más queda anotado para Compras. Es una demo: no se guarda nada.",
     },
     {
       id: "otra-sede",
@@ -2116,12 +2106,12 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       texto: "Hiciste una de las órdenes de este envío: ves lo que trae, pero lo recibe otra persona de la tienda. Es la regla para todos, también para un líder; solo un Admin puede recibir lo que él mismo compró, y entonces queda anotado.",
     },
     {
-      // Solo un envío sin aviso, abierto y que nunca se cerró. La demo explica el «⋯» sin abrirlo: cancelar descarta el conteo.
+      // La demo explica el «⋯» del envío sin abrirlo: «Anular el envío» (solo en uno sin aviso que nunca se cerró) descarta el conteo.
       id: "cancelar",
       ancla: "recepcion.cancelar",
       opcional: true,
-      titulo: "Si lo abriste por error",
-      texto: "Este «⋯» tiene «Cancelar recepción»: descarta el conteo y el envío no entra al stock. Pide confirmar y solo aparece mientras el envío no tiene aviso de Compras y no lo has cerrado. En la demo no se toca.",
+      titulo: "Lo demás de este envío",
+      texto: "Este «⋯» tiene lo que se usa a veces: los papeles de la compra, anotar algo de todo el envío, elegir etiquetas, bajar al piso, su historial y cómo se cuenta. Si lo abriste por error y no tiene aviso de Compras, también «Anular el envío». En la demo no se toca.",
     },
     {
       // Abrir la hoja no guarda, pero subir una foto sí: la demo explica el botón sin tocarlo.
@@ -2154,9 +2144,82 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       titulo: "¿Llegó algo que no está aquí?",
       texto: "Si viene dentro de este envío, empieza a recibirlo igual y lo sumas al contar. Si es otro paquete que llegó sin aviso de Compras, «Recibir sin aviso» te lleva a recibirlo aparte. Lo que manda otra sede se recibe en Traslados.",
     },
-    // ---- Abierto, contando modelo por modelo (Felipe 2026-11-02, ADR-0604) y en dos mitades (2026-11-11, ADR-0645): a la izquierda lo del envío, a la derecha el modelo elegido ----
+    // ---- Cerrado: vive en la misma mesa (ADR-0781). Va antes que lo abierto porque aquellos pasos abren una prenda de la lista, y taparían «Envío cerrado». ----
     {
-      // Solo si nadie marcó entrada hoy en la sede (o no se pudo leer el turno): el aviso va arriba de las dos mitades.
+      id: "cerrado",
+      ancla: "recepcion.cerrado",
+      requiere: ["recepcion.cerrado"],
+      preparar: [A_CONTAR],
+      titulo: "El envío, ya cerrado",
+      texto: "Cuántas prendas entraron, y debajo lo que no cuadró con lo que se respondió al cerrar, lo dañado y lo que quedó por terminar. Lo que entró ya se puede vender.",
+    },
+    {
+      id: "despues",
+      ancla: "recepcion.despues",
+      opcional: true,
+      requiere: ["recepcion.cerrado"],
+      preparar: [A_CONTAR],
+      titulo: "Lo que sigue",
+      texto: "«Imprimir» saca la etiqueta de precio de todo lo que entró: llega sin etiqueta. «Bajar al piso» lo lleva al piso de venta. Si nada entró, el botón te lleva a terminar lo primero que quedó pendiente. En la demo no los tocamos.",
+    },
+    {
+      id: "para-despues",
+      ancla: "recepcion.para-despues",
+      opcional: true,
+      requiere: ["recepcion.cerrado"],
+      preparar: [A_CONTAR],
+      titulo: "Lo que quedó por terminar",
+      texto: "Lo contado que todavía no está en el stock. «Hacer ahora» abre justo lo que le falta: decir cuál es, poner sus colores y tallas o crearla, con su costo y su precio de venta. En la demo no lo tocamos.",
+    },
+    {
+      // Vive dentro de «Hacer ahora»: sale si la persona ya la tenía abierta.
+      id: "separar",
+      ancla: "recepcion.separar",
+      opcional: true,
+      titulo: "Decir cuáles son",
+      texto: "Si se contaron varias sin decir cuáles, aquí las repartes: busca cada prenda por su nombre y di cuántas son. Lo que no está en el catálogo va como nuevo.",
+    },
+    {
+      // Solo si la hoja no se deja abierta: el paso que sigue la cierra con Escape.
+      id: "elegir-etiquetas",
+      ancla: "recepcion.elegir-etiquetas",
+      opcional: true,
+      requiere: ["recepcion.elegir-etiquetas"],
+      preparar: [A_CONTAR, { tipo: "clic", ancla: "recepcion.abrir-etiquetas", siEsta: true }],
+      titulo: "Etiquetas, solo de algunas",
+      texto: "Marca de qué prendas quieres etiqueta y cuántas de cada una. Salen con su talla, su color y su precio.",
+    },
+    {
+      id: "reabrir",
+      ancla: "recepcion.reabrir",
+      opcional: true,
+      requiere: ["recepcion.reabrir"],
+      preparar: [{ tipo: "escape" }, A_CONTAR],
+      titulo: "¿Encontraste algo más?",
+      texto: "«Reabrir» te deja contar lo que apareció y cerrar de nuevo, o corregir lo que entró mal. Lo que ya está en el stock no se toca. Se puede hasta que Compras resuelva lo que faltó; después la corrección la hace Compras.",
+    },
+    {
+      id: "por-terminar",
+      ancla: "recepcion.por-terminar",
+      opcional: true,
+      requiere: ["recepcion.cerrado"],
+      preparar: [A_REGISTRADAS],
+      titulo: "Las que faltan, en la lista",
+      texto: "Lo que quedó por terminar va primero: toca una prenda y la terminas ahí mismo, sin reabrir el envío.",
+    },
+    {
+      id: "lo-que-entro",
+      ancla: "recepcion.ya-en-stock",
+      opcional: true,
+      excluye: ["recepcion.categorias"],
+      preparar: [A_REGISTRADAS],
+      titulo: "Qué entró",
+      texto: "Cada prenda que entró al stock, con cuántas. Tócala y ves su tabla de colores y tallas, y sus etiquetas. En su «⋯» están «Bajar al piso» y «Ajustar stock».",
+    },
+    // ---- Abierto: la mesa (ADR-0781). A la izquierda lo del envío, a la derecha la prenda en la mano; en el celular, dos caras. Primero lo que se tiene
+    // en la mano (el piloto no lo cambia), después la lista y lo que ya entró, y al final «Otra prenda», que sí deja otra cara a la vista. ----
+    {
+      // Solo si nadie marcó entrada hoy en la sede (o no se pudo leer el turno): el aviso va arriba.
       id: "sin-turno",
       ancla: "recepcion.sin-turno",
       opcional: true,
@@ -2165,266 +2228,200 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       texto: "Para guardar lo que cuentas, alguien tiene que haber marcado su entrada hoy en esta tienda. Si sale este aviso, marca la tuya en la Terminal de marcaje y toca «Actualizar lista». Mientras siga aquí, lo que cuentes no se guarda.",
     },
     {
-      // Solo en el celular (bajo 640 px): la pantalla es el contador y la lista vive en una hoja que se abre desde esta barra.
-      id: "isla",
-      ancla: "recepcion.isla",
+      // Solo en el celular (bajo 640 px).
+      id: "dos-caras",
+      ancla: "recepcion.cara-lista",
       opcional: true,
-      requiere: ["recepcion.isla"],
-      titulo: "En el celular, la lista va aparte",
-      texto: "En el celular la pantalla es el contador. Esta barra dice cuánto falta por contar, y «Lista» abre todo lo del envío: las categorías, el buscador y los filtros. Con todo contado, aquí mismo sale «Revisar y cerrar».",
+      requiere: ["recepcion.cara-lista"],
+      titulo: "En el celular, dos caras",
+      texto: "Una es lo que tienes en la mano y la otra, «Registradas», todo lo del envío: lo que falta y lo que ya entró, con su número. Pasa de una a otra cuando quieras: lo que ya contaste no se pierde.",
+    },
+    {
+      id: "quien-cuenta",
+      ancla: "recepcion.quien-cuenta",
+      opcional: true,
+      titulo: "Quién recibe",
+      texto: "Aquí dice a nombre de quién queda lo que cuentas y lo que entra al stock. Si recibe otra persona, tócalo y elige su nombre. Pueden recibir varias a la vez: cada prenda guarda quién la contó.",
+    },
+    {
+      id: "tallas",
+      ancla: "recepcion.tallas",
+      opcional: true,
+      preparar: [{ tipo: "escape" }, A_CONTAR],
+      titulo: "Cuenta por color y talla",
+      texto: "Cada casilla es un color en una talla. Su «+» suma lo que diga arriba (de a 1, de a 6 o de a 12) y el número también se escribe. Se guarda sola. Arriba ves cuántas van y si cuadran con lo que dijeron. La flecha de abajo deshace el último toque.",
+    },
+    {
+      id: "colores",
+      ancla: "recepcion.colores",
+      opcional: true,
+      titulo: "¿Llegó en otro color o talla?",
+      texto: "Los colores que la prenda ya tiene están al lado: un toque y se suman. «+ Color» abre todos los registrados, los combina si la prenda trae dos, y crea uno si no existe. «Tallas» suma o quita tallas. Lo que no llegó se quita con su ×.",
+    },
+    {
+      id: "danada",
+      ancla: "recepcion.danada",
+      opcional: true,
+      titulo: "Si llegó algo dañado",
+      texto: "Enciende «Dañada» y toca la casilla de la que vino mal: queda marcada aparte. No entra al stock ni se vende: va a la cuarentena de la sede.",
+    },
+    {
+      // Sale si la persona ya había encendido «Dañada»: el piloto no la enciende, porque el mismo toque la apaga.
+      id: "danadas-contar",
+      ancla: "recepcion.danadas-contar",
+      opcional: true,
+      titulo: "¿Tiene arreglo?",
+      texto: "Mientras «Dañada» está encendida, cada toque marca una. Di también si tiene arreglo: si lo tiene, espera a que se arregle; si no, queda para liquidar, regalar, desechar o devolver.",
+    },
+    {
+      id: "compra",
+      ancla: "recepcion.compra",
+      opcional: true,
+      titulo: "Lo que anotó Compras",
+      texto: "Abre lo que dejó anotado quien hizo la compra: cuántas venían, cuánto costaron y la foto. Sirve para comparar con lo que tienes en la mano. Al lado, «Es otra prenda» la cambia por la que de verdad llegó, sin perder lo contado.",
+    },
+    {
+      // ADR-0507: la nota abre una hoja que guarda; la guía la explica sin tocarla.
+      id: "observaciones",
+      ancla: "recepcion.observaciones",
+      opcional: true,
+      titulo: "Algo que quieras contar",
+      texto: "Si una prenda llegó rota, manchada o distinta, déjalo escrito en «Nota»: queda en el envío a tu nombre y Compras lo lee para reclamar. No cambia lo contado.",
+    },
+    {
+      id: "mas-de-la-prenda",
+      ancla: "recepcion.mas-de-la-prenda",
+      opcional: true,
+      titulo: "Lo que se usa a veces",
+      texto: "El «⋯» de la prenda tiene los atajos: «Llegaron las N», «No llegó nada», «Poner en cero», «Llenar todas con…», dejar sus tallas para después y la foto de cada color. En la demo no se toca.",
+    },
+    {
+      id: "llevar-al-stock",
+      ancla: "recepcion.llevar-al-stock",
+      opcional: true,
+      titulo: "De la caja al stock",
+      texto: "Escribe cuánto costó y en cuánto se vende: sin los dos no entra. Abajo ves lo último, y «Queda igual» lo repite de un toque. El botón mete lo contado al stock en ese momento, sin cerrar el envío y aunque sea una parte; con «Etiquetas», salen para imprimir. En la demo no lo tocamos.",
+    },
+    {
+      // Solo aparece cuando un costo es raro (440 por 44, lo de la orden sin IGV, fuera de lo que suele costar; ADR-0668, A4).
+      id: "costo-dudoso",
+      ancla: "recibir.costo-dudoso",
+      opcional: true,
+      titulo: "Un costo raro",
+      texto: "Si un costo es muy distinto al de antes, es lo de la orden sin impuesto o se aleja de lo que suele costar, sale este aviso. Corrígelo, toca «Usar» para poner lo de la orden, o «Sí, pagué» si es correcto. En la demo no se toca.",
+    },
+    {
+      id: "hacer-dueno",
+      ancla: "recibir.hacer-dueno",
+      opcional: true,
+      titulo: "¿De quién es lo que entra?",
+      texto: "En Tienda Lima, al llevar una prenda al stock marcas si es de CAYLA o de CLAURE: sin eso no se puede guardar. En otras tiendas no se pregunta. En la demo no se toca.",
+    },
+    {
+      id: "distinto",
+      ancla: "recepcion.distinto",
+      opcional: true,
+      titulo: "Si no todas costaron igual",
+      texto: "Cuando una talla o un color costó distinto, o se vende a otro precio, este botón te deja escribir cada uno. En una pantalla más angosta está en el «⋯» de la prenda.",
+    },
+    {
+      // La hoja no guarda: lo escrito vuelve al pie de la prenda. Se cierra con Escape al pasar al paso que sigue.
+      id: "distinto-hoja",
+      ancla: "recepcion.distinto-hoja",
+      opcional: true,
+      preparar: [{ tipo: "clic", ancla: "recepcion.distinto", siEsta: true }],
+      titulo: "Un costo y un precio por cada uno",
+      texto: "Elige si cambia por color o por talla y llena su costo y su precio de venta. Cada costo distinto entra al stock en su propia parte. «Volver a un solo costo y precio» lo deshace.",
+    },
+    {
+      // Nada por contar ni por llevar: es lo único que hay a la derecha.
+      id: "caja-vacia",
+      ancla: "recepcion.caja-vacia",
+      opcional: true,
+      preparar: [{ tipo: "escape" }],
+      titulo: "¿Queda algo en la caja?",
+      texto: "Cuando todo lo de la lista ya entró, la pantalla te lo pregunta. Si queda otra prenda, sigues contando; si la caja quedó vacía, pasas a cerrar el envío.",
+    },
+    {
+      // Con todo adentro, ese botón solo abre la hoja: no guarda. Con algo por terminar no está y el paso se salta.
+      id: "al-cerrar",
+      ancla: "recepcion.al-cerrar",
+      opcional: true,
+      requiere: ["recepcion.al-cerrar"],
+      preparar: [{ tipo: "clic", ancla: "recepcion.caja-vacia", siEsta: true }],
+      titulo: "Antes de cerrar",
+      texto: "Arriba, lo que entró. Si algo faltó o sobró, te pregunta qué pasó: así Compras sabe si el proveedor lo debe. Si no se sabe de quién llegó una marca, se elige aquí. También puedes agregar una nota o el número de guía.",
+    },
+    {
+      id: "cerrar-boton",
+      ancla: "recepcion.cerrar-boton",
+      opcional: true,
+      requiere: ["recepcion.al-cerrar"],
+      titulo: "Cerrar el envío",
+      texto: "Si te falta contestar algo, el botón te lleva ahí. Al cerrar, la recepción queda a nombre de quien firma. En la demo no lo tocamos.",
     },
     {
       id: "cifra",
       ancla: "recepcion.cifra",
       opcional: true,
       requiere: ["recepcion.categorias"],
-      // En el celular la lista se abre desde la isla; en escritorio ese botón no está y el piloto no toca nada.
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Cómo va todo el envío",
-      texto: "La barra y la línea de arriba dicen cuántas prendas llevas de las que dijeron y cuánto falta por contar. Es de todo el envío, aunque filtres la lista. «Faltan N por contar» se toca: te lleva al primero que falta. La barra va de rojo a verde mientras se llena.",
+      preparar: [{ tipo: "escape" }, A_REGISTRADAS],
+      titulo: "Cómo va el envío",
+      texto: "Cuántas prendas ya están en el stock, de todas las del envío. «Faltan N» se toca: te lleva a la primera por terminar. La barra va de rojo a verde mientras se llena.",
     },
     {
       id: "categorias",
       ancla: "recepcion.categorias",
       requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Las categorías del envío",
-      texto: "Cada categoría sale una sola vez, aunque venga de varios proveedores. Toca una y se abre con todo lo que anotó Compras, modelo por modelo; tócala otra vez y se pliega. Toca el modelo que tienes en la mano para contarlo.",
+      preparar: [A_REGISTRADAS],
+      titulo: "Todo lo del envío",
+      texto: "Arriba, lo que está por terminar, y cada prenda dice qué le falta. Después, lo que ya entró al stock y lo que no llegó. Toca una prenda y pasa a tu mano, para contarla.",
     },
     {
       id: "llegaron",
       ancla: "recepcion.llegaron",
       opcional: true,
       requiere: ["recepcion.llegaron"],
-      preparar: [LISTA_DEL_CELULAR],
+      preparar: [A_REGISTRADAS],
       titulo: "Llegó lo que dijeron",
-      texto: "Si de un modelo llegó justo lo que anotó Compras, toca el ✓ de su fila: queda contado sin ir al contador. Si llegaron más o menos, toca el modelo y cuéntalo a la derecha. En la demo no se toca.",
+      texto: "Si de una prenda llegó justo lo que anotó Compras, toca el ✓ de su fila: queda contada sin abrirla. Después solo repartes sus colores y tallas. En la demo no se toca.",
     },
     {
+      // Con cinco prendas o menos la lista se ve entera y no hay buscador.
       id: "buscar",
       ancla: "recepcion.buscar",
+      opcional: true,
       requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Buscar un modelo",
-      texto: "Escribe el modelo, el proveedor o la marca y la lista deja solo lo que coincide. Desde el teclado llegas aquí con la tecla «/».",
+      preparar: [A_REGISTRADAS],
+      titulo: "Buscar en este envío",
+      texto: "Escribe el nombre, el código, la categoría o la marca y la lista deja solo lo que coincide. Enter abre la primera. Desde el teclado llegas aquí con la tecla «/».",
     },
     {
       id: "filtros",
       ancla: "recepcion.filtros",
       opcional: true,
       requiere: ["recepcion.categorias"],
-      // «Filtros» abre y cierra su panel con el mismo toque: cada paso pide lo que necesita, así se ve igual al volver con ←.
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "cerrar" }],
-      titulo: "Los filtros, en un botón",
-      texto: "Al lado del buscador, «Filtros» guarda todo lo que acorta la lista. Se abre solo cuando lo pides. Si hay algo puesto, el botón lo dice con un número.",
-    },
-    {
-      id: "filtros-panel",
-      ancla: "recepcion.filtros-panel",
-      opcional: true,
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "abrir" }],
-      titulo: "Lo que puedes filtrar",
-      texto: "Por estado, por tipo y, si el envío trae varios, por proveedor o marca; también el orden. Eliges uno y el panel se cierra: lo puesto queda escrito bajo el buscador, con su ✕ para quitarlo.",
-    },
-    {
-      id: "estados",
-      ancla: "recepcion.estados",
-      opcional: true,
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "abrir" }],
-      titulo: "Lo que falta, de un toque",
-      texto: "Toca «Por contar», «Con diferencia», «Faltan tallas» (lo que pediste repartir ahora), «Tallas para después» o «Por llevar al stock» y la lista deja solo esos; el número dice cuántos son. Otro toque y vuelve a todo.",
-    },
-    {
-      // Solo si la compra anotó modelos: en un envío sin aviso no se sabe todavía.
-      id: "tipos",
-      ancla: "recepcion.tipos",
-      opcional: true,
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "abrir" }],
-      titulo: "Reposición o producto nuevo",
-      texto: "Lo dice lo que anotó Compras: no tienes que elegir nada. Reposición ya está en tu inventario; producto nuevo, todavía no. Toca uno para dejar solo esos. En la lista, lo nuevo lleva su marca «Nuevo».",
-    },
-    {
-      // Solo si hay más de una cosa que ordenar.
-      id: "orden",
-      ancla: "recepcion.orden",
-      opcional: true,
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.filtros", para: "abrir" }],
-      titulo: "Ordenar por cantidad",
-      texto: "Las categorías y sus modelos se ordenan por lo que anotó Compras: de menos a más o de más a menos. Si tocas otra vez la misma, vuelven al orden de la compra. Enter sigue este orden y se salta lo que ya tiene cantidad.",
-    },
-    {
-      id: "por-definir",
-      ancla: "recepcion.por-definir",
-      opcional: true,
-      titulo: "Llegó por definir",
-      texto: "Compras la anotó sin saber qué es. Antes de contarla, toca «Decir qué es» y elige su categoría; la marca, solo si la tiene, y si no está en la lista, «+ Marca nueva». La compra se queda con eso.",
-    },
-    {
-      id: "pasos",
-      ancla: "recepcion.pasos",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      preparar: [{ tipo: "clic", ancla: "recepcion.filtros", para: "cerrar" }, { tipo: "escape" }],
-      titulo: "Lo que le falta a este modelo",
-      texto: "Son sus pasos hasta la venta, uno bajo otro: cuántas llegaron, crear la prenda (si es nueva), sus tallas y llevarla al stock. El que toca está abierto; lo hecho queda en una línea con «Cambiar».",
-    },
-    {
-      id: "foto",
-      ancla: "recepcion.foto",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "La foto de una prenda nueva",
-      texto: "«Añadir foto» le pone cara al modelo en la lista, para no confundirlo con otro: en el celular se toma o se elige de la galería. Tócala para verla en grande. Al crear la prenda, la foto ya está puesta y de ella sale su color.",
-    },
-    {
-      id: "foto-celular",
-      ancla: "recepcion.foto-celular",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "La foto con el celular",
-      texto: "«Con el celular» muestra un QR: escanéalo, toma la foto y llega sola a este modelo. Vale 10 minutos y hasta 3 fotos, sin entrar al ERP.",
-    },
-    {
-      id: "sin-fondo",
-      ancla: "recepcion.sin-fondo",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "Quitar el fondo de la foto",
-      texto: "Encendido, la IA deja la prenda sin fondo, como en Nuevo producto (tarda unos segundos). Apagado, queda tu foto tal cual. La × de la foto la quita.",
-    },
-    {
-      id: "editar",
-      ancla: "recepcion.editar",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "Corregir lo que pusiste",
-      texto: "El lápiz cambia el nombre, la descripción, la categoría y la marca de lo que agregaste al contar. Si cambias la categoría o la marca, pasa con lo que ya contaste.",
-    },
-    {
-      id: "numero",
-      ancla: "recepcion.numero",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      // El panel de filtros que abrió la guía se cierra antes de pasar al contador; en el celular, también la hoja de la lista.
-      preparar: [{ tipo: "clic", ancla: "recepcion.filtros", para: "cerrar" }, { tipo: "escape" }],
-      titulo: "Cuántas llegaron de este modelo",
-      texto: "El aro cuenta el modelo: verde cuando cuadra. Toca la foto para ver lo que anotó Compras. «Llegaron las N» lo deja listo de un toque, +5 y +10 suman, «Poner en cero» lo vuelve atrás. «Siguiente» (o Enter) pasa a sus tallas y colores; la flecha vuelve al número.",
-    },
-    {
-      id: "siguiente",
-      ancla: "recepcion.siguiente",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "Lo que falta y cerrar",
-      texto: "Abajo dice qué modelo falta contar y, con todo contado, a cuál le faltan tallas: tócalo y vas a él. Lo de «Tallas para después» no lo pide. A la derecha, «Revisar y cerrar». Con el número abierto, Enter guarda y abre el siguiente modelo en cero: lo que ya tiene cantidad no lo vuelve a abrir.",
-    },
-    {
-      id: "que-hacer",
-      ancla: "recepcion.que-hacer",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      titulo: "Tallas y colores, en su tarjeta",
-      texto: "Lo que ya está en tu catálogo pide repartir sus tallas y colores: así entra al stock. Lo nuevo pide «Crear o asociar»: primero ves las que se parecen y, si no es ninguna, la creas aquí mismo; si no hay tiempo, «Dejar para después». Su botón abre la hoja. Tras corregir, enseña el reparto de antes: revísalo."
-    },
-    {
-      // La tabla vive en su hoja (ADR-0645): el piloto la abre con el botón de la tarjeta. Cada casilla se guarda sola, así que la demo la explica sin tocarla.
-      id: "tallas",
-      ancla: "recepcion.tallas",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      preparar: [{ tipo: "clic", ancla: "recepcion.abrir-tallas", siEsta: true }],
-      titulo: "La hoja de tallas y colores",
-      texto: "Escribe cuántas llegaron de cada talla y color, o súmalas con − y +; con Tab pasas de casilla en casilla. «Llenar todas con» pone el mismo número en todas. Quita con la × lo que no llegó; «Agregar talla o color» abre debajo, en la misma hoja, lo que falta marcar. Se guarda sola cuando cuadra con lo contado.",
-    },
-    {
-      id: "danadas-contar",
-      ancla: "recepcion.danadas-contar",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      preparar: [{ tipo: "clic", ancla: "recepcion.abrir-tallas", siEsta: true }],
-      titulo: "Si llegó algo dañado",
-      texto: "En la misma hoja, di cuántas llegaron dañadas en su talla y color, y si tienen arreglo. Las dañadas no se venden: entran a la cuarentena de la sede. El botón «Llegó dañada» del contador te trae directo aquí.",
-    },
-    {
-      id: "llevar-al-stock",
-      ancla: "recepcion.llevar-al-stock",
-      requiere: ["recepcion.llevar-al-stock"],
-      titulo: "Sale ya, sin cerrar el envío",
-      texto: "Con las tallas repartidas, lleva la prenda al stock sin cerrar el envío, aunque sea una parte. Su hoja pide costo y precio: sin los dos no entra. Al lado va lo último: escribe el nuevo, o toca «Costó igual» y «Queda igual». «Llevar e imprimir» saca las etiquetas; «Solo llevar», no. En la demo no lo tocamos.",
-    },
-    {
-      id: "separar",
-      ancla: "recepcion.separar",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      // La hoja de tallas que abrió la guía se cierra al salir de ella.
-      preparar: [{ tipo: "escape" }],
-      titulo: "Lo que falta decir",
-      texto: "Si un envío venía contado con un número suelto, aquí ves cuántas no son de ningún modelo. Agrega su modelo con el «+» y cuéntalas ahí: sin decir cuáles son no se puede cerrar.",
-    },
-    {
-      id: "algo",
-      ancla: "recepcion.algo",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      preparar: [{ tipo: "escape" }],
-      titulo: "¿Pasó algo con esta prenda?",
-      texto: "Lo que puede pasar con una prenda, a un toque. «Llegó dañada» abre sus tallas para decir cuántas y en qué talla y color. «Es otra prenda» la cambia por la que de verdad llegó, sin perder lo contado. «Anotar algo» deja una nota para Compras.",
-    },
-    {
-      // ADR-0507: «Anotar algo» abre una hoja que guarda; la guía la explica sin tocarla.
-      id: "observaciones",
-      ancla: "recepcion.observaciones",
-      opcional: true,
-      requiere: [CONTADOR_A_LA_VISTA],
-      preparar: [{ tipo: "escape" }],
-      titulo: "Lo que viste al abrir la caja",
-      texto: "Si una prenda llegó rota, manchada o distinta, o faltó alguna, toca «Anotar algo»: eliges qué pasó, lo cuentas en una línea y queda en el envío a tu nombre. Compras lo lee para reclamar. No cambia lo contado.",
-    },
-    {
-      id: "agregar-modelo",
-      ancla: "recepcion.agregar-modelo",
-      opcional: true,
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Otro modelo de esta categoría",
-      texto: "Dos modelos de la misma categoría se cuentan aparte. El «+» agrega otro. Si es una reposición, «Ya la tenemos» la muestra por su foto. Si es nueva, pones su nombre y su marca, o queda como «Blusa 1» hasta cambiarlo. Su tacho lo quita. En la demo no lo agregamos.",
-    },
-    {
-      id: "agregar",
-      ancla: "recepcion.agregar",
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Algo que no estaba en la guía",
-      texto: "Si llegó una categoría que no venía, la agregas aquí con su primer modelo y lo cuentas como los demás. La marca va solo si tiene; si no está en la lista, «+ Marca nueva» la crea. Al cerrar dirás qué pasa con lo agregado. En un envío sin aviso, todo lo que llega entra por aquí.",
-    },
-    {
-      id: "quien-cuenta",
-      ancla: "recepcion.quien-cuenta",
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Quién cuenta",
-      texto: "Abajo de la lista eliges quién está contando: cada modelo guarda quién lo contó, y se recuerda mientras cuentas este envío. Pueden contar varias personas a la vez; al final firma quien cierra. El «?» te lo explica.",
-    },
-    {
-      id: "pasar-a-cerrar",
-      ancla: "recepcion.pasar-a-cerrar",
-      opcional: true,
-      requiere: ["recepcion.categorias"],
-      preparar: [LISTA_DEL_CELULAR],
-      titulo: "Revisar y cerrar",
-      texto: "Lleva al cierre: ahí ves lo que no cuadró, el costo y quién cierra. Si algo más que contar impide cerrar (decir qué son unas prendas, una categoría sin modelos), sale a su lado y tocarlo te lleva hasta ahí. En la demo no avanzamos.",
+      preparar: [A_REGISTRADAS],
+      titulo: "Filtrar y ordenar",
+      texto: "Deja a la vista solo lo que falta contar, lo que está listo para el stock, lo que tiene diferencia, lo nuevo, una marca o un proveedor. También cambia el orden. Lo que pongas queda escrito debajo, con su × para quitarlo.",
     },
     {
       id: "ya-en-stock",
       ancla: "recepcion.ya-en-stock",
-      requiere: ["recepcion.ya-en-stock"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.ya-en-stock", para: "cerrar" }],
-      titulo: "Lo que ya está en stock",
-      texto: "Lo que ya entró al stock sale en su categoría, marcado «En stock», y no se vuelve a contar. Tócalo para ver sus tallas y colores. «Corregir» pregunta qué quedó mal, lo saca del stock y te lleva a arreglarlo con lo demás ya escrito. Sirve mientras siga en el almacén; si no, «Ajustar stock» te lleva a esa prenda.",
+      opcional: true,
+      requiere: ["recepcion.categorias"],
+      preparar: [A_REGISTRADAS],
+      titulo: "Lo que ya está en el stock",
+      texto: "Lo que ya entró no se vuelve a contar. Cuando son muchas prendas, se juntan por categoría: toca la categoría para verlas y la prenda para ver qué entró de ella.",
+    },
+    {
+      // Abre la primera que entró: solo la muestra, en sus tallas y colores. En el celular pasa sola a la otra cara.
+      id: "corregir-lo-que-entro",
+      ancla: "recepcion.corregir-lo-que-entro",
+      opcional: true,
+      preparar: [A_REGISTRADAS, { tipo: "clic", ancla: "recepcion.categoria-en-stock", para: "abrir", siEsta: true }, { tipo: "clic", ancla: "recepcion.fila-en-stock", siEsta: true }],
+      titulo: "Si entró algo mal",
+      texto: "Al tocar una prenda que ya entró ves cuántas de cada color y talla. «Corregir» pregunta qué quedó mal, la saca del stock y te deja arreglarla con lo demás ya escrito. Sirve mientras siga en el almacén; si ya se movió, se arregla con «Ajustar stock».",
     },
     {
       // Felipe 2026-12-07: «5 entraron» → imprime esas 5. Lleva a otra pantalla: la demo lo explica sin tocarlo.
@@ -2432,76 +2429,62 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       ancla: "recepcion.etiquetas-de-lo-que-entro",
       opcional: true,
       requiere: ["recepcion.etiquetas-de-lo-que-entro"],
-      preparar: [LISTA_DEL_CELULAR, { tipo: "clic", ancla: "recepcion.ya-en-stock", para: "abrir" }],
       titulo: "Las etiquetas de lo que entró",
-      texto: "Dentro de una prenda en stock, este botón abre Etiquetas con lo que entró de ella y nada más: si entraron 5, salen esas 5, cada una con su talla y su color. En la demo no se toca.",
+      texto: "Imprime las de esta prenda y nada más: si entraron 5, salen esas 5, cada una con su talla y su color. Con «Elegir etiquetas» dices de cuáles y cuántas. En la demo no se toca.",
     },
     {
-      // Felipe 2026-11-12: «Revisa y cierra» rediseñada; las cifras van arriba, antes de lo que se decide.
-      id: "al-cerrar",
-      ancla: "recepcion.al-cerrar",
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "Al cerrar",
-      texto: "Arriba, en cifras: cuántas entran al stock, cuántas quedan para después (contadas, sin tallas), cuántas faltan y sobran contra lo que dijeron, y su costo.",
-    },
-    {
-      id: "tabla-cierre",
-      ancla: "recepcion.tabla-cierre",
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "Lo que te toca decidir",
-      texto: "Solo lo que pide algo: lo que falta contar, con su «Contarla», y cada tarjeta donde algo no cuadró, que te pregunta qué pasó. Lo que cuadra va abajo, en una tabla corta. Si el costo deja poco margen, sale «revisar precio».",
-    },
-    {
-      // Solo con muchas filas y más de una que no pide nada.
-      id: "plegadas",
-      ancla: "recepcion.plegadas",
+      id: "agregar",
+      ancla: "recepcion.agregar",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "Lo que ya cuadra",
-      texto: "Lo que cuadra no pide nada: espera en una tabla corta, con cuánto llegó y su costo. Ábrela para cambiar un costo o un precio; si cambiaste algo adentro, la franja lo dice.",
+      preparar: [A_REGISTRADAS],
+      titulo: "Otra prenda de la caja",
+      texto: "Si sacas algo que no está en la lista, empieza por aquí. En un envío sin aviso, todo lo que llega entra por este botón.",
     },
     {
-      // Felipe 2026-10-28: el costo y el precio se ponen por combinación (color y talla). La fila de la primera prenda solo existe con la categoría abierta.
-      id: "prenda-fila",
-      ancla: "recepcion.prenda-fila",
+      id: "leer-etiqueta",
+      ancla: "recepcion.leer-etiqueta",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "La etiqueta de cada prenda",
-      texto: "Sin el costo de cada prenda no se cierra. El costo o el precio que escribas vale para todas sus tallas y colores, y eliges si vale solo en tu tienda o en todas. «Te quedan S/\u00a0… · %» dice cuánto te queda por prenda; en ámbar, a cuánto subir. «Distinto por talla o color» abre la matriz. En la demo no escribimos.",
+      preparar: [A_REGISTRADAS, { tipo: "clic", ancla: "recepcion.agregar", siEsta: true }],
+      titulo: "Con la etiqueta, un toque",
+      texto: "Si la prenda ya trae una etiqueta de CAYLA, léela con la cámara y la pantalla la encuentra. Con la pistola no hace falta tocar nada: apunta y dispara. En la demo no abrimos la cámara.",
     },
     {
-      // ADR-0668 (A4): solo aparece cuando un costo es raro (440 por 44, lo de la orden sin IGV, fuera de lo que suele costar).
-      id: "costo-dudoso",
-      ancla: "recibir.costo-dudoso",
+      id: "cual-es",
+      ancla: "recepcion.cual-es",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "Un costo raro",
-      texto: "Si un costo es muy distinto al de antes, es lo de la orden sin impuesto o se aleja de lo que suele costar, sale este aviso y no se sugiere precio. Corrígelo, toca «Usar» para poner lo de la orden, o «Sí, pagué» si es correcto. En la demo no se toca.",
+      titulo: "Sin etiqueta, búscala",
+      texto: "Escribe su nombre, su color o su código. Al lado, su categoría deja solo las de ese tipo. Se busca mientras escribes.",
     },
     {
-      // Solo en un envío sin aviso: el proveedor va en la cabecera de cada tarjeta, por marca (Felipe 2026-11-07).
-      id: "de-quien",
-      ancla: "recepcion.de-quien",
+      id: "galeria",
+      ancla: "recepcion.galeria",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "De quién llegó",
-      texto: "Cada tarjeta dice de quién es en su cabecera. La marca ya lo dice casi siempre («lo dice su marca»); si te equivocaste, «Cambiar». Lo que no se sabe (una marca con dos proveedores, o «Sin marca») se elige ahí y se guarda al elegirlo; si no está, «+ Agregar proveedor» lo crea. Sin proveedor no entra al stock.",
+      titulo: "Compárala con las fotos",
+      texto: "Son las prendas de tu catálogo que podrían ser, con las de la marca del envío primero. Toca la que tienes en la mano y pasas a contarla.",
     },
     {
-      id: "ver-detalle",
-      ancla: "recepcion.ver-detalle",
+      id: "sin-decir",
+      ancla: "recepcion.sin-decir",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
-      titulo: "Ver detalle",
-      texto: "Lo que anotaste al contar para diferenciarla de las demás, sus observaciones, quién la contó y cuándo y, si la prenda ya existe, su ficha. Solo se lee: no cambia nada.",
+      titulo: "Si no hay tiempo de buscarla",
+      texto: "Cuenta cuántas son y di solo su categoría, o deja la que ya contaste para después. Queda por terminar en este envío: no entra al stock hasta decir cuál es. En la demo no se toca.",
     },
     {
-      id: "cerrar-boton",
-      ancla: "recepcion.cerrar-boton",
+      // La página no guarda hasta «Crear y contar». Al salir, la guía vuelve a la primera prenda de la lista.
+      id: "prenda-nueva",
+      ancla: "recepcion.crear-prenda",
       opcional: true,
-      requiere: ["recepcion.tabla-cierre"],
+      preparar: [{ tipo: "clic", ancla: "recepcion.prenda-nueva", siEsta: true }],
+      titulo: "Si es nueva, se crea aquí",
+      texto: "Con la categoría salen nombres libres y las telas que usa; «Todos» muestra todas. Si se parece a la anterior, «Igual que…» copia su tela y sus tallas. Abajo dice qué sigue. «Crear y contar» la suma al catálogo y a este envío. En la demo no la creamos.",
+    },
+    {
+      id: "pasar-a-cerrar",
+      ancla: "recepcion.pasar-a-cerrar",
+      opcional: true,
+      preparar: [A_REGISTRADAS],
       titulo: "Cerrar el envío",
-      texto: "Al lado dice qué falta; mientras falte algo, el botón no es negro y te lleva a lo primero. Si algo no cuadró, antes de cerrar te pide firmar un resumen corto. Al cerrar, un aviso te deja imprimir las etiquetas, ver lo recibido o volver a la lista. En la demo no lo tocamos.",
+      texto: "Con la caja vacía, cierra. Si falta llevar algo al stock o decir qué es, te lleva a eso. Lo que nadie contó queda como que no llegó, y te pregunta qué pasó antes de cerrar. En la demo no lo tocamos.",
     },
     // ---- Abierto: el formulario ----
     {
@@ -2625,44 +2608,6 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       titulo: "Recibir",
       texto: "Abajo, cuántas llevas contadas. El botón «Recibir» dice cuántas prendas entran: las mete al almacén de tu sede (las dañadas, a la cuarentena), ajusta el costo y cierra el envío; si no llegó nada, dice «Cerrar sin prendas». «Cancelar» sale sin recibir: el envío sigue abierto. En la demo no lo tocamos.",
     },
-    // ---- Cerrado: cómo se cerró ----
-    {
-      id: "cerrado",
-      ancla: "recepcion.cerrado",
-      requiere: ["recepcion.cerrado"],
-      titulo: "Cómo se cerró",
-      texto: "Arriba, quién lo cerró y cuándo. En una línea, cuántas esperabas y cuántas llegaron; debajo, lo que no cuadró con lo que se respondió al cerrar, y lo que quedó para después con su botón. El conteo ya es oficial.",
-    },
-    {
-      id: "despues",
-      ancla: "recepcion.despues",
-      opcional: true,
-      requiere: ["recepcion.cerrado"],
-      titulo: "Lo que sigue",
-      texto: "«Imprimir» saca la etiqueta de precio de todo lo que entró: llega sin etiqueta. «Bajar al piso» lo lleva al piso de venta. Si nada entró, el botón te lleva a terminar lo primero que quedó para después. En la demo no los tocamos.",
-    },
-    {
-      id: "lo-que-entro",
-      ancla: "recepcion.lo-que-entro",
-      opcional: true,
-      requiere: ["recepcion.lo-que-entro"],
-      titulo: "Qué entró",
-      texto: "Cada prenda que entró al stock, con cuántas. Tócala y ves su tabla de colores y tallas. Para imprimir solo algunas: «Más ▸ Elegir de cuáles imprimir» y toca las celdas que no quieres. Las dañadas no salen: quedan en cuarentena.",
-    },
-    {
-      id: "para-despues",
-      ancla: "recepcion.para-despues",
-      requiere: ["recepcion.para-despues"],
-      titulo: "Para después",
-      texto: "Lo contado que todavía no está en el stock: separar, poner tallas y colores, o crear lo nuevo o asociarlo a la prenda que ya existe. Cada fila trae su botón; al ponerle sus tallas te pide su costo y su precio de venta. Lo hace quien tenga Recibir. En la demo no lo tocamos.",
-    },
-    {
-      id: "reabrir",
-      ancla: "recepcion.reabrir",
-      requiere: ["recepcion.reabrir"],
-      titulo: "¿Encontraste algo más?",
-      texto: "En «Más» está «Reabrir el conteo»: si aparecen las que faltaban, lo reabres, corriges y lo cierras de nuevo. Lo que ya entró al stock no se toca. Se puede hasta que Compras resuelva lo que faltó; después la corrección la hace Compras.",
-    },
     {
       id: "fin",
       ancla: null,
@@ -2671,7 +2616,8 @@ export const GUIA_RECIBIR_ENVIO: Guia = {
       texto: "Ya sabes recibir lo que llega de una orden. La flecha de arriba te devuelve a Recibir mercadería. Para repasarlo: Mi perfil ▸ Demo ▸ Esta pantalla.",
     },
   ],
-  alSalir: [{ tipo: "escape" }, { tipo: "clic", ancla: "recepcion.filtros", para: "cerrar" }],
+  // La guía termina en «Prenda nueva» o en la lista: vuelve a la primera prenda por terminar, que es donde se trabaja (en el celular, pasa sola a esa cara).
+  alSalir: [{ tipo: "escape" }, A_REGISTRADAS, { tipo: "clic", ancla: "recepcion.fila", siEsta: true }, A_CONTAR],
 };
 
 export const GUIA_BARRIDO_PISO: Guia = {

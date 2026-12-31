@@ -34,34 +34,10 @@ button.rc-parada:disabled { cursor: default; }
 /* El visto de un paso (o de una categoría) se dibuja una vez. */
 .rc-trazo { stroke-dasharray: 24; animation: rc-trazo var(--t-hoja) var(--ease-cayla) backwards; }
 
-/* ---- La caja del fardo ---- */
-.rc-caja { width: 200px; height: 170px; overflow: visible; }
-.rc-caja .rc-cuerpo { fill: var(--color-hueso); stroke: color-mix(in srgb, var(--color-tinta) 35%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
-.rc-caja .rc-cara { fill: color-mix(in srgb, var(--color-hueso) 88%, var(--color-tinta)); }
-.rc-caja .rc-tapa { fill: var(--color-sand); stroke: color-mix(in srgb, var(--color-tinta) 35%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
-.rc-caja .rc-cinta { stroke: var(--color-rojo); stroke-width: 3; opacity: 0.85; }
-@media (max-width: 639px) { .rc-caja { width: 120px; height: 102px; } }
-
 /* ---- El ícono de una categoría en su baldosa ---- */
 .rc-cat-ic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--lente-fondo); box-shadow: var(--lente-luz); color: var(--color-tinta); }
 /* La chica vive en filas de cebra (papel y hueso): un tinte de tinta se ve igual sobre las dos; papel desaparecía en una y hueso en la otra. */
 .rc-cat-ic[data-tamano="chico"] { width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--color-tinta) 6%, transparent); }
-
-/* ---- «Agregar categoría», al pie de la lista de categorías (vidrio/recibir-mesa.css) ---- */
-.rc-cat-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 18px; border: 1px dashed var(--color-borde-control); border-radius: 999px; color: var(--color-taupe); transition: color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla); }
-@media (hover: hover) {
-  .rc-cat-agregar:hover { border-color: var(--color-tinta); color: var(--color-tinta); }
-}
-
-/* «Anotado en la compra» (Felipe 2026-10-28): cada prenda que la compra anotó y todavía no está en «¿Qué … son?» es un chip con su «+» y cuántas
-   eran; al tocarlo pasa a la lista. Sin rebote (ADR-0136): sube 1 px al apuntarlo y se encoge al presionarlo. */
-.rc-anotada-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 13px 5px 9px; border: 1px solid var(--color-borde-control); border-radius: 999px; background: var(--color-papel); color: var(--color-tinta); font-size: var(--text-detalle); transition: background-color var(--t-resp) var(--ease-cayla), border-color var(--t-resp) var(--ease-cayla), translate var(--t-cambio) var(--ease-cayla), scale var(--t-resp) var(--ease-cayla); }
-.rc-anotada-chip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.rc-anotada-chip span { color: var(--color-taupe); font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (hover: hover) {
-  .rc-anotada-chip:hover { border-color: var(--color-tinta); background: var(--gota-marca); box-shadow: var(--gota-luz); translate: 0 -1px; }
-}
-.rc-anotada-chip:active { scale: 0.96; translate: 0 0; }
 
 /* ---- Lo separado: una fila por prenda ---- */
 .rc-fila-sep { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--color-sand); border-radius: 16px; background: var(--color-papel); }
@@ -73,26 +49,11 @@ button.rc-parada:disabled { cursor: default; }
 .rc-filas-sep { container: filas-sep / inline-size; }
 @container filas-sep (max-width: 700px) { .rc-fila-sep { grid-template-columns: auto minmax(0, 1fr); } .rc-fila-sep .rc-fila-fin { grid-column: 1 / -1; } }
 
-/* ---- La balanza «Dijeron / Contaste» ---- */
-
-
-/* ---- Lo que queda para después ---- */
-
-/* ---- Costo y precio por combinación (Cerrar, Felipe 2026-10-28): la matriz de color × talla de una prenda y la barra que dice hasta dónde llega lo escrito ---- */
-.rc-matriz { display: grid; align-items: center; gap: 8px; min-width: max-content; }
-/* En el celular la matriz se desliza hacia un lado: el color se queda a la vista (pegado a la izquierda) y las tallas pasan por detrás. */
-.rc-comb-color { position: sticky; left: 0; z-index: 1; background: var(--color-papel); padding-right: 8px; }
-.rc-comb-vacia { display: grid; place-items: center; min-height: 40px; color: var(--color-taupe); }
-/* Ámbar: la casilla que ya tiene otro valor que el de hoy (lo escrito) o que se sale del normal de su prenda. Solo tokens (ADR-0169, ADR-0336). */
-.rc-comb-celda[data-estado] .caja-campo { background: color-mix(in srgb, var(--color-ambar) 11%, var(--color-papel)); border-color: var(--color-ambar); }
-.rc-comb-celda[data-estado="cambio"] .caja-campo { box-shadow: inset 0 0 0 1px var(--color-ambar); }
-.rc-comb-barra { padding: 8px 12px; border: 1px solid var(--color-tinta); border-radius: 12px; background: var(--color-papel); }
-
 @keyframes rc-pulso { from { transform: scale(0.85); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @keyframes rc-trazo { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .rc-riel-linea > i, .rc-parada, .rc-punto, .rc-cat-agregar, .rc-anotada-chip { transition: none; }
+  .rc-riel-linea > i, .rc-parada, .rc-punto { transition: none; }
   .rc-parada[data-estado="ahora"] .rc-punto::after, .rc-trazo { animation: none; }
 }
 

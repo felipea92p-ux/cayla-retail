@@ -1,0 +1,157 @@
+/* Caja, propuesta. Va encima de erp.css (la hoja real del ERP) y solo usa sus tokens.
+   Letra: 13, 14, 16, 21, 28, 44 y el título de 46. Espacios: 4, 8, 12, 16, 20, 24. */
+.cj{container-type:inline-size}
+.cj-todo{display:grid;gap:16px}
+.cj p,.cj h1,.cj h2,.cj dl,.cj dd,.cj hr{margin:0}
+
+/* Cabecera: la sede y el día arriba; el título y los botones, en la misma fila. */
+.cj-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center;padding-bottom:4px}
+.cj-sobre{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-taupe-profundo)}
+.cj-sobre{align-items:center;letter-spacing:.18em}.cj-sobre i{width:32px;height:1px;margin-right:-4px;background:var(--color-taupe)}
+.cj-tit h1{font-size:46px;line-height:1;letter-spacing:-.01em;color:var(--color-tinta)}
+.cj-tit p{margin-top:6px;white-space:nowrap;font-size:14px;color:var(--color-secundario)}
+.cj-tit b{font-weight:600;color:var(--color-tinta)}
+.cj-bot{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
+.cj-bot .cc-boton{height:48px;padding:0 26px;font-size:13px}
+.cj-nolider{font-size:14px;color:var(--color-secundario)}
+
+/* El cuadro oscuro: una sola frase, contra qué se compara, y cuánto llevas. */
+.cj-heroe.cmp-heroe{grid-template-columns:minmax(0,1fr) auto;gap:24px;padding:22px 28px}
+.cj-hsobre{font-size:14px;color:color-mix(in srgb,var(--color-crema) 78%,transparent)}
+.cj-heroe .cmp-frase{font-size:44px;line-height:1.08;margin-top:4px}
+.cj-heroe .cmp-det{margin-top:8px;max-width:none;font-size:16px}
+.cj-van{position:relative;width:136px;height:136px;display:grid;place-items:center;text-align:center}
+.cj-van svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.cj-van circle{fill:none;stroke-width:8;stroke:color-mix(in srgb,var(--color-crema) 16%,transparent)}
+.cj-van .va{stroke:var(--color-crema);stroke-linecap:round}
+.cj-van>i{display:none}
+.cj-van b{display:block;font-family:var(--font-serif);font-weight:500;font-size:28px;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.cj-van span{display:block;margin:4px auto 0;width:80px;font-size:13px;line-height:1.25;color:color-mix(in srgb,var(--color-crema) 78%,transparent)}
+
+/* Dos columnas que comparten la misma línea del medio, arriba y abajo. */
+.cj-dosc{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
+.cj-izq{display:grid;gap:16px;align-content:start;grid-template-rows:auto auto 1fr}
+.cj-carta{padding:20px;min-width:0}
+.cj-carta .titulo-seccion{min-height:28px;align-items:center}
+.cj-et{font-size:14px;color:var(--color-secundario);display:flex;align-items:center;gap:8px}
+.cj-et i,.cj-rot i,.cj-medios p i{flex:none;width:10px;height:10px;border-radius:99px}
+.cj-et span{font-weight:600;color:var(--color-tinta)}
+.cj-cif{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px!important}
+.cj-cif b{font-size:28px;line-height:1.2;font-weight:500;color:var(--color-tinta);font-variant-numeric:lining-nums tabular-nums}
+.cj-ay,.cj-nota{font-size:14px;color:var(--color-secundario);font-variant-numeric:tabular-nums}
+.cj-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
+
+/* El cajón: cuánto debe haber y, debajo, la cuenta que lo explica. */
+.cj-rot{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--color-tinta)}
+.cj-plata{margin-top:6px!important;font-size:44px;line-height:1.1;font-weight:500;color:var(--color-tinta);font-variant-numeric:lining-nums tabular-nums}
+.cj-plata small{font-size:28px}
+.cj-cuenta{margin-top:12px!important;border-top:1px solid var(--color-sand)}
+.cj-cuenta>div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--color-sand);font-size:16px;color:var(--color-secundario)}
+.cj-cuenta i{display:inline-block;width:20px;font-style:normal;color:var(--color-tenue)}
+.cj-cuenta dd{font-weight:600;color:var(--color-tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cj-cajon .cj-nota{margin-top:12px}
+
+.cj-tira{display:flex;gap:2px;height:10px;margin-top:12px!important;border-radius:99px;overflow:hidden}
+
+/* Movimientos del turno. */
+.cj-mov{display:flex;flex-direction:column}
+.cj-movcab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.cj-filtros{display:flex;flex-wrap:wrap;gap:8px}
+.cj-combo{position:relative}
+.cj-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:200px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--color-papel) 96%,transparent);border:1px solid var(--color-sand);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--color-sombra) 45%,transparent)}
+.cj-menu button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:40px;padding:0 12px;border-radius:10px;font-size:16px;text-align:left;color:var(--color-tinta);cursor:pointer}
+.cj-menu [aria-selected=true]{background:var(--color-tinta);color:var(--color-crema)}
+.cj-menu small{font-size:14px;opacity:.8;font-variant-numeric:tabular-nums}
+.cj-mixta{margin-top:8px!important}
+.cj-lista{margin-top:8px;flex:1;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.cj-lista[data-llena]{align-content:stretch}
+.cj-lado{font-size:14px;color:var(--color-secundario)}
+.cj-fila{display:flex;width:100%;align-items:center;gap:12px;min-height:60px;padding:8px 0;text-align:left;border-bottom:1px solid var(--color-sand);cursor:pointer;border-radius:0}
+.cj-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.cj-tx{flex:1;min-width:0}
+.cj-tx b{display:block;font-size:16px;font-weight:600;line-height:1.35;color:var(--color-tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cj-tx>span{display:flex;flex-wrap:wrap;gap:0 14px;font-size:14px;color:var(--color-secundario)}
+.cj-tx time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cj-fila strong{flex:none;font-size:16px;font-weight:700;color:var(--color-verde-profundo);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cj-fila strong[data-baja=true]{color:var(--color-rojo-profundo)}
+.cj-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-top:14px}
+.cj-pie .btn-enlace{font-size:16px}
+.cj-vacio{display:grid;justify-items:center;align-content:center;gap:8px;min-height:180px;padding:16px;font-size:16px;color:var(--color-secundario);text-align:center}
+
+/* Cómo te pagaron: la barra manda y «ayer» tiene siempre su propio lugar. */
+.cj-medios{margin-top:8px}
+.cj-medios>div{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:2px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--color-sand);font-size:16px}
+.cj-medios>div:first-child{border-top:0}
+.cj-medios p{display:flex;align-items:center;gap:8px;color:var(--color-tinta)}
+.cj-medios b,.cj-medios small{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cj-medios small{font-size:14px;color:var(--color-secundario)}
+.cj-carril{position:relative;height:10px;border-radius:99px;background:color-mix(in srgb,var(--color-tinta) 9%,transparent)}
+.cj-carril i{position:absolute;inset:0 auto 0 0;border-radius:99px}
+.cj-carril u{position:absolute;top:-4px;width:2px;height:18px;border-radius:2px;background:var(--color-tinta)}
+
+/* Los dos gráficos. */
+.cj-acum{display:flex;flex-direction:column}
+.cj-linea{position:relative;flex:1;margin-top:4px;touch-action:pan-y}
+.cj-linea svg{display:block;position:absolute;inset:0}
+.cj-linea{min-height:228px}
+.cj-linea .linea-eje{font-size:13px;fill:var(--color-secundario)}
+.cj-linea .linea-trazo{stroke-width:3;fill:none}
+.cj-area{fill:color-mix(in srgb,var(--color-tinta) 6%,transparent)}
+.cj-rotulo{font-size:14px;font-weight:600;fill:var(--color-taupe)}
+.cj-hoy{fill:var(--color-tinta)}
+.cj-cursor line{stroke:color-mix(in srgb,var(--color-tinta) 45%,transparent)}
+.cj-cursor[hidden],.cj-globo[hidden]{display:none}
+.cj-globo{position:absolute;top:0;transform:translateX(-50%);display:flex;gap:10px;padding:6px 12px;border-radius:10px;background:var(--color-tinta);color:var(--color-crema);font-size:13px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.cj-dgrid{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:24px;margin-top:8px}
+.cj-barras{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.cj-barras hr{position:absolute;left:0;right:0;border:0;border-top:1px solid color-mix(in srgb,var(--color-tinta) 28%,transparent)}
+.cj-barras>div{position:relative}
+.cj-barras i{position:absolute;left:50%;width:min(44px,62%);transform:translateX(-50%);border-radius:4px;background:color-mix(in srgb,var(--color-tinta) 40%,transparent)}
+.cj-barras i[data-t=sube]{background:var(--color-verde)}
+.cj-barras i[data-t=baja]{background:var(--color-ambar)}
+.cj-barras i[data-curso]{background-image:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--color-papel) 45%,transparent) 5px 8px)}
+.cj-barras b{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:600;line-height:18px;color:var(--color-tinta);font-variant-numeric:tabular-nums}
+.cj-ejes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:4px;font-size:13px;text-align:center;color:var(--color-secundario)}
+.cj-ejes b{font-weight:inherit}
+.cj-ejes [data-curso]{font-weight:700;color:var(--color-tinta)}
+.cj-extremos{display:grid;gap:16px;align-content:center;padding-left:24px;border-left:1px solid var(--color-sand)}
+
+/* «Cerrar caja» abajo: solo cuando el de arriba ya no se ve, o cuando llegó la hora. */
+.cj-barpie{pointer-events:none;transition:opacity var(--t-hoja) var(--ease-cayla),transform var(--t-hoja) var(--ease-cayla),visibility 0s}
+.cj-barpie .cc-barra{pointer-events:auto}
+.cj-barpie[data-ver=false]{opacity:0;transform:translateY(16px);visibility:hidden;transition-delay:0s,0s,var(--t-hoja)}
+#cj-dice{position:fixed;left:50%;bottom:96px;z-index:90;transform:translate(-50%,8px);max-width:min(420px,calc(100vw - 32px));margin:0;padding:12px 18px;border-radius:14px;background:var(--color-tinta);color:var(--color-crema);font-size:14px;opacity:0;pointer-events:none;transition:opacity var(--t-cambio),transform var(--t-cambio)}
+#cj-dice[data-ver="1"]{opacity:1;transform:translate(-50%,0)}
+@media (hover:hover){.cj-fila:hover b{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--color-tinta) 35%,transparent);text-underline-offset:3px}.cj-menu button:not([aria-selected=true]):hover{background:color-mix(in srgb,var(--color-tinta) 6%,transparent)}}
+.cj-fila:focus-visible,.cj-menu button:focus-visible{outline:2px solid var(--color-tinta);outline-offset:2px;border-radius:10px}
+
+/* Laptop chica: «Registrar gasto» queda en «Gasto», como en la barra del celular. */
+@container (max-width:1060px){.cj-bot .cj-lg{display:none}}
+@container (max-width:860px){
+  .cj-cab{grid-template-columns:minmax(0,1fr)}.cj-bot{justify-content:flex-start}
+  .cj-dosc,.cj-dgrid{grid-template-columns:minmax(0,1fr)}
+  .cj-dosc:not(.cj-graf) .cj-izq{display:contents}
+  .cj-cajon{order:1}.cj-mov{order:2}.cj-ventas{order:3}.cj-reparto{order:4}
+  .cj-extremos{grid-template-columns:1fr 1fr;padding:16px 0 0;border-left:0;border-top:1px solid var(--color-sand)}
+  .cj-dgrid{gap:16px}
+}
+@container (max-width:620px){.cj-tx b{white-space:normal}.cj-heroe .cmp-frase{font-size:28px;line-height:1.14}}
+@media (max-width:639px){
+  .cj-todo,.cj-dosc{gap:12px}.cj{padding-bottom:104px}
+  .cj-sobre,.cj-bot{display:none}
+  .cj-tit h1{font-size:28px}.cj-tit p{margin-top:4px}
+  .cj-carta{padding:16px}
+  .cj-heroe.cmp-heroe{grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 20px;border-radius:22px}
+  .cj-heroe .cmp-frase{font-size:28px;line-height:1.14}.cj-heroe .cmp-det{font-size:14px;margin-top:6px}
+  .cj-van{width:auto;height:auto;display:block;place-items:normal;text-align:left}.cj-van svg{display:none}
+  .cj-van>i{display:block;height:6px;border-radius:99px;background:linear-gradient(var(--color-crema),var(--color-crema)) 0/var(--p) 100% no-repeat color-mix(in srgb,var(--color-crema) 18%,transparent)}
+  .cj-van p{display:flex;align-items:baseline;gap:8px;margin-top:8px}.cj-van b{font-size:21px}.cj-van span{width:auto;margin:0;font-size:14px}
+  .cj-filtros{width:100%}.cj-menu{left:0;right:auto}.cj-menu button{min-height:44px}
+  .cj-fila{min-height:64px}.cj-tx b{white-space:normal}
+  .cj-ventas .cj-cif{flex-direction:column;align-items:flex-start}
+  .cj-ventas .cj-dos,.cj-reparto .cj-dos,.cj-extremos{grid-template-columns:auto auto;justify-content:space-between;gap:12px}
+  .cj-reparto .cj-ay{font-size:13px}
+  .cj-ejes span b{display:block}
+  .cj-linea{min-height:208px}
+}
+@media (prefers-reduced-motion:reduce){.cj-barpie,#cj-dice{transition:none}}

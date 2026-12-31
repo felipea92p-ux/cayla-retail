@@ -14,9 +14,9 @@
 // Por qué el precio de hoy vale aunque sea S/ 0: la bolsa de obsequio se vende a S/ 0 a propósito (ADR-0384), y la base no deja ese precio en otra categoría.
 
 import type { CampoDeGuia } from "./guia-campos";
-import { costoDePrendaTexto, esRegaloFuera, hoyDelPrecio, idCampoCierre, leerCostoCierre, leerPrecioNuevo, type ClaveLinea, type CostosDePrendas, type DecisionCierre, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
+import { hoyDelPrecio, leerCostoCierre, leerPrecioNuevo, type LineaParaContar, type PrecioEditado } from "./recepcion-conteo-reglas";
 import type { DiferenciaEnvio } from "./recepcion-envio-reglas";
-import { entranAlCerrar, lineaDeLaPrenda, type GrupoDeLineas } from "./recepcion-grupos-reglas";
+import { nombreCortoSede } from "./stock-por-sede";
 
 /** `null`: está bien. Si no, qué falta o qué está mal, como se dice en la pantalla. */
 export type LoQueFalta = string | null;
@@ -49,6 +49,28 @@ export function faltaDelPrecio(e: PrecioEditado | undefined, yaEscrito = false):
 }
 
 /**
+ * Se escribió un precio y «el de hoy» todavía se está leyendo (internet lento): sin él no se sabe si lo escrito es un cambio, y llevar en ese
+ * rato metía la prenda al stock SIN guardar ese precio y sin decirlo (auditoría 2026-12-30, reproducido reteniendo la lectura). Se espera.
+ */
+export function precioSinElDeHoy(e: Pick<PrecioEditado, "actual" | "actualSede" | "valor" | "igual"> | undefined, alcance: "todas" | "sede"): boolean {
+  return !!e && !e.igual && e.valor.trim() !== "" && hoyDelPrecio({ actual: e.actual, actualSede: e.actualSede, alcance }) === undefined;
+}
+export const TEXTO_ESPERA_EL_PRECIO = "Todavía se está leyendo el precio de hoy. Espera un momento y vuelve a tocar.";
+/** Un reintento de algo que ya había entrado: quedó el precio de aquella vez, no el que se escribió después. */
+export const TEXTO_PRECIO_DE_ANTES = "Esta prenda ya había entrado con el precio que escribiste antes. Si quieres otro, cámbialo en el catálogo.";
+
+/**
+ * Con qué precio se mide el margen de lo que entra: el escrito y, si no, el de hoy. Con «Queda igual» y tallas a precios distintos, el MÁS BAJO: si
+ * ese llega al margen, llegan todos. Antes un rango no se medía, y la prenda entraba bajo su objetivo (o en pérdida) sin aviso (auditoría 2026-12-30).
+ */
+export function precioParaElMargen(escrito: number | null, hoy: { desde: number; hasta: number } | null | undefined, igual: boolean): { precio: number | null; esElMasBajo: boolean } {
+  if (escrito !== null) return { precio: escrito, esElMasBajo: false };
+  if (!hoy) return { precio: null, esElMasBajo: false };
+  if (hoy.desde === hoy.hasta) return { precio: hoy.desde, esElMasBajo: false };
+  return igual ? { precio: hoy.desde, esElMasBajo: true } : { precio: null, esElMasBajo: false };
+}
+
+/**
  * ¿El precio de hoy llega ya puesto en su caja? Solo si se escribió para ESTA mercadería: al crear la prenda en este envío, en otra tanda del mismo
  * modelo, o antes de deshacer la tanda que se corrige. En una reposición la caja sale vacía, como la del costo: quien recibe dice cuánto es.
  */
@@ -62,8 +84,8 @@ export function fraseDelPrecioDeHoy(e: PrecioEditado, sede: string, soles: (n: n
   if (!hoy) return null;
   // La tienda tiene su propio precio: se dice de cuál es, porque «Todas las sedes» mostraría otro.
   const propio = e.alcance === "sede" && !!e.actual && (e.actual.desde !== hoy.desde || e.actual.hasta !== hoy.hasta);
-  const donde = propio ? `Hoy en ${sede} se vende` : "Hoy se vende";
-  return hoy.desde === hoy.hasta ? { antes: `${donde} a`, monto: soles(hoy.desde) } : { antes: `${donde} de`, monto: `${soles(hoy.desde)} a ${soles(hoy.hasta)}` };
+  const donde = propio ? `Hoy en ${nombreCortoSede(sede)} se vende` : "Hoy se vende";
+  return hoy.desde === hoy.hasta ? { antes: `${donde} a`, monto: soles(hoy.desde) } : { antes: `${donde} de`, monto: `${soles(hoy.desde)} a ${soles(hoy.hasta).replace(/^S\/\s*/, "")}` };
 }
 
 export const idCampoCosto = (productoId: string) => `costo-${productoId}`;
@@ -85,38 +107,4 @@ export function camposDeLoQueEntra(prendas: readonly { productoId: string; nombr
     ...(regalo ? [] : [{ id: idCampoCosto(p.productoId), nombre: de("Costo", p.nombre), requerido: true, hecho: p.costo === null, pendiente: p.costo ?? "" }]),
     { id: idCampoPrecio(p.productoId), nombre: de("Precio de venta", p.nombre), requerido: true, hecho: p.precio === null, pendiente: p.precio ?? "" },
   ]);
-}
-
-/** El campo del costo de una prenda en «Revisa y cierra»: vive en la línea que la anotó. */
-export const idCampoCostoAlCerrar = (linea: ClaveLinea, productoId: string) => `${idCampoCierre("costo", linea)}-${productoId}`;
-
-/**
- * El costo de cada prenda que entra al stock al CERRAR el envío (identificada y con sus tallas): el suyo, el de su línea si no tiene, o el de cada talla.
- * Un regalo entra a S/ 0 a propósito y no lo pide. Lo que falta en la línea entera ya lo dice `camposDelCierre` y no se repite. El precio no se pide aquí:
- * toda prenda del catálogo tiene uno y al cerrar se ve el de hoy.
- */
-export function camposDeCostoAlCerrar(
-  grupos: readonly GrupoDeLineas[],
-  p: {
-    decisionDe: (clave: ClaveLinea) => DecisionCierre;
-    costosPrenda: Readonly<Record<string, CostosDePrendas>>;
-    /** El costo propio de una talla y color (`{ variante_id: costo }`). */
-    cambiosCosto: Readonly<Record<string, number>>;
-    sinAviso: boolean;
-  },
-): CampoDeGuia[] {
-  return grupos.flatMap((g) => {
-    if (esRegaloFuera(g.principal, p.decisionDe(g.principal.clave))) return [];
-    const entran = g.lineas.flatMap(entranAlCerrar);
-    return [...new Map(entran.map((x) => [x.productoId, x])).values()].flatMap((prenda): CampoDeGuia[] => {
-      const linea = lineaDeLaPrenda(g, { productoId: prenda.productoId });
-      const deLaLinea = p.decisionDe(linea.clave).costo;
-      const costo = costoDePrendaTexto(deLaLinea, p.costosPrenda[linea.clave], prenda.productoId).trim() || deLaLinea;
-      if (!p.sinAviso && !linea.linea && leerCostoCierre(deLaLinea).valor === null) return [];
-      const variantes = entran.filter((x) => x.productoId === prenda.productoId).flatMap((x) => (x.variantes ?? []).filter((v) => v.cantidad > 0));
-      const falta = variantes.map((v) => faltaDelCosto(Object.hasOwn(p.cambiosCosto, v.varianteId) ? String(p.cambiosCosto[v.varianteId]) : costo)).find((x) => x !== null) ?? null;
-      const nombre = prenda.nombre ?? prenda.codigo ?? "la prenda";
-      return [{ id: idCampoCostoAlCerrar(linea.clave, prenda.productoId), nombre: `Costo de ${nombre}`, requerido: true, hecho: falta === null, pendiente: falta ?? "" }];
-    });
-  });
 }

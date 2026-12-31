@@ -455,7 +455,8 @@ export const PRUEBAS = [
 
   // El costo y el precio por combinación al cerrar un envío (Felipe 2026-10-28, ADR-0393/0519/0370 act.): el costo de UNA combinación gana
   // al de su prenda y al de su línea; el precio vale para todas las sedes o solo para la tienda (la prenda entera si se eligieron todas
-  // las tallas al mismo precio, excepciones por combinación si no); todo o nada; solo combinaciones contadas de este envío abierto. ROLLBACK.
+  // las tallas al mismo precio, excepciones por combinación si no); todo o nada; solo combinaciones contadas de este envío abierto. Al llevar solo
+  // una parte de lo contado, el precio nuevo también vale (ADR-0781, 20261230045000). ROLLBACK.
   "pruebas:recepcion-combinaciones",
 
   // El precio de venta desde la recepción (Felipe 2026-10-24): quien recibe cambia el precio de una prenda de SU envío (todas las
@@ -2116,6 +2117,15 @@ export const PRUEBAS = [
   // no se cancela lo cerrado, lo que ya metió stock ni lo que vino de Compras; un UPDATE a mano no salta el candado. ROLLBACK siempre.
   "pruebas:cancelar-recepcion",
 
+  // La portada de Recibir (ADR-0781): cuánto falta y qué envío ya está completo, sin aviso y de Compras; y a quien no recibe en esa sede no le dice
+  // nada, ni un costo a nadie. ROLLBACK.
+  "pruebas:portada-de-recibir",
+
+  // Recibir: lo que cuidaba solo la pantalla lo cuida también la base (ADR-0781, 20261230221000): la portada no pide proveedor de lo «Sin marca» y
+  // dice las dañadas; una versión vieja no vuelve a repartir lo que ya entró al stock; «Anular» frena si lo contado ya es otro (encabezado
+  // x-contadas-vistas, sin cambiar su firma); y el precio nuevo y el stock entran juntos o no entra ninguno. ROLLBACK.
+  "pruebas:recibir-defensas",
+
   // «Nos debe» (ADR-0362, fase 5a): solo un faltante «no vino» es deuda del proveedor; se salda con la prenda, a mano con nota o en la
   // próxima recepción (la más antigua primero), nunca más de lo debido (tampoco con dos sesiones a la vez); lo resuelto solo se agrega;
   // saldo a favor y depósito, «todavía no». ROLLBACK, salvo el caso de dos sesiones: commitea un envío de prueba y lo borra al terminar.
@@ -2357,7 +2367,8 @@ export const PRUEBAS = [
 
   // Quien solo recibe guarda las fotos de la prenda que llegó (ADR-0737): `anotar_fotos_al_recibir` las suma detrás de las que tiene, la principal
   // solo si no había, sin duplicar un reintento y sin abrir la tabla; una dirección de afuera, un archivo que no está, la prenda ajena, el envío
-  // anulado, otra sede, sin módulo ni responsable, nada escrito. ROLLBACK.
+  // anulado, otra sede, sin módulo ni responsable, nada escrito. La prenda nacida en el envío, aunque no se haya contado ninguna de su categoría
+  // (ADR-0781, 20261230193000). ROLLBACK.
   "pruebas:fotos-al-recibir",
 
   // Deshecha una tanda por «Precio o costo», el envío no vuelve a ofrecer ese costo y queda el de antes (ADR-0735, act. 2026-12-07); por talla o

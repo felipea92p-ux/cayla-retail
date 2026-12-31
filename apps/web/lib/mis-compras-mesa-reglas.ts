@@ -21,6 +21,8 @@ import { leerMontoPlata } from "./monto-plata-reglas";
 export type FilaDeBolsa = {
   tiendaId: string | null;
   sticker: string;
+  /** Alguien escribió o borró el sticker: deja de seguir al rollo (`bolsasVigentes`). */
+  stickerPropio?: boolean;
   prendas?: string;
   monto?: string;
   /** Al corregir, la bolsa que ya estaba anotada; una que se agrega no lo tiene. */
@@ -134,7 +136,8 @@ export function ultimaTienda(compras: MiPlata["compras"], tiendas: readonly { id
 
 /**
  * El número que sigue en el rollo para la bolsa `i`: uno más que el último pegado, saltando los usados y los de las otras bolsas de esta compra.
- * Se ofrece («Usar el 0411») y nunca se escribe solo: el número que vale es el que está pegado en la bolsa.
+ * En una compra nueva la caja nace con él (`bolsasVigentes`); si alguien la borra, o al corregir una compra, se ofrece («Usar el 0411»).
+ * El número que vale es el que está pegado en la bolsa: por eso se puede cambiar siempre.
  */
 export function proximoSticker(bolsas: readonly FilaDeBolsa[], i: number, usados: ReadonlyMap<number, unknown>, ultimo: number | null): number | null {
   const otros = bolsas.flatMap((b, j) => (j === i ? [] : [leerSticker(b.sticker)])).filter((n): n is number => n !== null);
@@ -143,6 +146,24 @@ export function proximoSticker(bolsas: readonly FilaDeBolsa[], i: number, usados
   let n = desde + 1 + bolsas.slice(0, i).filter((b) => leerSticker(b.sticker) === null).length;
   while (usados.has(n) || otros.includes(n)) n += 1;
   return leerSticker(String(n));
+}
+
+/** La caja está como nació: nadie escribió ni borró su sticker. */
+const esStickerDelRollo = (b: FilaDeBolsa): boolean => !b.stickerPropio && !b.sticker.trim();
+
+/**
+ * Las bolsas como se ven y se guardan (Felipe 2026-12-30): el sticker escrito o, mientras nadie lo toque, el que sigue en el rollo. Igual que lo pagado
+ * sigue al total (`pagoVigente`): no se guarda en el borrador, así una compra en blanco sigue en blanco y el número se mueve si el rollo avanzó.
+ * Sin ninguna bolsa antes no hay de dónde seguir y la caja queda vacía.
+ */
+export function bolsasVigentes<B extends FilaDeBolsa>(bolsas: readonly B[], usados: ReadonlyMap<number, unknown>, ultimo: number | null): B[] {
+  const vigentes = [...bolsas];
+  for (let i = 0; i < vigentes.length; i += 1) {
+    if (!esStickerDelRollo(vigentes[i])) continue;
+    const sigue = proximoSticker(vigentes, i, usados, ultimo);
+    if (sigue !== null) vigentes[i] = { ...vigentes[i], sticker: textoSticker(sigue) };
+  }
+  return vigentes;
 }
 
 /** El número escrito ya es de otra bolsa: en cuál, para corregirlo ahí mismo. `null` si está libre o todavía no se lee. */

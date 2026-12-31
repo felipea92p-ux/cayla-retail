@@ -14,6 +14,7 @@ import {
   loQueQuedaConElProveedor,
   pagoVigente,
   plataEnVivo,
+  bolsasVigentes,
   proximoSticker,
   stickerRepetido,
   stickersUsados,
@@ -94,6 +95,21 @@ describe("el sticker", () => {
   it("sin ninguna bolsa antes, o al final del rollo, no adivina", () => {
     expect(proximoSticker([{ tiendaId: "tru", sticker: "" }], 0, USADOS, null)).toBeNull();
     expect(proximoSticker([{ tiendaId: "tru", sticker: "" }], 0, new Map(), 999999)).toBeNull();
+  });
+  it("la caja nace con el que sigue, y lo escrito o borrado se respeta", () => {
+    // Una compra nueva: la caja trae el que sigue, y el borrador sigue en blanco.
+    const enBlanco = nueva();
+    expect(bolsasVigentes(enBlanco.bolsas, USADOS, 409)).toEqual([{ tiendaId: "tru", sticker: "0411" }]);
+    expect(enBlanco.bolsas[0].sticker).toBe("");
+    expect(estaAMedias(enBlanco)).toBe(false);
+    // Dos bolsas sin tocar: cada una el suyo.
+    expect(bolsasVigentes([{ tiendaId: "tru", sticker: "" }, { tiendaId: "aqp", sticker: "" }], new Map(), 500).map((x) => x.sticker)).toEqual(["0501", "0502"]);
+    // Lo que alguien escribió no se pisa, y la otra sigue desde ahí.
+    expect(bolsasVigentes([{ tiendaId: "tru", sticker: "0600", stickerPropio: true }, { tiendaId: "aqp", sticker: "" }], new Map(), 500).map((x) => x.sticker)).toEqual(["0600", "0601"]);
+    // Lo que alguien borró se queda vacío: no vuelve solo.
+    expect(bolsasVigentes([{ tiendaId: "tru", sticker: "", stickerPropio: true }], new Map(), 500)[0].sticker).toBe("");
+    // Sin ninguna bolsa antes no hay de dónde seguir.
+    expect(bolsasVigentes(enBlanco.bolsas, USADOS, null)[0].sticker).toBe("");
   });
   it("uno repetido dice en qué bolsa está", () => {
     expect(stickerRepetido([{ tiendaId: "tru", sticker: "409" }], 0, USADOS)).toBe("El 0409 ya está en la bolsa de Sirena, a Trujillo.");

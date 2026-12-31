@@ -4,6 +4,8 @@
 import { lineasEnUrl, MAX_VARIANTES_EN_URL } from "./existencias-prendas";
 
 export const RPC_LLEVAR_AL_STOCK = "llevar_al_stock_ahora";
+/** Lo mismo y, en la misma transacción, el precio de venta nuevo (migración `20261230221000`): si el stock no entra, el precio no cambia. */
+export const RPC_LLEVAR_CON_PRECIO = "llevar_al_stock_con_precio";
 export const RPC_CORREGIR_SALIDA = "corregir_salida";
 export const RPC_SALIDAS_DEL_ENVIO = "fn_salidas_del_envio";
 
@@ -11,7 +13,18 @@ export type LineaDeSalida = { varianteId: string; cantidad: number; talla?: stri
 
 export type SalidaDelEnvio = { id: string; productoId: string; prenda: string; unidades: number; quien: string | null; creadoEn: string; lineas: LineaDeSalida[] };
 
-export type ResultadoDeSalida = { salidaId: string; unidades: number; lineas: LineaDeSalida[]; repetido: boolean };
+export type ResultadoDeSalida = {
+  salidaId: string;
+  /** Todo lo que salió del conteo, con lo dañado. */
+  unidades: number;
+  /** De esas, las dañadas: van a la cuarentena de la sede, no al almacén. */
+  danadas?: number;
+  /** Lo que se puede vender, por variante: es lo que lleva etiqueta y lo que se baja al piso. Lo dañado no está. */
+  lineas: LineaDeSalida[];
+  repetido: boolean;
+  /** Entró en varias tandas de un solo toque, una por cada costo distinto (`unirSalidas`): `salidaId` es la última. */
+  tandas?: number;
+};
 
 const lineasDe = (v: unknown): LineaDeSalida[] =>
   Array.isArray(v)
@@ -34,7 +47,11 @@ export function leerSalidas(data: unknown): SalidaDelEnvio[] {
 export function leerResultadoDeSalida(data: unknown): ResultadoDeSalida | null {
   const d = data as Record<string, unknown> | null;
   if (!d || typeof d.salida_id !== "string" || !(Number(d.unidades) > 0)) return null;
-  return { salidaId: d.salida_id, unidades: Number(d.unidades), lineas: lineasDe(d.lineas), repetido: d.repetido === true };
+  const crudas: Record<string, unknown>[] = Array.isArray(d.lineas) ? d.lineas : [];
+  const danadasDe = (l: Record<string, unknown>) => Math.max(0, Number(l?.danadas) || 0);
+  const danadas = crudas.reduce((a, l) => a + danadasDe(l), 0);
+  const lineas = lineasDe(crudas.map((l) => ({ ...l, cantidad: Number(l?.cantidad) - danadasDe(l) })));
+  return { salidaId: d.salida_id, unidades: Number(d.unidades), ...(danadas > 0 ? { danadas } : {}), lineas, repetido: d.repetido === true };
 }
 
 /** Cuántas salen, o por qué todavía no se ofrece. Lo que se reparte de más o mal escrito no sale: se corrige antes. */
@@ -55,6 +72,19 @@ export type ArgsLlevarAlStock = {
   p_confirma: boolean;
   p_token: string;
 };
+
+/** Lo que esa llamada suma a la de siempre: el precio de cada combinación y para quién vale. */
+export type ArgsLlevarConPrecio = ArgsLlevarAlStock & { p_precios: Readonly<Record<string, number>>; p_alcance: "todas" | "sede" };
+
+/** ¿Lo rechazó la parte del precio? Todas sus pistas empiezan por `precio_`; las del stock, por `recepcion_`, `salida_`, `conteo_` o `envio_`. */
+export const esRechazoDelPrecio = (error: { hint?: string | null } | null | undefined): boolean => typeof error?.hint === "string" && error.hint.startsWith("precio_");
+
+/**
+ * Con qué precio viajó un intento: si se repite con la misma marca y ya había entrado, la base no vuelve a tocar el precio. Sirve para saber si lo
+ * que quedó guardado es lo que hoy está escrito.
+ */
+export const firmaDePrecios = (precios: Readonly<Record<string, number>>, alcance: "todas" | "sede"): string =>
+  `${alcance}|${Object.keys(precios).sort().map((k) => `${k}=${precios[k]}`).join(",")}`;
 
 export function argsLlevarAlStock(p: {
   despachoId: string;

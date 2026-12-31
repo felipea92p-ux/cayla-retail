@@ -2,11 +2,11 @@
   "guia": "recibir",
   "ruta": "/recibir",
   "nota": "Huella de controles de la pantalla (ADR-0389). La escribe `pnpm --filter web guias:huella`; no se edita a mano.",
-  "total": 156,
+  "total": 178,
   "controles": {
     "app/(app)/recibir/page.tsx": [
-      "BotonEnlace «(sin nombre)»",
       "Volver «/recibir»",
+      "BotonEnlace «(sin nombre)»",
       "BotonVer «{`${texto}»",
       "BotonEnlace «Limpiar filtros»",
       "Link «recíbela sin factura»",
@@ -148,15 +148,23 @@
       "button «→onClick»",
       "button «›»"
     ],
+    "components/recepcion-conteo/CancelarRecepcion.tsx": [
+      "CampoTexto «{guia.etiqueta(\"cancelar-motivo\", \"Motivo\")}»",
+      "button «{m}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «Cancelar»",
+      "Boton «{guia.frase ?? undefined}»"
+    ],
     "components/recepcion-conteo/LlegoSinAviso.tsx": [
       "ComboResponsable «{responsable}»",
       "Link «Recibir ese envío»",
       "Link «Recibir ese envío» #2",
+      "ComboResponsable «{responsable}» #2",
+      "CampoTexto «{campos.etiqueta(\"sin-aviso-guia\", \"Número de guía (opcional)\")}»",
+      "BotonVerMas «Trae guía o es de un solo proveedor»",
       "button «→() => setProveedorId(p.id)»",
       "button «+ Agregar proveedor»",
       "Link «Sí, viene con la»",
-      "CampoTexto «{campos.etiqueta(\"sin-aviso-guia\", \"Número de guía (opcional)\")}»",
-      "ComboResponsable «{responsable}» #2",
       "Boton «Cancelar»",
       "Boton «{campos.frase ?? undefined}»"
     ],
@@ -178,6 +186,13 @@
     "components/recepcion-conteo/SinAvisoContexto.tsx": [
       "Boton «recibir.sin-aviso»"
     ],
+    "components/recepcion-envio/CerrarJuntos.tsx": [
+      "Casilla «{`${nombre}»",
+      "ComboResponsable «{responsable}»",
+      "Boton «{listos.size > 0 && !cerrando ? \"Listo\" : \"Ahora no\"}»",
+      "Boton «{guia.frase ?? undefined}»",
+      "BotonEnlace «{`Abrir ${cual}»"
+    ],
     "components/recepcion-envio/DetalleEnvioPorRecibir.tsx": [
       "Boton «{`Recibir ${envio.numero}»",
       "ComboResponsable «{responsable}»",
@@ -187,10 +202,19 @@
       "Boton «Cerrar» #2"
     ],
     "components/recepcion-envio/EnviosDeLaSede.tsx": [
-      "button «{f.marcas.length ? `Marca${f.marcas.length === 1 ? \"\" : \"s\"}»",
-      "BotonEnlace «{`${f.estado === \"contando\" ? \"Seguir recibiendo\" : \"Terminar\"}»",
-      "Boton «{f.estado === \"en_camino\" ? `Recibir ${f.numero}»",
-      "button «{v.clave === \"terminados\" ? \"recibir.envios-terminados\" : undefined}»"
+      "SegmentoDeslizante «Qué envíos ver»",
+      "DesplegablePildora «Filtros»",
+      "FiltroPuesto «{`Quitar ${textoDeFiltro(x)}»",
+      "BotonLimpiar «Limpiar filtros»",
+      "BotonVerMas «{quedan > POR_VEZ ? `Ver ${POR_VEZ}»",
+      "Boton «{`Ver ${cual}»",
+      "Boton «{`Anular ${cual}»",
+      "BotonEnlace «{`Seguir ${cual}»",
+      "Boton «{`Cerrar ${cual}»",
+      "BotonEnlace «{`Cerrar ${cual}»",
+      "BotonEnlace «{`${verbo}»",
+      "Boton «{`Abrir ${f.numero ?? f.sinNumero ?? \"el envío\"}»",
+      "button «{nombre}»"
     ],
     "components/recepcion-envio/EnviosParaRecibir.tsx": [
       "Link «{`/recibir/envio/${e.id}»",
@@ -205,6 +229,10 @@
       "CampoFecha «Desde»",
       "CampoFecha «Hasta»",
       "button «Quitar fechas»"
+    ],
+    "components/recepcion-envio/PlacasDeRecibir.tsx": [
+      "BotonEnlace «{`${envio.estado === \"por_terminar\" ? \"Terminar\" : \"Seguir contando\"}»",
+      "Boton «→onCerrar»"
     ],
     "components/recepcion-envio/RecibirSinGuia.tsx": [
       "Boton «Llegó esta orden»",

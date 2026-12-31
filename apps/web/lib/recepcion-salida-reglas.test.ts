@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argsLlevarAlStock, diasAMedias, leerEnviosAMedias, textoDeEnvioAMedias, textoDeImprimirTanda, textoYaEnStock, leerResultadoDeSalida, leerSalidas, loQueSale, ultimaSalidaDe, urlApiEtiquetasDeLaTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda } from "./recepcion-salida-reglas";
+import { argsLlevarAlStock, esRechazoDelPrecio, firmaDePrecios, RPC_LLEVAR_AL_STOCK, RPC_LLEVAR_CON_PRECIO, diasAMedias, leerEnviosAMedias, textoDeEnvioAMedias, textoDeImprimirTanda, textoYaEnStock, leerResultadoDeSalida, leerSalidas, loQueSale, ultimaSalidaDe, urlApiEtiquetasDeLaTanda, urlBajarDeLaTanda, urlEtiquetasDeLaTanda } from "./recepcion-salida-reglas";
 import { unidadesDeParam } from "./etiqueta-precio-reglas";
 
 const sumas = { contado: 4, invalidas: 0, danadasInvalidas: 0, danadasDeMas: [] as string[] };
@@ -40,6 +40,8 @@ describe("leer lo que responde la base", () => {
   });
   it("lee la tanda y sus líneas", () => {
     expect(leerResultadoDeSalida({ salida_id: "s", unidades: 2, repetido: true, lineas: [{ variante_id: "v", cantidad: 2 }] })).toEqual({ salidaId: "s", unidades: 2, repetido: true, lineas: [{ varianteId: "v", cantidad: 2 }] });
+    // Lo dañado va a la cuarentena: ni etiqueta ni «Bajar al piso».
+    expect(leerResultadoDeSalida({ salida_id: "s", unidades: 6, lineas: [{ variante_id: "a", cantidad: 1, danadas: 1 }, { variante_id: "b", cantidad: 5, danadas: 2 }] })).toMatchObject({ unidades: 6, danadas: 3, lineas: [{ varianteId: "b", cantidad: 3 }] });
     expect(leerSalidas([{ id: "s", producto_id: "p", prenda: "Polo", unidades: 2, quien: "Ana", creado_en: "x", lineas: [] }])[0]).toMatchObject({ id: "s", prenda: "Polo", quien: "Ana" });
   });
 });
@@ -121,5 +123,22 @@ describe("textoYaEnStock", () => {
   });
   it("sin total conocido, solo la cifra", () => {
     expect(textoYaEnStock(5, 0)).toBe("5 en stock");
+  });
+});
+
+describe("precio y stock en una sola llamada (migración 20261230221000)", () => {
+  it("son dos funciones de la base con nombre propio: la de siempre y la que además lleva el precio", () => {
+    expect(RPC_LLEVAR_AL_STOCK).toBe("llevar_al_stock_ahora");
+    expect(RPC_LLEVAR_CON_PRECIO).toBe("llevar_al_stock_con_precio");
+  });
+  it("lo que rechaza la parte del precio se reconoce por su pista; lo del stock no", () => {
+    for (const hint of ["precio_invalido", "precio_bajo_costo", "precio_sede_bajo_costo", "precio_pierde", "precio_prenda_ajena"]) expect(esRechazoDelPrecio({ hint })).toBe(true);
+    for (const hint of ["conteo_cambiado", "recepcion_falta_precio", "salida_de_mas", "recepcion_costo", null, undefined]) expect(esRechazoDelPrecio({ hint })).toBe(false);
+    expect(esRechazoDelPrecio(null)).toBe(false);
+  });
+  it("la firma de los precios no depende del orden y distingue el monto y para quién vale", () => {
+    expect(firmaDePrecios({ b: 82, a: 75 }, "sede")).toBe(firmaDePrecios({ a: 75, b: 82 }, "sede"));
+    expect(firmaDePrecios({ a: 75 }, "sede")).not.toBe(firmaDePrecios({ a: 75 }, "todas"));
+    expect(firmaDePrecios({ a: 75 }, "sede")).not.toBe(firmaDePrecios({ a: 75.5 }, "sede"));
   });
 });

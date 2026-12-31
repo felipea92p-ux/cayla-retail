@@ -290,38 +290,30 @@ flowchart TB
   → RPC `bajar_a_piso` (mueve de `stock_almacen` a `stock` de piso). (V1; hoy: esa ruta y `bajar_a_piso` no
   existen; se baja con `mover_interno` desde «Reponer» de Existencias o con `bajar_al_piso` desde
   `/inventario/bajar`, ver «Inventario V2».)
-- `/recibir` y `/recibir/envio/[id]` (Recibir mercadería, ADR-0393/0503): la puerta lista TODOS los envíos de la sede en una sola tarjeta
-  (ADR-0676, 2026-11-17: `recepcion-envio/EnviosDeLaSede.tsx` sobre `TablaViva`, reglas en `lib/envios-de-la-sede-reglas.ts`: «Por recibir ·
-  Terminados · Todos», cada envío una fila con un estado, del más nuevo al más antiguo; `EnviosParaRecibir.tsx` + `RecibidoEnLaSede.tsx`
-  quedan solo para la cara anterior, cuando la base no cuenta primero) y el botón «Sin Aviso» (`LlegoSinAviso.tsx`); el cierre
-  (`recepcion-conteo/CerrarEnvio.tsx`) abre cada prenda a su matriz de color × talla (`PrendaConCombinaciones.tsx`, reglas en `lib/recepcion-combinaciones-reglas.ts`): el costo viaja en `costos_prendas` por combinación a `cerrar_conteo_envio` y el precio por `validar_precios_en_recepcion` / `cambiar_precios_en_recepcion` (ADR-0393 act. 2026-10-28 (c); la tarjeta «Costos y precios» por prenda y `cambiar_precio_en_recepcion` quedan para «Para después»).
-  Con el envío cerrado, «Para después» (`EnvioCerrado.tsx` → `HacerAhora.tsx`) termina lo pendiente con `resolver_pendiente_envio`, y
-  «Crear ahora» deja la prenda recién creada (o la que «ya existe») ligada a su pendiente con `ligar_prenda_a_pendiente` (el «crear» pasa a
-  «detalle»; migración `20261026163000`, ADR-0393 act. 2026-10-26). En esas hojas («Tallas y colores» y «Separar») `PreciosDeVenta.tsx` ofrece el
-  precio de venta de la prenda identificada (`usePreciosDeVenta`, `ConfirmarPrecios`, compartidos con `CerrarEnvio`) → RPC
-  `cambiar_precio_en_recepcion`, que con el envío cerrado solo acepta lo que sigue «para después» o entró hace menos de una hora (`20261026180000`).
-  El precio nace «solo para la sede que recibe» (`ALCANCE_DE_FABRICA`, `lib/recepcion-conteo-reglas.ts`) y, antes de la confirmación, `usePreciosDeVenta.validar` →
-  RPC `validar_precio_en_recepcion` (lectura: corre la función real en una subtransacción que se deshace) dice por qué un precio no se podría guardar.
-  El mismo bloque trae el costo de la prenda (`PrecioDePrenda` con `costo`; `costoInicialDePrenda` / `costosDeHacerAhora` en `lib/recepcion-conteo-reglas.ts`): viaja en
-  `p_separado -> 'costos'` a `resolver_pendiente_envio`, que lo valida con `fn_envio_costos_prendas` y lo deja en `despacho_conteos.costos_prendas` para lo que falte de esa prenda
-  (`20261026210000`, ADR-0393 act. 2026-10-27, sobre ADR-0519).
-  **Contar va en dos mitades (ADR-0645, 2026-11-11):** `recepcion-conteo/ContarEnvio.tsx` arma, a la izquierda, la lista del envío
-  (`CategoriasAcordeon.tsx` con `AvanceDelEnvio`, `FiltrosDelEnvio` y `PieDeLaLista`: quién cuenta y el único «Revisar y cerrar») y, a la
-  derecha, el contador del modelo (`PlacaDelModelo.tsx`: ¿Cuántas llegaron? · Tallas y colores · ¿Pasó algo?). Las tallas se reparten en
-  `HojaRepartir.tsx` (la tabla `TallasDeLaPlaca`, con guardado solo) desde `TarjetaDeTallas.tsx`; «Agregar talla o color» abre
-  `recepcion-envio/HojaPrenda.tsx` con `enTabla`. En el celular, `ListaEnElCelular.tsx` (la isla y la hoja de la lista). Reglas en
-  `lib/recepcion-modelos-reglas.ts` (`fraseDelAvance`, `siguientePendiente`, `porLlevarAlStock`) y `lib/recepcion-tallas-reglas.ts`
-  (`modoDeTallas`, `estadoDeLaTarjeta`, `tablaConLoMarcado`). Sin RPC nuevas.
-  **Imprimir la tanda sin salir (2026-11-14, ADR-0180 act.):** la hoja `SalidaHecha` (`recepcion-conteo/LlevarAlStock.tsx`) pide las etiquetas de lo
-  que acaba de entrar con `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda?unidades=` (`getEtiquetasDePrecio`, la lectura de la
-  pantalla de Etiquetas) y las imprime ahí con `impresion/HojaEtiquetasPrecio.tsx` + `useImpresionBrother().imprimirYSaber`. Solo lectura.
-  **El costo de antes al llevar al stock (2026-12-29, ADR-0699 act.):** sin costo escrito, `LlevarAlStock.tsx` abre la caja vacía y dice al lado lo que
-  costó la última vez: `useUltimaCompra.ts` → `leerUltimaCompra` (`lib/recepcion-conteo-acciones.ts`, RPC `fn_costo_de_la_prenda`, la de Historial ▸
-  Costo) y `lib/costo-de-antes-reglas.ts`; lo dibuja `PrecioDePrenda.tsx` (`costo.deAntes`).
-  **Sin costo y sin precio de venta no entra (2026-12-29, ADR-0699 act. b):** la regla es una, `lib/costo-y-precio-al-recibir.ts` (qué falta, qué ya
-  está escrito para este envío y los campos de la guía), y la preguntan las tres salidas al stock: `LlevarAlStock.tsx`, `HacerAhora.tsx`
-  («Para después», con `PreciosDeVenta.tsx`) y `CerrarEnvio.tsx` (ahí solo el costo). La base lo vuelve a exigir en la puerta
-  única al stock de un envío: `fn_recepcion_entrar` pregunta a `fn_recepcion_lo_que_falta` (act. c, migración `20261229232000`).
+- `/recibir` y `/recibir/envio/[id]` (Recibir mercadería, ADR-0393/0503; la cara y los pasos de hoy, **ADR-0781**, 2026-12-30):
+  **La portada.** `recibir/page.tsx` → `cargarLlegada` (`lib/recibir-carga.ts`; las fotos y lo que falta de cada envío, en UNA lectura:
+  `fn_portada_de_recibir`, `lib/portada-de-recibir-reglas.ts`; sin la función, la misma portada con menos fotos) →
+  `recepcion-envio/EnviosDeLaSede.tsx` (`PlacasDeRecibir` «Sigue aquí» y los completos, `FiltrosDeEnvios`, cuatro pestañas; reglas en
+  `lib/envios-de-la-sede-reglas.ts`). «Cerrar los N» es `CerrarJuntos.tsx`: llama a `cerrar_conteo_envio` una vez por envío. «Sin aviso»,
+  `recepcion-conteo/LlegoSinAviso.tsx`. `EnviosParaRecibir.tsx` queda para una base que no cuenta primero.
+  **La mesa.** `recepcion-conteo/RecibirContando.tsx` (lee y guarda: `guardar_conteo_envio`) → `ContarEnvio.tsx` (qué prenda está en la mano) →
+  `mesa/`: `CabeceraDeLaMesa`, `ListaDeLaMesa` (reglas en `lib/recepcion-lista-reglas.ts`) y, a la derecha, `PrendaEnLaMano` con
+  `TableroDeTallas` y `PieDeLlevar`; `CualEs` (`fn_catalogo_para_recibir`, `lib/recepcion-cual-es-reglas.ts`), `PrendaNueva`
+  (`lib/recepcion-prenda-nueva-reglas.ts`) y `SinDecirCual`; `EnElStock` lo que ya entró; `TodoEnElStock` cuando no queda nada. Los colores, las
+  tallas, la categoría y la marca se eligen con `CampoDeLista` / `PanelDeCampo` (`lib/recepcion-campo-lista-reglas.ts`).
+  **Llevar al stock.** `useLlevarAlStock.ts` → `llevar_al_stock_con_precio` cuando cambia un precio (precio y stock en una transacción) y `llevar_al_stock_ahora` cuando no. «Distinto por color o talla»
+  (`mesa/DistintoPor.tsx`, `lib/recepcion-distinto-reglas.ts`) manda una tanda por cada costo. El aviso de lo que entró (`SalidaHecha`, en
+  `LlevarAlStock.tsx`) imprime sin salir: `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda` (ADR-0180 act.).
+  **Costo y precio.** La regla es una, `lib/costo-y-precio-al-recibir.ts` (ADR-0699 act. b), y la preguntan `PieDeLlevar`, `DistintoPor` y
+  `HacerAhora`; la base la vuelve a exigir en `fn_recepcion_entrar` → `fn_recepcion_lo_que_falta` (`20261229232000`). El último costo, `useUltimaCompra.ts` →
+  `fn_costo_de_la_prenda` (`lib/costo-de-antes-reglas.ts`). El precio nace «solo para la sede que recibe» (`ALCANCE_DE_FABRICA`).
+  **Cerrar.** `CerrarElEnvio.tsx` (una hoja; `lib/recepcion-cierre-reglas.ts`; lo contestado, en el equipo: `lib/recepcion-cierre-borrador.ts`) →
+  `cerrar_conteo_envio`. El envío cerrado es la misma mesa: `EnvioCerrado.tsx` con `mesa/ListaDelCerrado` (`lib/recepcion-cerrado-reglas.ts`).
+  `HacerAhora.tsx` termina lo pendiente con `resolver_pendiente_envio`, y una prenda creada o que «ya existe» se liga con
+  `ligar_prenda_a_pendiente`; ahí el precio se valida con `validar_precio_en_recepcion` y se guarda con `cambiar_precio_en_recepcion`
+  (`usePreciosDeVenta`, `ConfirmarPrecios`), y el costo viaja en `p_separado -> 'costos'`.
+  **Corregir.** «Es otra prenda» usa `repartoEnOtraPrenda` (`lib/recepcion-conteo-reglas.ts`) y `mover_modelo_al_contar`; lo que ya entró se
+  corrige por tanda (`lib/recepcion-correccion-reglas.ts`). `FormularioRecepcion.tsx` sigue como respaldo de una base que no cuenta.
 - `/recibir/consignacion` (Prendas de BHKM, ADR-0751, 2026-12-22): las prendas que un dueño deja para vender, etiquetadas sin catálogo ni stock.
   Entrada: el botón «Prendas de <sigla>» en la cabecera de `/recibir` (solo en una tienda; `getConsignantes`). `page.tsx` → `lib/consignacion.ts`
   (`fn_consignantes`, `fn_prendas_consignadas`; si la función no existe, un `Vacio`) → `consignacion/PantallaConsignacion.tsx` (la cabecera con
@@ -2288,7 +2280,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   y como respaldo si esa lectura falla. Desde ADR-0764 (2026-12-22) la página pide todo en `lib/caja-carga.ts` (`cargarCajaAbierta` /
   `cargarCajaCerrada`): tres rondas en vez de siete, los nombres de todas las listas en UNA pregunta (`lib/nombres-de-personas.ts`,
   `conLosMismosNombres`), los gastos de hoy sacados de la lista de 90 días y cada cierre con su fondo y sus traslados en una lectura
-  (`pnpm pruebas:caja-lecturas-compartidas`). Las pantallas de Finanzas se arman con
+  (`pnpm pruebas:caja-lecturas-compartidas`). Desde ADR-0785 (2026-12-30) el orden es: cómo vas, el cajón junto a los movimientos y, al final,
+  los gráficos; un solo «Cerrar caja» a la vista (`BarraCierreCaja` sale cuando el de la cabecera se pierde). Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y

@@ -5,13 +5,11 @@
    Felipe eligió mirando (2026-11-02) las dos recomendadas:
    · Superficies, «A · Vidrio claro»: los grupos del acordeón, la tarjeta del contador, la del lacre y la de la Vitrina pasan del papel al
      vidrio claro SIN desenfoque (la receta `--vidrio-claro-*`, la misma de la Vitrina de Existencias); lo de adentro (la prenda del
-     acordeón, el ícono de la categoría, las cifras del lacre) va al pozo; el «+» del Dial, a la gota ahumada; el «−», a la gota clara.
-   · Avances, «B · Tubo» (el de la barra de avance de todo el ERP, vidrio/barras.css): la pista del Dial y la vía del Trayecto son tubos
-     hundidos; el arco, el relleno de la vía y las barras del Podio, vidrio teñido de su tono con la luz arriba. El Dial gana un brillo
-     QUIETO sobre el arco (`.rc-dial-luz`): sigue al arco cuando cambia y no se mueve solo.
+     acordeón, el ícono de la categoría, las cifras del lacre) va al pozo.
+   · Avances, «B · Tubo» (el de la barra de avance de todo el ERP, vidrio/barras.css): la vía del Trayecto es un tubo hundido; el
+     relleno de la vía y las barras del Podio, vidrio teñido de su tono con la luz arriba.
 
-   Solo cambia el MATERIAL. El movimiento de ADR-0575 (el Trayecto que se llena y suelta su halo, el Dial que se llena con su chispa y su
-   halo al cuadrar, el acordeón que se abre, el podio que crece, la etiqueta que se estampa, el lacre que cae) vive intacto en
+   Solo cambia el MATERIAL. El movimiento de ADR-0575 (el Trayecto que se llena y suelta su halo, el acordeón que se abre, el podio que crece, la etiqueta que se estampa, el lacre que cae) vive intacto en
    recepcion-viva.css: aquí no hay duraciones ni keyframes nuevos. El rojo de la etiqueta de precio y el del sello de lacre SE QUEDAN (son la
    metáfora de la pantalla). Los pasos de arriba (`rc-riel`) ya son la ranura con gotas de Conteo (recepcion-conteo.css).
 
@@ -20,63 +18,7 @@
    ===================================================================== */
 
 /* ---------- Las superficies: vidrio claro, sin desenfoque ---------- */
-.rc-lacre,
-.rc-vitrina-tarjeta {
-  border-color: var(--vidrio-claro-borde);
-  background: var(--vidrio-claro-fondo);
-  box-shadow: var(--vidrio-claro-sombra);
-}
 
-/* El número del Dial no lleva vidrio: ni pozo al pasar el mouse ni pozo encendido al escribirlo. Es el mismo número, con su cursor
-   (recepcion-viva.css, «El número de siempre, vivo», Felipe 2026-11-14). */
-
-/* ---------- Los botones del Dial: el «−» es la gota clara y el «+», la gota ahumada ---------- */
-.rc-dial-boton {
-  border-color: color-mix(in srgb, var(--color-borde-control) 80%, transparent);
-  background: var(--gota-marca);
-  box-shadow: var(--gota-luz);
-}
-.rc-dial-boton--mas {
-  border-color: var(--ahumado-denso-borde);
-  background: var(--ahumado-denso-fondo);
-  box-shadow: var(--ahumado-denso-luz);
-}
-@media (hover: hover) {
-  .rc-dial-boton--menos:hover:not(:disabled) { background: var(--gota-marca); }
-  /* Como el botón principal: el ahumado pasa a rojo profundo, nunca a un macizo. */
-  .rc-dial-boton--mas:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--color-rojo-profundo) 70%, transparent);
-    background: var(--ahumado-hover);
-  }
-}
-
-/* ---------- El Dial: el tubo en redondo ---------- */
-.rc-dial { --rc-dial-tono: var(--color-tinta); }
-.rc-dial--cuadra { --rc-dial-tono: var(--color-verde); }
-.rc-dial--sobra { --rc-dial-tono: var(--color-ambar); }
-/* La pista: el anillo hundido de los tubos (el de los anillos de meta del Observatorio). */
-.rc-dial-pista {
-  stroke: var(--tubo-anillo);
-  filter: var(--tubo-anillo-sombra);
-}
-/* El arco: vidrio teñido de su tono, con la sombra de su color (cambia junto con el tono, sin transición nueva). */
-.rc-dial-arco { filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--rc-dial-tono) 30%, transparent)); }
-.rc-dial:is(.rc-dial--cuadra, .rc-dial--sobra) .rc-dial-arco { filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--rc-dial-tono) 45%, transparent)); }
-/* La luz quieta: un hilo de vidrio sobre la mitad de adentro del arco. Sigue al arco con su misma transición y se llena con él al entrar
-   (las mismas reglas del arco, recepcion-viva.css); nunca corre sola. */
-.rc-dial-luz {
-  fill: none;
-  stroke: var(--color-vidrio);
-  stroke-width: 5;
-  stroke-dasharray: 100;
-  opacity: 0.55;
-  pointer-events: none;
-  transition: stroke-dashoffset var(--t-momento) var(--ease-cayla);
-  animation: rc-dial-llena var(--t-momento) var(--ease-cayla) both;
-}
-@media screen {
-  :root[data-tema="oscuro"] .rc-dial-luz { opacity: 0.18; }
-}
 
 /* ---------- El Trayecto: la vía es un tubo y lo recorrido, vidrio del color de la etapa ---------- */
 .rc-tray { --via: 12px; }
@@ -96,7 +38,3 @@
 }
 /* La parada que falta: vidrio casi lleno (antes, papel), para que el tubo no se vea a través de ella. */
 .rc-tray-parada:not([data-hecha]) { background: color-mix(in srgb, var(--color-vidrio) 90%, transparent); }
-
-@media (prefers-reduced-motion: reduce) {
-  .rc-dial-luz { transition: none; animation: none; }
-}

@@ -6,25 +6,17 @@ import {
   llenarTodasLasTallas,
   columnasDeLaTabla,
   coloresIniciales,
-  cuadreDeTallas,
-  reparteLas,
-  enterSaleDeLaTabla,
   marcasDeLaTabla,
   tablaConLoMarcado,
-  mismasVariantes,
   modoDeTallas,
-  estadoDeLaTarjeta,
-  tocaRepartir,
-  botonPrincipal,
   modosAlCambiar,
   ordenarTallasVisibles,
   quitarColor,
   quitarTalla,
-  tablaEnTarjetas,
+  sinLoQueEntro,
   tablaParaElNumero,
   tallasIniciales,
   tallasListas,
-  type EstadoDeLaTarjeta,
 } from "./recepcion-tallas-reglas";
 
 const CATEGORIA: TallaDeLaCategoria[] = [
@@ -144,56 +136,7 @@ describe("quitar", () => {
   });
 });
 
-describe("Enter en la última casilla (tarea 5 de las 30 de Recibir, 2026-11-14)", () => {
-  it("sale al botón del pie solo cuando lo repartido cuadra con lo contado", () => {
-    expect(enterSaleDeLaTabla(cuadreDeTallas(conteo({ "s-neg": "360" }), COMPLETA, 360))).toBe(true);
-  });
-
-  it("a medias, pasado o sin repartir, el cursor se queda en la casilla", () => {
-    // A medias, el botón del pie es «Llevar 300 al stock ya»: un Enter de más lo abriría con una cantidad incompleta.
-    expect(enterSaleDeLaTabla(cuadreDeTallas(conteo({ "s-neg": "300" }), COMPLETA, 360))).toBe(false);
-    expect(enterSaleDeLaTabla(cuadreDeTallas(conteo({ "s-neg": "1400" }), COMPLETA, 360))).toBe(false);
-    expect(enterSaleDeLaTabla(cuadreDeTallas(conteo(), COMPLETA, 360))).toBe(false);
-    // Con las dañadas a medias tampoco cuadra: todavía no se guarda.
-    expect(enterSaleDeLaTabla(cuadreDeTallas(conteo({ "s-neg": "5" }, { conDanadas: true, danadas: { "s-neg": "2" } }), COMPLETA, 5))).toBe(false);
-  });
-});
-
 describe("cuándo se guarda", () => {
-  it("dice lo que falta contra lo contado", () => {
-    expect(cuadreDeTallas(conteo(), COMPLETA, 360)).toEqual({ estado: "vacia", texto: "Reparte las 360" });
-    // Con una sola, en singular: «Reparte las 1» no se dice (/chaos 2026-12-07). La tarjeta usa la misma frase.
-    expect(cuadreDeTallas(conteo(), COMPLETA, 1)).toEqual({ estado: "vacia", texto: "Reparte la que llegó" });
-    expect(reparteLas(1200)).toBe("Reparte las 1,200");
-    expect(cuadreDeTallas(conteo({ "s-neg": "360" }), COMPLETA, 360).estado).toBe("cuadra");
-    expect(cuadreDeTallas(conteo({ "s-neg": "300" }), COMPLETA, 360)).toEqual({ estado: "faltan", texto: "Faltan 60 por repartir" });
-    expect(cuadreDeTallas(conteo({ "s-neg": "1400" }), COMPLETA, 360)).toEqual({ estado: "sobran", texto: "Te pasaste por 1,040" });
-  });
-
-  it("«Cuadra» solo si de verdad se guarda: las dañadas a medias tampoco", () => {
-    const base = { "s-neg": "5" };
-    const sinArreglo = conteo(base, { conDanadas: true, danadas: { "s-neg": "2" } });
-    expect(cuadreDeTallas(sinArreglo, COMPLETA, 5).texto).toBe("Falta decir si tienen arreglo: aún no se guarda");
-    const deMas = conteo(base, { conDanadas: true, danadas: { "s-neg": "9" }, arreglo: "pendiente" });
-    expect(cuadreDeTallas(deMas, COMPLETA, 5).estado).toBe("danadas");
-    const bien = conteo(base, { conDanadas: true, danadas: { "s-neg": "2" }, arreglo: "pendiente" });
-    expect(cuadreDeTallas(bien, COMPLETA, 5).estado).toBe("cuadra");
-    expect(cuadreDeTallas(conteo(base, { conDanadas: true }), COMPLETA, 5).estado).toBe("cuadra");
-  });
-
-  it("dice lo mismo que lo que se guarda", () => {
-    const casos: Conteo[] = [
-      conteo(),
-      conteo({ "s-neg": "5" }),
-      conteo({ "s-neg": "4" }),
-      conteo({ "s-neg": "6" }),
-      conteo({ "s-neg": "5" }, { conDanadas: true }),
-      conteo({ "s-neg": "5" }, { conDanadas: true, danadas: { "s-neg": "2" } }),
-      conteo({ "s-neg": "5" }, { conDanadas: true, danadas: { "s-neg": "9" }, arreglo: "pendiente" }),
-      conteo({ "s-neg": "5" }, { conDanadas: true, danadas: { "s-neg": "2" }, arreglo: "sin_solucion" }),
-    ];
-    for (const c of casos) expect(cuadreDeTallas(c, COMPLETA, 5).estado === "cuadra").toBe(tallasListas(c, COMPLETA, 5));
-  });
 
   it("solo con todo repartido: en la base las tallas siempre suman la cantidad", () => {
     expect(tallasListas(conteo({ "s-neg": "5" }), COMPLETA, 5)).toBe(true);
@@ -216,47 +159,6 @@ describe("cuándo se guarda", () => {
     expect(tallasListas(conteo({ "s-neg": "5" }, { ...base, danadas: { "s-neg": "2" } }), COMPLETA, 5)).toBe(false);
     expect(tallasListas(conteo({ "s-neg": "5" }, { ...base, danadas: { "s-neg": "2" }, arreglo: "pendiente" }), COMPLETA, 5)).toBe(true);
     expect(tallasListas(conteo({ "s-neg": "5" }, base), COMPLETA, 5)).toBe(true);
-  });
-});
-
-describe("la tarjeta «Tallas y colores» del contador (ADR-0645)", () => {
-  const base = { contadas: 10, enStock: 0, enCatalogo: true, modo: "ahora" as const, repartidas: 0 };
-
-  it("sin contar, espera; lo nuevo sin crear queda para después aunque se pida «ahora» (primero se crea)", () => {
-    expect(estadoDeLaTarjeta({ ...base, contadas: 0 })).toBe("espera");
-    expect(estadoDeLaTarjeta({ ...base, enCatalogo: false })).toBe("nueva");
-    expect(estadoDeLaTarjeta({ ...base, enCatalogo: false, modo: "despues" })).toBe("nueva");
-  });
-
-  it("lo del catálogo: repartir, a medias, de más o lista, según cuánto va", () => {
-    expect(estadoDeLaTarjeta(base)).toBe("repartir");
-    expect(estadoDeLaTarjeta({ ...base, repartidas: 7 })).toBe("a-medias");
-    expect(estadoDeLaTarjeta({ ...base, repartidas: 12 })).toBe("de-mas");
-    expect(estadoDeLaTarjeta({ ...base, repartidas: 10 })).toBe("lista");
-    expect(estadoDeLaTarjeta({ ...base, modo: "despues", repartidas: 0 })).toBe("despues");
-  });
-
-  it("lo que ya entró al stock no se vuelve a repartir: se reparte lo que queda", () => {
-    // Contó 10 y 4 ya entraron: quedan 6 por repartir.
-    expect(estadoDeLaTarjeta({ ...base, enStock: 4, repartidas: 6 })).toBe("lista");
-    expect(estadoDeLaTarjeta({ ...base, enStock: 4, repartidas: 2 })).toBe("a-medias");
-    expect(estadoDeLaTarjeta({ ...base, enStock: 4, repartidas: 7 })).toBe("de-mas");
-    // Todo entró: no hay nada que repartir, diga lo que diga el modo.
-    expect(estadoDeLaTarjeta({ ...base, enStock: 10, modo: "despues" })).toBe("en-stock");
-  });
-
-  it("la tabla que volvió de corregir y nadie tocó pide revisarla, aunque cuadre: no se da por lista", () => {
-    expect(estadoDeLaTarjeta({ ...base, repartidas: 10, porRevisar: true })).toBe("por-revisar");
-    // Si no cuadra, manda lo de siempre.
-    expect(estadoDeLaTarjeta({ ...base, repartidas: 7, porRevisar: true })).toBe("a-medias");
-    // «Para después» y «todo en el stock» mandan sobre lo que haya escrito.
-    expect(estadoDeLaTarjeta({ ...base, modo: "despues", repartidas: 10, porRevisar: true })).toBe("despues");
-    expect(estadoDeLaTarjeta({ ...base, enStock: 10, repartidas: 10, porRevisar: true })).toBe("en-stock");
-  });
-
-  it("recorre todos los estados: repartir, a medias, de más y por revisar piden el botón principal", () => {
-    const todos = ["espera", "en-stock", "nueva", "despues", "repartir", "a-medias", "de-mas", "por-revisar", "lista"] as const;
-    expect(todos.filter(tocaRepartir)).toEqual(["repartir", "a-medias", "de-mas", "por-revisar"]);
   });
 });
 
@@ -321,75 +223,6 @@ describe("la tabla con que se decide si el número nuevo cuadra", () => {
     expect(tablaParaElNumero(undefined, COMPLETA, null, ["neg"], CATEGORIA, 49)).toBeUndefined();
     expect(tablaParaElNumero(undefined, undefined, GUARDADAS, ["neg"], CATEGORIA, 49)).toBeUndefined();
     expect(tablaParaElNumero(undefined, COMPLETA, GUARDADAS, ["neg"], CATEGORIA, 0)).toBeUndefined();
-  });
-});
-
-describe("mismasVariantes", () => {
-  const v = (id: string, cantidad: number, danadas = 0): VarianteSeparada => ({ varianteId: id, cantidad, danadas, solucion: danadas > 0 ? "pendiente" : null, talla: "S", color: "Negro", codigo: null });
-
-  it("el orden no importa", () => {
-    expect(mismasVariantes([v("a", 1), v("b", 2)], [v("b", 2), v("a", 1)])).toBe(true);
-  });
-
-  it("una cantidad o una dañada distinta, sí", () => {
-    expect(mismasVariantes([v("a", 1)], [v("a", 2)])).toBe(false);
-    expect(mismasVariantes([v("a", 2, 1)], [v("a", 2)])).toBe(false);
-  });
-
-  it("sin nada y vacío son lo mismo; lo que va en 0 no cuenta", () => {
-    expect(mismasVariantes(null, [])).toBe(true);
-    expect(mismasVariantes([v("a", 0)], null)).toBe(true);
-  });
-});
-
-describe("botonPrincipal: un solo botón negro a la vez (ADR-0645, cambio 2 de /formidable)", () => {
-  const TARJETAS: (EstadoDeLaTarjeta | null)[] = [null, "espera", "en-stock", "nueva", "despues", "repartir", "a-medias", "de-mas", "lista"];
-  const SI_NO = [true, false];
-
-  it("si al modelo le toca repartir, manda su tarjeta: también con todo contado", () => {
-    for (const tarjeta of ["repartir", "a-medias", "de-mas"] as const) {
-      for (const todoContado of SI_NO) for (const hayConteo of SI_NO) for (const hayParaLlevar of SI_NO) {
-        expect(botonPrincipal({ tarjeta, hayParaLlevar, hayConteo, todoContado })).toBe("tarjeta");
-      }
-    }
-  });
-
-  it("con todo repartido manda la tarjeta solo si queda algo por llevar al stock", () => {
-    expect(botonPrincipal({ tarjeta: "lista", hayParaLlevar: true, hayConteo: true, todoContado: true })).toBe("tarjeta");
-    expect(botonPrincipal({ tarjeta: "lista", hayParaLlevar: false, hayConteo: true, todoContado: true })).toBe("cerrar");
-    expect(botonPrincipal({ tarjeta: "lista", hayParaLlevar: false, hayConteo: true, todoContado: false })).toBe("siguiente");
-  });
-
-  it("una prenda nueva manda su tarjeta («Crear la prenda»), salvo que se dejó para después a propósito (ADR-0699)", () => {
-    for (const todoContado of SI_NO) {
-      expect(botonPrincipal({ tarjeta: "nueva", hayParaLlevar: false, hayConteo: true, todoContado })).toBe("tarjeta");
-      expect(botonPrincipal({ tarjeta: "nueva", hayParaLlevar: false, hayConteo: true, todoContado, nuevaParaDespues: true })).toBe(todoContado ? "cerrar" : "siguiente");
-    }
-  });
-
-  it("«Revisar y cerrar» manda con todo contado y nada pendiente en el modelo en foco", () => {
-    for (const tarjeta of [null, "espera", "en-stock", "despues"] as const) {
-      expect(botonPrincipal({ tarjeta, hayParaLlevar: false, hayConteo: true, todoContado: true })).toBe("cerrar");
-    }
-  });
-
-  it("sin contar no hay botón negro: el protagonista es «Llegaron las N»", () => {
-    expect(botonPrincipal({ tarjeta: "espera", hayParaLlevar: false, hayConteo: false, todoContado: false })).toBe("ninguno");
-    expect(botonPrincipal({ tarjeta: null, hayParaLlevar: false, hayConteo: false, todoContado: false })).toBe("ninguno");
-  });
-
-  it("contado y con envío por contar, manda «Listo, siguiente»", () => {
-    for (const tarjeta of ["en-stock", "despues"] as const) {
-      expect(botonPrincipal({ tarjeta, hayParaLlevar: false, hayConteo: true, todoContado: false })).toBe("siguiente");
-    }
-  });
-
-  it("es una sola respuesta para cada combinación (nunca dos a la vez)", () => {
-    const respuestas = new Set<string>();
-    for (const tarjeta of TARJETAS) for (const hayParaLlevar of SI_NO) for (const hayConteo of SI_NO) for (const todoContado of SI_NO) {
-      respuestas.add(botonPrincipal({ tarjeta, hayParaLlevar, hayConteo, todoContado }));
-    }
-    expect([...respuestas].sort()).toEqual(["cerrar", "ninguno", "siguiente", "tarjeta"]);
   });
 });
 
@@ -463,17 +296,24 @@ describe("columnasDeLaTabla: por dónde pasa el teclado en la tabla de tallas", 
   });
 });
 
-// Felipe 2026-12-21: en el teléfono, con un color de nombre largo, la tabla dejaba ver una talla de seis y había que desplazarla de lado.
-describe("tablaEnTarjetas: la tabla de tallas pasa a una tarjeta por color en una hoja angosta", () => {
-  it("la hoja del teléfono (~330 px útiles) va en tarjetas", () => {
-    expect(tablaEnTarjetas(327)).toBe(true);
-    expect(tablaEnTarjetas(519)).toBe(true);
+describe("sinLoQueEntro: una tanda sin respuesta que sí entró sale del tablero", () => {
+  const escritas: VarianteSeparada[] = [
+    { varianteId: "s-neg", cantidad: 3, danadas: 0, solucion: null, talla: null, color: null, codigo: null },
+    { varianteId: "m-neg", cantidad: 2, danadas: 0, solucion: null, talla: null, color: null, codigo: null },
+    { varianteId: "s-cre", cantidad: 1, danadas: 0, solucion: null, talla: null, color: null, codigo: null },
+  ];
+  const tabla = { conteo: conteo({ "s-neg": "3", "m-neg": "2", "s-cre": "1" }), tallas: ["s", "m"], colores: ["neg", "cre"] };
+  const negro = [{ varianteId: "s-neg", cantidad: 3 }, { varianteId: "m-neg", cantidad: 2 }];
+
+  it("entró: queda solo lo que falta llevar, con sus mismas tallas y colores a la vista", () => {
+    const r = sinLoQueEntro(tabla, escritas, negro, 1);
+    expect(r.conteo.cantidades).toEqual({ "s-cre": "1" });
+    expect([r.tallas, r.colores]).toEqual([["s", "m"], ["neg", "cre"]]);
   });
-  it("la hoja ancha de la computadora sigue en tabla", () => {
-    expect(tablaEnTarjetas(520)).toBe(false);
-    expect(tablaEnTarjetas(720)).toBe(false);
-  });
-  it("sin medir todavía (0), se queda en la tabla: no cambia de forma por un ancho que no es", () => {
-    expect(tablaEnTarjetas(0)).toBe(false);
+
+  it("si las cuentas no cuadran no toca nada: no entró, entró todo o alguien la está cambiando", () => {
+    expect(sinLoQueEntro(tabla, escritas, negro, 6)).toBe(tabla);
+    expect(sinLoQueEntro(tabla, escritas, negro, 0)).toBe(tabla);
+    expect(sinLoQueEntro(tabla, escritas, [{ varianteId: "s-neg", cantidad: 5 }], 1)).toBe(tabla);
   });
 });

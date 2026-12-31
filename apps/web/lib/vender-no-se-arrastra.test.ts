@@ -167,7 +167,7 @@ describe("contar un envío no vuelve a cargar lo que se le quitó (ADR-0674)", (
 
   it.each([
     ["la hoja que crea una prenda (baja al abrirla)", "components/recepcion-envio/HojaPrenda.tsx"],
-    ["el paso «Cerrar» (baja al pasar a él)", "components/recepcion-conteo/CerrarEnvio.tsx"],
+    ["la hoja que cierra el envío (baja al abrirla)", "components/recepcion-conteo/CerrarElEnvio.tsx"],
     ["las reglas de la caja (antes, por el descuento de campaña de la etiqueta de precio)", "lib/vender-reglas.ts"],
     ["las reglas de «Compré ropa» (antes, por los tipos de papel y la foto del papel)", "lib/compra-rapida-reglas.ts"],
   ])("desde contar un envío no hay camino de imports fijos hasta %s", (_nombre, pieza) => {

@@ -15,12 +15,21 @@
   .cc-boton:hover { background: var(--color-rojo-profundo); }
 }
 .cc-boton:active { transform: scale(0.98); }
+/* El de la cabecera: 48 px, un paso más alto que los tres botones de al lado. */
+.cc-boton-cabecera { height: 48px; padding: 0 26px; }
 .cc-boton:focus-visible { outline: 2px solid var(--color-tinta); outline-offset: 3px; }
 /* El cuadrado «Cerrar» de la barra del celular (BarraCajaMovil): el único negro. Sin capa, le gana al `bg-papel` del cuadrado. */
 .cc-cuadrado-cerrar { border-color: var(--color-tinta); background: var(--color-tinta); color: var(--color-crema); }
 
-/* La barra fija de escritorio: se pega al borde de abajo mientras se recorre la pantalla. */
-.cc-barra-pie { position: sticky; bottom: 0; z-index: 20; padding: 10px 0 14px; background: linear-gradient(to top, var(--color-crema) 60%, transparent); }
+/* La barra fija de escritorio: se pega al borde de abajo mientras se recorre la pantalla. Durante el turno solo se ve cuando «Cerrar caja» de
+   la cabecera se fue de la vista (`data-ver`, ADR-0785): escondida no recibe el Tab ni el mouse. Su lugar sigue reservado, así que aparecer no
+   mueve la página. */
+.cc-barra-pie {
+  position: sticky; bottom: 0; z-index: 20; padding: 10px 0 14px; background: linear-gradient(to top, var(--color-crema) 60%, transparent); pointer-events: none;
+  transition: opacity var(--t-hoja) var(--ease-cayla), transform var(--t-hoja) var(--ease-cayla), visibility 0s;
+}
+.cc-barra-pie .cc-barra { pointer-events: auto; }
+.cc-barra-pie[data-ver="false"] { opacity: 0; transform: translateY(16px); visibility: hidden; transition-delay: 0s, 0s, var(--t-hoja); }
 /* El control al que llega el Tab (un filtro, un movimiento del cajón) no se queda debajo de la barra (WCAG 2.4.11, auditoría /milimetro
    2026-11-16): el navegador lo sube hasta dejar este alto libre. La barra mide 86 px a 1440 y 126 a 640, cuando su frase se parte;
    9 rem cubre las dos. Solo desde 640 px: más abajo no se dibuja (`hidden sm:block`) y el cierre lo hace la barra del celular.
@@ -53,6 +62,6 @@
 .cc-destello { animation: cc-destello 900ms var(--ease-cayla) 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc-boton, .cc-barra { transition-duration: 1ms !important; }
+  .cc-boton, .cc-barra, .cc-barra-pie { transition-duration: 1ms !important; }
   .cc-destello { animation: none; }
 }

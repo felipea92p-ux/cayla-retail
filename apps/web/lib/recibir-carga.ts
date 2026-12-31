@@ -11,7 +11,7 @@ import { TERMINADOS_MAXIMO } from "@/lib/por-terminar-reglas";
 import { getMarcasPorProveedor, getRubrosEnUso } from "@/lib/proveedores";
 import { getConteosDelEnvio, recibirContandoDisponible } from "@/lib/recepcion-conteo";
 import { esEnvioSinAviso } from "@/lib/recepcion-conteo-reglas";
-import { getComprasPagadasHacia, getEnviosAMedias, getPorRecibirEnLaSede } from "@/lib/recepcion-envio";
+import { getComprasPagadasHacia, getEnviosAMedias, getPorRecibirEnLaSede, getPortadaDeRecibir } from "@/lib/recepcion-envio";
 import type { EnvioAMedias } from "@/lib/recepcion-salida-reglas";
 import type { FiltrosRecibidas } from "@/lib/recibidas-filtros-reglas";
 import { getComprasConNotaFaltante } from "@/lib/saldo-favor";
@@ -80,15 +80,19 @@ export async function cargarLlegada(q: QuienRecibe & { puedeAgregarProveedor: bo
     return null;
   });
 
-  // Solo con la base que cuenta primero, y apenas lo dice. De quién es cada envío sin aviso que alguien dejó abierto (suelen ser uno o
-  // dos): la lista de Compras no lo trae; si no se lee, la fila dice lo de siempre. Y las compras ya pagadas que vienen a esta sede
-  // (ADR-0636): la puerta «sin aviso» las nombra antes de abrir, para que no entren dos veces.
+  // Cuánto falta en cada envío, con sus fotos (ADR-0781): una sola lectura para todos, en la primera ronda. `null` con una base que todavía
+  // no la tiene.
+  const portadaP = getPortadaDeRecibir(ubicacionId);
+
+  // Solo con la base que cuenta primero, y apenas lo dice: los envíos a medias (el líder también ve los viejos de OTRA sede) y las compras ya
+  // pagadas que vienen a esta sede (ADR-0636): la puerta «sin aviso» las nombra antes de abrir, para que no entren dos veces.
   const deLaPuertaDeHoyP = contandoP.then((contando) =>
     contando.disponible ? Promise.all([getEnviosAMedias(ubicacionId), getComprasPagadasHacia(ubicacionId)]) : ([[], []] as [EnvioAMedias[], CompraPagada[]]),
   );
-  // Lo ya contado de cada envío sin aviso abierto: necesita saber cuáles son (los envíos) y que la base cuente primero.
-  const conteosSinAvisoP = Promise.all([contandoP, deOrdenesP]).then(async ([contando, deOrdenes]) => {
-    const sinAvisoAbiertos = contando.disponible ? (deOrdenes?.envios ?? []).filter(esEnvioSinAviso) : [];
+  // Lo ya contado de cada envío sin aviso abierto, UNA llamada por envío: solo si la portada no lo trajo (la web publicada antes que su
+  // migración). El 2026-12-29 una tienda tenía 18 abiertos: eran 18 llamadas para saber sus marcas.
+  const conteosSinAvisoP = Promise.all([contandoP, deOrdenesP, portadaP]).then(async ([contando, deOrdenes, portada]) => {
+    const sinAvisoAbiertos = contando.disponible && !portada ? (deOrdenes?.envios ?? []).filter(esEnvioSinAviso) : [];
     return new Map(await Promise.all(sinAvisoAbiertos.map(async (e) => [e.id, (await getConteosDelEnvio(e.id)).conteos] as const)));
   });
 
@@ -110,7 +114,7 @@ export async function cargarLlegada(q: QuienRecibe & { puedeAgregarProveedor: bo
     ]).then(([catalogo, recientes, rubrosEnUso]) => ({ catalogo, recientes, rubrosEnUso }));
   });
 
-  const [consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, [aMedias, comprasPagadas], conteosSinAviso, deLaPuertaDeAntes] = await Promise.all([
+  const [consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, [aMedias, comprasPagadas], conteosSinAviso, portada, deLaPuertaDeAntes] = await Promise.all([
     // ADR-0751: las prendas de un dueño en consignación (hoy BHKM) se etiquetan en `/recibir/consignacion`, solo en una tienda. Es secundario.
     // relleno-a-proposito: si la base no responde (o todavía no tiene la consignación), Recibir sigue igual, sin el botón «Prendas de BHKM».
     q.enTienda ? getConsignantes().catch(() => null) : Promise.resolve(null),
@@ -135,9 +139,10 @@ export async function cargarLlegada(q: QuienRecibe & { puedeAgregarProveedor: bo
     }),
     deLaPuertaDeHoyP,
     conteosSinAvisoP,
+    portadaP,
     deLaPuertaDeAntesP,
   ]);
-  return { consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, aMedias, comprasPagadas, conteosSinAviso, deLaPuertaDeAntes };
+  return { consignantes, proveedores, marcas, trasladosDeLaSede, porRecibir, costos, deOrdenes, contando, recibidos, aMedias, comprasPagadas, conteosSinAviso, portada, deLaPuertaDeAntes };
 }
 
 /** `?vista=recibidas`: lo que ya se recibió, sin factura y contra factura. */

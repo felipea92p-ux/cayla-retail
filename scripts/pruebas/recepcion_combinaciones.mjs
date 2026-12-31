@@ -37,9 +37,10 @@ const BASE = arg("--base", "postgres");
 const SIN_MIGRACION = process.argv.includes("--sin-migracion");
 const MIGRACIONES = SIN_MIGRACION
   ? ""
-  : readFileSync(join(RAIZ, "supabase", "migrations", "20261028234000_recepcion_costo_y_precio_por_combinacion.sql"), "utf8")
-      .replace(/^set lock_timeout.*$/m, "")
-      .replace(/^reset lock_timeout;$/m, "");
+  : // La segunda parcha a la primera (ADR-0781): el precio vale aunque lo contado todavía no esté repartido.
+    ["20261028234000_recepcion_costo_y_precio_por_combinacion.sql", "20261230045000_precio_al_recibir_sin_repartir_todo.sql"]
+      .map((f) => readFileSync(join(RAIZ, "supabase", "migrations", f), "utf8").replace(/^set lock_timeout.*$/m, "").replace(/^reset lock_timeout;$/m, ""))
+      .join("\n");
 
 const FELIPE = "22222222-2222-4222-8222-000000000001";
 const MICAELA = "22222222-2222-4222-8222-000000000003";
@@ -489,6 +490,17 @@ caso(
    reset role;
    select concat_ws('/', :'r'::jsonb ->> 'variantes', ${EXCEPCIONES});`,
   "0/0",
+);
+caso(
+  "Q8 se contaron 10 y nadie las repartió todavía: el precio de una combinación vale igual; una de otra prenda o desactivada, no (ADR-0781)",
+  `${BASE_D1}
+   select ${GUARDA("d1", "di_l1", 10, SEP([["prod_p", 10, null]]))} \\g /dev/null
+   select ${cambiaP("d1", "prod_p", [["pv_m", "89.9"]], "sede")} as r \\gset
+   select ${cambiaP("d1", "prod_p", [["pg_s", "89.9"]], "sede")} as ajena \\gset
+   select ${cambiaP("d1", "prod_p", [["pv_l", "89.9"]], "sede")} as inactiva \\gset
+   reset role;
+   select concat_ws('/', pg_temp.h(:'r'::jsonb), ${EN_SEDE("pv_m", "tru")}, ${EN_SEDE("pv_s", "tru")}, pg_temp.h(:'ajena'::jsonb), pg_temp.h(:'inactiva'::jsonb));`,
+  "OK/89.90/79.90/precio_combinacion_ajena/precio_combinacion_ajena",
 );
 
 // M. MALOS PRECIOS Y PERMISOS ---------------------------------------------------------------------------------------------

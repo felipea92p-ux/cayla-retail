@@ -143,7 +143,13 @@ export function MarcaNuevaRecepcion({
               />
             )}
             <CampoGuiado id="marca-proveedor" guia={guia}>
-              <Campo etiqueta={guia.etiqueta("marca-proveedor", "¿Quién te la trae?")} htmlFor={idCombo} sinPie>
+              <Campo
+                etiqueta={guia.etiqueta("marca-proveedor", "¿Quién te la trae?")}
+                htmlFor={idCombo}
+                sinPie={puedeAgregarProveedor}
+                // Un envío de Compras está atado a las órdenes de su guía: lo de otro proveedor no se guarda aquí (la base lo rechaza, ADR-0635).
+                pie={puedeAgregarProveedor ? undefined : "¿Llegó de otro proveedor? Recíbelo aparte con «Sin aviso»."}
+              >
                 <ComboBuscable
                   id={idCombo}
                   etiquetaAccesible="Quién te trae esta marca"
@@ -151,6 +157,8 @@ export function MarcaNuevaRecepcion({
                   valor={proveedorId}
                   onValor={setProveedorId}
                   opciones={lista.map((p) => ({ valor: p.id, texto: p.nombre }))}
+                  // Arriba y fija: con todo el directorio en la lista, agregar uno nuevo no queda al final, donde nadie llega.
+                  crearArriba
                   crear={puedeAgregarProveedor ? { etiqueta: (q) => (q ? `+ Agregar «${q}» como proveedor nuevo` : "+ Agregar proveedor"), onCrear: (q) => setCreandoProveedor(q) } : undefined}
                 />
               </Campo>

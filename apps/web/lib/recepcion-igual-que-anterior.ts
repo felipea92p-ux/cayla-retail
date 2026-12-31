@@ -16,6 +16,8 @@ export type PrendaAnterior = {
   /** La prenda creada: con ella, Contar sabe que nació en este envío (no es «Reposición»). */
   productoId?: string;
   categoriaId: string;
+  /** Su marca: los modelos de una caja suelen ser de la misma. */
+  marcaId?: string | null;
   nombre: string;
   tejido: { id: string; texto: string } | null;
   patron: { id: string; texto: string } | null;
@@ -94,32 +96,19 @@ export function loQueLlena(
 
 /** Lo que se recuerda al crear una prenda: lo elegido, con sus textos. */
 export function recordarPrenda(
-  creada: { categoriaId: string; nombre: string; tejidoId: string; patronId: string; tallaIds: readonly string[] },
+  creada: { categoriaId: string; marcaId?: string | null; nombre: string; tejidoId: string; patronId: string; tallaIds: readonly string[] },
   vocabulario: { tejidos: readonly { id: string; texto: string }[]; patrones: readonly { id: string; texto: string }[]; tallas: readonly { id: string; valor: string }[] },
 ): PrendaAnterior {
   const buscar = (lista: readonly { id: string; texto: string }[], id: string) => (id ? (lista.find((x) => x.id === id) ?? null) : null);
   const tallas = new Set(creada.tallaIds);
   return {
     categoriaId: creada.categoriaId,
+    ...(creada.marcaId ? { marcaId: creada.marcaId } : {}),
     nombre: creada.nombre,
     tejido: buscar(vocabulario.tejidos, creada.tejidoId),
     patron: buscar(vocabulario.patrones, creada.patronId),
     tallas: vocabulario.tallas.filter((t) => tallas.has(t.id)),
   };
-}
-
-/**
- * La marca del modelo anterior que se ofrece al agregar otro: solo si la persona todavía no eligió una y la marca sigue entre las que el combo
- * ofrece (con un proveedor elegido, el combo no cambia: la marca de otro proveedor también se ofrece, como en el combo). `null` = no se ofrece.
- */
-export function marcaDelAnterior(
-  anterior: { id: string; nombre: string } | null | undefined,
-  marcaElegida: string,
-  marcas: readonly { id: string; nombre: string }[],
-): { id: string; nombre: string } | null {
-  if (!anterior || marcaElegida) return null;
-  const viva = marcas.find((m) => m.id === anterior.id);
-  return viva ? { id: viva.id, nombre: viva.nombre } : null;
 }
 
 /** Una prenda creada al recibir, con cuándo se creó: de la base (sobrevive a recargar) o recién creada en esta pantalla. */
@@ -150,6 +139,7 @@ export function leerPrendasCreadas(data: unknown, desde: string | null): PrendaC
     filas.push({
       productoId: f.id,
       categoriaId: f.categoria_id,
+      ...(typeof f.marca_id === "string" ? { marcaId: f.marca_id } : {}),
       nombre: f.nombre,
       tejido: valor(f.tejido),
       patron: valor(f.patron),
@@ -161,11 +151,14 @@ export function leerPrendasCreadas(data: unknown, desde: string | null): PrendaC
 }
 
 /** La prenda creada más reciente de la categoría, o `null`. Lo creado en la pantalla y lo leído de la base se juntan sin repetir. */
-export function anteriorDeLaCategoria(creadas: readonly PrendaCreada[], categoriaId: string): PrendaAnterior | null {
+export const anteriorDeLaCategoria = (creadas: readonly PrendaCreada[], categoriaId: string): PrendaAnterior | null => ultimaCreada(creadas.filter((c) => c.categoriaId === categoriaId));
+
+/** La prenda creada más reciente, de cualquier categoría. */
+export function ultimaCreada(creadas: readonly PrendaCreada[]): PrendaAnterior | null {
   let ultima: PrendaCreada | null = null;
-  for (const c of creadas) if (c.categoriaId === categoriaId && (!ultima || Date.parse(c.creadaEn) >= Date.parse(ultima.creadaEn))) ultima = c;
+  for (const c of creadas) if (!ultima || Date.parse(c.creadaEn) >= Date.parse(ultima.creadaEn)) ultima = c;
   if (!ultima) return null;
-  return { categoriaId: ultima.categoriaId, nombre: ultima.nombre, tejido: ultima.tejido, patron: ultima.patron, tallas: ultima.tallas };
+  return { categoriaId: ultima.categoriaId, ...(ultima.marcaId ? { marcaId: ultima.marcaId } : {}), nombre: ultima.nombre, tejido: ultima.tejido, patron: ultima.patron, tallas: ultima.tallas };
 }
 
 /**

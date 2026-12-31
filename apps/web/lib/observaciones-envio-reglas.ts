@@ -7,28 +7,20 @@ export const MAX_MENSAJE_OBSERVACION = 300;
 
 export type TipoObservacion = "prenda_rota" | "prenda_faltante" | "prenda_manchada" | "prenda_distinta" | "prenda_de_mas" | "empaque_danado" | "otro";
 
-/** Los tipos, de lo más común a lo menos. `mensajeSugerido` es el ejemplo gris del campo: sigue al tipo elegido (ADR-0290). */
-export const TIPOS_OBSERVACION: readonly { valor: TipoObservacion; nombre: string; ayuda: string; ejemplo: string }[] = [
-  { valor: "prenda_rota", nombre: "Prenda rota o dañada", ayuda: "Llegó rota, descosida o con un daño", ejemplo: "Ej. 2 con la costura abierta en la manga" },
-  { valor: "prenda_faltante", nombre: "Prenda faltante", ayuda: "Faltan prendas de las que dijeron", ejemplo: "Ej. Dijeron 15 y solo hay 13 en la caja" },
-  { valor: "prenda_manchada", nombre: "Prenda manchada", ayuda: "Llegó sucia o con manchas", ejemplo: "Ej. 1 con mancha de grasa en el frente" },
-  { valor: "prenda_distinta", nombre: "Distinta a lo pedido", ayuda: "Otro modelo, talla o color", ejemplo: "Ej. Llegaron en negro y se pidieron en beige" },
-  { valor: "prenda_de_mas", nombre: "Llegó de más", ayuda: "Hay más prendas de las que dijeron", ejemplo: "Ej. 3 prendas más que no estaban en la guía" },
-  { valor: "empaque_danado", nombre: "Bulto o empaque dañado", ayuda: "La caja o la bolsa llegó abierta o mojada", ejemplo: "Ej. La caja llegó mojada en una esquina" },
-  { valor: "otro", nombre: "Otra cosa", ayuda: "Algo que no está en la lista", ejemplo: "Cuéntalo con tus palabras" },
+/** Los tipos, de lo más común a lo menos. `ejemplo` es el texto gris del campo: sigue al tipo elegido (ADR-0290). */
+export const TIPOS_OBSERVACION: readonly { valor: TipoObservacion; nombre: string; ejemplo: string }[] = [
+  { valor: "prenda_rota", nombre: "Prenda rota o dañada", ejemplo: "Ej. 2 con la costura abierta en la manga" },
+  { valor: "prenda_faltante", nombre: "Prenda faltante", ejemplo: "Ej. Dijeron 15 y solo hay 13 en la caja" },
+  { valor: "prenda_manchada", nombre: "Prenda manchada", ejemplo: "Ej. 1 con mancha de grasa en el frente" },
+  { valor: "prenda_distinta", nombre: "Distinta a lo pedido", ejemplo: "Ej. Llegaron en negro y se pidieron en beige" },
+  { valor: "prenda_de_mas", nombre: "Llegó de más", ejemplo: "Ej. 3 prendas más que no estaban en la guía" },
+  { valor: "empaque_danado", nombre: "Bulto o empaque dañado", ejemplo: "Ej. La caja llegó mojada en una esquina" },
+  { valor: "otro", nombre: "Otra cosa", ejemplo: "Cuéntalo con tus palabras" },
 ];
 
 const NOMBRES = new Map(TIPOS_OBSERVACION.map((t) => [t.valor, t.nombre] as const));
 export const nombreDeTipo = (tipo: string): string => NOMBRES.get(tipo as TipoObservacion) ?? "Observación";
-export const ejemploDeTipo = (tipo: TipoObservacion | null): string => TIPOS_OBSERVACION.find((t) => t.valor === tipo)?.ejemplo ?? "Elige qué pasó y cuéntalo en una línea";
-
-/** Lo que falta para poder guardar, en palabras de tienda; `null` si ya se puede. */
-export function problemaDeObservacion(tipo: TipoObservacion | null, mensaje: string): string | null {
-  if (!tipo) return "Elige qué pasó.";
-  if (mensaje.trim() === "") return "Escribe qué viste.";
-  if (mensaje.trim().length > MAX_MENSAJE_OBSERVACION) return `El mensaje es muy largo: hasta ${MAX_MENSAJE_OBSERVACION} letras.`;
-  return null;
-}
+export const ejemploDeTipo = (tipo: TipoObservacion | null): string => TIPOS_OBSERVACION.find((t) => t.valor === tipo)?.ejemplo ?? "Primero elige qué pasó";
 
 export type ObservacionDeEnvio = {
   id: string;
