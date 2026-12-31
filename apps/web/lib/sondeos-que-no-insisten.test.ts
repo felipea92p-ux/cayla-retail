@@ -59,6 +59,7 @@ const SOLO_SONDEAN: { archivo: string; pedidos: number; cadaUno: RegExp[] }[] = 
 const SONDEO_DE_CADA_COMPONENTE: { archivo: string; pedido: RegExp }[] = [
   { archivo: "components/barrido-piso/BarridoPiso.tsx", pedido: /\.rpc\(RPC_ESTADO_BARRIDO as never,[^;]*\.abortSignal\(corteDeSondeo\(\)\)/ },
   { archivo: "components/observatorio/Observatorio.tsx", pedido: /fetch\("\/api\/observatorio", \{[^;]*signal: corteDeSondeo\(\)[^;]*\}\)/ },
+  { archivo: "components/RecordatorioCierreCaja.tsx", pedido: /fetch\(`\/api\/caja\/recordatorio[^;]*signal: corteDeSondeo\(\)[^;]*\)/ },
 ];
 
 describe("todo pedido de sondeo lleva su tiempo de espera", () => {
@@ -118,6 +119,12 @@ describe("ningún sondeo vuelve a un reloj propio que insiste", () => {
     const codigo = fuente("components/observatorio/Observatorio.tsx");
     expect(codigo).toMatch(/sondeoSuelto\(\{ cadaMs: 30_000, vuelta: leer, puede, alArrancar: false \}\)/);
     expect(veces(codigo, /setInterval\(/)).toBe(1);
+  });
+
+  it("el recordatorio de cierre no le pide nada al servidor con la pestaña oculta, y su reloj no lanza una lectura si la anterior no volvió", () => {
+    const codigo = fuente("components/RecordatorioCierreCaja.tsx");
+    expect(codigo).toMatch(/if \(document\.visibilityState !== "visible"\) return;\s*if \(deSondeo && enCamino\.current > 0\) return;/);
+    expect(codigo).toMatch(/setInterval\(\(\) => pedir\(false, true\), activo \? SONDEO_ACTIVO_MS : SONDEO_QUIETO_MS\)/);
   });
 
   it("los tickets del piso no cortan la pregunta anterior para lanzar otra: el sondeo espera a que vuelva", () => {
