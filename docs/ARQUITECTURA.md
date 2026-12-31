@@ -301,7 +301,7 @@ flowchart TB
   `TableroDeTallas` y `PieDeLlevar`; `CualEs` (`fn_catalogo_para_recibir`, `lib/recepcion-cual-es-reglas.ts`), `PrendaNueva`
   (`lib/recepcion-prenda-nueva-reglas.ts`) y `SinDecirCual`; `EnElStock` lo que ya entró; `TodoEnElStock` cuando no queda nada. Los colores, las
   tallas, la categoría y la marca se eligen con `CampoDeLista` / `PanelDeCampo` (`lib/recepcion-campo-lista-reglas.ts`).
-  **Llevar al stock.** `useLlevarAlStock.ts` → `cambiar_precios_en_recepcion` y `llevar_al_stock_ahora`. «Distinto por color o talla»
+  **Llevar al stock.** `useLlevarAlStock.ts` → `llevar_al_stock_con_precio` cuando cambia un precio (precio y stock en una transacción) y `llevar_al_stock_ahora` cuando no. «Distinto por color o talla»
   (`mesa/DistintoPor.tsx`, `lib/recepcion-distinto-reglas.ts`) manda una tanda por cada costo. El aviso de lo que entró (`SalidaHecha`, en
   `LlevarAlStock.tsx`) imprime sin salir: `lib/useEtiquetasDeLaTanda.ts` → `GET /api/etiquetas-de-precio/tanda` (ADR-0180 act.).
   **Costo y precio.** La regla es una, `lib/costo-y-precio-al-recibir.ts` (ADR-0699 act. b), y la preguntan `PieDeLlevar`, `DistintoPor` y
@@ -2280,7 +2280,8 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
   y como respaldo si esa lectura falla. Desde ADR-0764 (2026-12-22) la página pide todo en `lib/caja-carga.ts` (`cargarCajaAbierta` /
   `cargarCajaCerrada`): tres rondas en vez de siete, los nombres de todas las listas en UNA pregunta (`lib/nombres-de-personas.ts`,
   `conLosMismosNombres`), los gastos de hoy sacados de la lista de 90 días y cada cierre con su fondo y sus traslados en una lectura
-  (`pnpm pruebas:caja-lecturas-compartidas`). Las pantallas de Finanzas se arman con
+  (`pnpm pruebas:caja-lecturas-compartidas`). Desde ADR-0785 (2026-12-30) el orden es: cómo vas, el cajón junto a los movimientos y, al final,
+  los gráficos; un solo «Cerrar caja» a la vista (`BarraCierreCaja` sale cuando el de la cabecera se pierde). Las pantallas de Finanzas se arman con
   `components/finanzas/kit.tsx` + `app/estilos/finanzas.css`.
 
 - **Finanzas en camino A, «El Pulso», y la Fase 1 de datos** (2026-10-15, ADR-0417): cada pantalla de Finanzas abre con una pregunta y

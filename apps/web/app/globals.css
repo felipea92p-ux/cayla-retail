@@ -2238,23 +2238,16 @@ html[data-buscando] [data-resultados] {
   }
 }
 
-/* ---- Encabezado de Caja: reloj del turno y estado de sincronización (2026-09-18, 3ª
-        tanda) — ver CajaAbiertaPanel.tsx. Lo que se mueve aquí es hora real, no adorno:
-        el dígito rueda cuando cambia y las ondas de
-        "sincronizado" respiran. `caja-ping` parte de `opacity: 0` (base) para que sin
-        animación —movimiento reducido— la onda no quede como un disco sólido detrás del
-        ícono. ---- */
-@keyframes caja-rueda { from { opacity: 0; transform: translateY(0.35em); } }
+/* ---- Caja: la onda de «ahora» en el eje del ritmo del día (CajaAbiertaPanel.tsx, la vista de respaldo).
+        `caja-ping` parte de `opacity: 0` (base) para que sin animación la onda no quede como un disco
+        sólido detrás del punto. El reloj y las ondas de «Todo sincronizado» salieron con ADR-0785. ---- */
 @keyframes caja-ping {
   0% { transform: scale(0.9); opacity: 0.45; }
   70%, 100% { transform: scale(2.4); opacity: 0; }
 }
-@keyframes caja-trazo { from { stroke-dashoffset: 14; } }
 
 @layer components {
-  .anim-rueda { animation: caja-rueda var(--t-hoja) var(--ease-cayla) both; }
   .anim-caja-ping { opacity: 0; animation: caja-ping 2.8s var(--ease-cayla) infinite; }
-  .anim-caja-check path { stroke-dasharray: 14; animation: caja-trazo var(--t-momento) var(--ease-cayla) 60ms backwards; }
 }
 
 /* ---- Ritmo del día (2026-09-18, 3ª tanda): el eje se traza de la apertura a ahora y los puntos
@@ -2780,11 +2773,6 @@ html[data-buscando] [data-resultados] {
         animation-duration: 1ms;
         animation-delay: 0ms;
       }
-    }
-    .anim-rueda,
-    .anim-caja-check path {
-      animation-duration: 1ms;
-      animation-delay: 0ms;
     }
     .anim-caja-ping { animation: none; }
     @media (hover: hover) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aperturaDicha,
   claseDeManual,
   CLASES_MOVIMIENTO,
   cierresPorDia,
@@ -20,7 +21,9 @@ import {
   resumenCuadres,
   sonLasPredeterminadas,
   tarjetasElegidas,
+  tituloDeVenta,
   tituloPosventa,
+  tituloTurnoLargo,
   ventaDelTurno,
   type ClaseMovimiento,
 } from "./caja-tablero-reglas";
@@ -195,14 +198,41 @@ describe("ventaDelTurno", () => {
 
 describe("horaEnElTurno", () => {
   it("hoy, la hora sola; ayer, «Ayer» delante; antes, el día", () => {
-    expect(horaEnElTurno("2026-12-21T15:04:00Z", "2026-12-21")).toBe("10:04");
-    expect(horaEnElTurno("2026-12-21T01:14:00+00:00", "2026-12-21")).toBe("Ayer 20:14");
-    expect(horaEnElTurno("2026-10-20T01:14:00+00:00", "2026-12-21")).toBe("19/10 20:14");
+    expect(horaEnElTurno("2026-12-21T15:04:00Z", "2026-12-21")).toBe("10:04 a. m.");
+    expect(horaEnElTurno("2026-12-21T01:14:00+00:00", "2026-12-21")).toBe("Ayer 8:14 p. m.");
+    expect(horaEnElTurno("2026-10-20T01:14:00+00:00", "2026-12-21")).toBe("19/10 8:14 p. m.");
   });
   it("el corte es la medianoche de Lima, no la de UTC", () => {
     // 04:59 UTC del 22 todavía son las 23:59 del 21 en Lima.
-    expect(horaEnElTurno("2026-12-22T04:59:00Z", "2026-12-21")).toBe("23:59");
-    expect(horaEnElTurno("2026-12-21T05:00:00Z", "2026-12-21")).toBe("00:00");
+    expect(horaEnElTurno("2026-12-22T04:59:00Z", "2026-12-21")).toBe("11:59 p. m.");
+    expect(horaEnElTurno("2026-12-21T05:00:00Z", "2026-12-21")).toBe("12:00 a. m.");
+  });
+});
+
+describe("aperturaDicha y tituloTurnoLargo", () => {
+  const hoy = "2026-12-30";
+  it("dice de qué día viene la caja", () => {
+    expect(aperturaDicha("2026-12-30T14:48:00Z", hoy)).toBe("9:48 a. m.");
+    expect(aperturaDicha("2026-12-29T14:48:00Z", hoy)).toBe("ayer 9:48 a. m.");
+    expect(aperturaDicha("2026-12-27T14:48:00Z", hoy)).toBe("el 27/12 a las 9:48 a. m.");
+    expect(tituloTurnoLargo("2026-12-29T14:48:00Z", hoy)).toBe("Esta caja quedó abierta desde ayer");
+    expect(tituloTurnoLargo("2026-12-27T14:48:00Z", hoy)).toBe("Esta caja quedó abierta desde el 27/12");
+  });
+});
+
+describe("tituloDeVenta", () => {
+  it("una frase con el medio, sin «·» ni «+»", () => {
+    expect(tituloDeVenta("efectivo")).toBe("Venta en efectivo");
+    expect(tituloDeVenta("tarjeta")).toBe("Venta con tarjeta");
+    expect(tituloDeVenta("yape")).toBe("Venta con Yape");
+    expect(tituloDeVenta("qr")).toBe("Venta con QR");
+    expect(tituloDeVenta("efectivo + yape")).toBe("Venta con efectivo y Yape");
+    expect(tituloDeVenta("efectivo + plin + tarjeta")).toBe("Venta con efectivo, Plin y tarjeta");
+  });
+  it("el redondeo no es un medio, el adelanto sí se dice, y sin medio es una venta a secas", () => {
+    expect(tituloDeVenta("efectivo + redondeo")).toBe("Venta en efectivo");
+    expect(tituloDeVenta("anticipo + tarjeta")).toBe("Venta con adelanto y tarjeta");
+    expect(tituloDeVenta(null)).toBe("Venta");
   });
 });
 

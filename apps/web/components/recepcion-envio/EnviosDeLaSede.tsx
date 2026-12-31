@@ -340,6 +340,8 @@ function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCer
   // La lista se leyó hace un rato: si alguien empezó a contarlo después, la hoja lo dice («Se descartan N prendas contadas») en vez de
   // prometer que nadie contó nada (auditoría 2026-12-30). Si la lectura falla, queda lo que decía la lista.
   const [contadas, setContadas] = useState(0);
+  // Cuántas veces se leyó: la hoja vuelve a leer cuando la base le dice que lo contado cambió.
+  const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vivo = true;
     void leerConteos(envio.clave).then(({ conteos }) => {
@@ -348,6 +350,15 @@ function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCer
     return () => {
       vivo = false;
     };
-  }, [envio.clave]);
-  return <CancelarRecepcion detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }} contadas={contadas} responsable={responsable} onCancelado={onAnulado} onCerrar={onCerrar} />;
+  }, [envio.clave, vuelta]);
+  return (
+    <CancelarRecepcion
+      detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }}
+      contadas={contadas}
+      responsable={responsable}
+      onCambio={() => setVuelta((v) => v + 1)}
+      onCancelado={onAnulado}
+      onCerrar={onCerrar}
+    />
+  );
 }

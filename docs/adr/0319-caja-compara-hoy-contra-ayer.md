@@ -1,5 +1,7 @@
 # ADR-0319 — Caja compara hoy contra ayer
 
+> **Act. 2026-12-30 (ADR-0785):** los gráficos pasaron al final y los movimientos suben junto al efectivo. Lo que se compara (siempre ayer, día completo) no cambió.
+
 **Fecha:** 2026-10-03 · **Estado:** construido y probado en local (escritorio, datos inventados); **migración sin pegar en producción** ·
 **Decide:** Felipe (diseño A de la maqueta; sin metas diarias: la meta es ayer; siempre día completo; siempre contra ayer) ·
 **Maqueta:** `docs/maquetas/caja-comparativa-2026-10/` · **Rama:** `claude/box-design-improvement-443039`

@@ -113,10 +113,11 @@
     transition: background-color var(--t-resp) var(--ease-cayla), height var(--t-momento) var(--ease-cayla);
   }
   .barra-t-relleno[data-baja] { border-radius: 0 0 var(--radius-sm) var(--radius-sm); transform-origin: top; }
-  .barra-t[data-tono="tinta"] .barra-t-relleno { background: var(--color-tinta); }
-  .barra-t[data-tono="rojo"] .barra-t-relleno { background: var(--color-rojo); }
-  .barra-t[data-tono="ambar"] .barra-t-relleno { background: var(--color-ambar); }
-  .barra-t[data-tono="verde"] .barra-t-relleno { background: var(--color-verde); }
+  /* `background-color` y no `background`: el atajo borraba el rayado de la hora en curso, que es un `background-image` (ADR-0785). */
+  .barra-t[data-tono="tinta"] .barra-t-relleno { background-color: var(--color-tinta); }
+  .barra-t[data-tono="rojo"] .barra-t-relleno { background-color: var(--color-rojo); }
+  .barra-t[data-tono="ambar"] .barra-t-relleno { background-color: var(--color-ambar); }
+  .barra-t[data-tono="verde"] .barra-t-relleno { background-color: var(--color-verde); }
   /* La arena un tono más oscura (el fin de semana de «Ventas por día», maqueta de Reportes). */
   .barra-t[data-tono="arena-fuerte"] .barra-t-relleno { background: color-mix(in srgb, var(--color-tinta) 22%, var(--color-grafico-neutro)); /* contraste: gráfico sobre papel */ }
   /* La barra que no escribe su cifra pasa 3:1 contra el fondo (WCAG 1.4.11; Felipe 2026-11-16, decisión 5B): en arena daba 1,56:1 y solo se

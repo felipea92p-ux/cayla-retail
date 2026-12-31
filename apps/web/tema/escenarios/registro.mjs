@@ -777,7 +777,6 @@ const botonCaja = (nombre) => async (pagina) => {
 };
 ESCENARIOS.push(
   { id: "caja.gasto", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Registrar gasto»", preparar: botonCaja(/^Registrar gasto/) },
-  { id: "caja.deposito", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Depósito o retiro»", preparar: botonCaja(/Depósito o retiro/) },
   { id: "caja.cerrar", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Cerrar caja» (el conteo del efectivo)", preparar: botonCaja(/^Cerrar caja/) },
   { id: "caja.cobros-por-medio", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Comparar con el POS» (los cobros al lado del papel del POS)", preparar: botonCaja(/^Comparar con el POS/) },
   {
@@ -788,11 +787,19 @@ ESCENARIOS.push(
     abre: "[role=dialog]",
     nombre: "Caja · el detalle de una venta del turno",
     async preparar(pagina) {
-      // La fila de una venta del turno se nombra «Ver el detalle de Venta · efectivo, S/…» (FilaMovimientoCaja): «de la venta» no abría nada.
+      // La fila de una venta del turno se nombra «Ver el detalle de Venta en efectivo, S/…» (FilaMovimientoCaja): «de la venta» no abría nada.
       await pagina.getByRole("button", { name: /^Ver el detalle de Venta/ }).first().evaluate((el) => el.click());
       await esperar(pagina, 1500);
     },
   },
+  { id: "caja.ingreso", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Registrar ingreso»", preparar: botonCaja(/^Registrar ingreso/) },
+  { id: "caja.todos", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · todos los movimientos del turno («Ver los N»)", preparar: botonCaja(/^Ver los \d/) },
+  { id: "caja.historial-hoja", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=dialog]", nombre: "Caja · «Historial de cierres» en su hoja", preparar: botonCaja(/^Historial de cierres/) },
+  // Al bajar, el «Cerrar caja» de la cabecera se pierde de vista y sale la barra del pie (ADR-0785).
+  { id: "caja.barra-cierre", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: ".cc-barra-pie[data-ver=true]", nombre: "Caja · la barra «Cerrar caja» al bajar por la pantalla", async preparar(pagina) {
+    await pagina.evaluate(() => window.scrollTo(0, 900));
+    await esperar(pagina, 900);
+  } },
   // El combo «Ver» abierto: cada tipo del turno con su cantidad y «Mueve el cajón» bajo «Para cuadrar» (2026-12-21).
   { id: "caja.movimientos-ver", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", abre: "[role=listbox]", nombre: "Caja · el combo «Ver» abierto (cada tipo con su cantidad)", preparar: botonCaja(/^Ver: /) },
   { id: "caja.movimientos-cajon", ruta: "/caja", cuentas: CAJEROS, ancho: "escritorio", nombre: "Caja · filtro «Mueve el cajón»", async preparar(pagina) {

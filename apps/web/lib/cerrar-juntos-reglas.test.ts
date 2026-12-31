@@ -6,7 +6,7 @@ import { leerConteosDelEnvio, type ConteosDelEnvio } from "./recepcion-conteo-re
 import type { DetalleEnvio } from "./recepcion-envio-reglas";
 
 const fila = (o: Partial<FilaDeEnvio> = {}): FilaDeEnvio => ({
-  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: ["Kantu"], proveedores: ["Andina"], instante: "2026-11-16T15:00:00Z", unidades: null, contadas: 12, enStock: 12,
+  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: ["Kantu"], proveedores: ["Andina"], instante: "2026-11-16T15:00:00Z", unidades: null, contadas: 12, enStock: 12, danadas: 0,
   faltan: 0, calza: true, version: 3, sinProveedor: [], prendas: [], modelos: 2, nombres: [], queFalta: [], creadoPorMi: false, sinAviso: true, bolsas: 0, href: "/recibir/envio/x",
   envio: { id: "x" } as FilaDeEnvio["envio"], orden: null, recibido: null, ...o,
 } as FilaDeEnvio);

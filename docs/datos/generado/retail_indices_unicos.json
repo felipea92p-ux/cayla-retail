@@ -1935,6 +1935,11 @@
   "tablename": "movimientos"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX movimientos_automaticos_pkey ON retail.movimientos_automaticos USING btree (movimiento_id)",
+  "indexname": "movimientos_automaticos_pkey",
+  "tablename": "movimientos_automaticos"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX movimientos_dinero_caja_ingreso_uno ON retail.movimientos_dinero USING btree (caja_ingreso_id) WHERE ((caja_ingreso_id IS NOT NULL) AND (estado = 'vigente'::text))",
   "indexname": "movimientos_dinero_caja_ingreso_uno",
   "tablename": "movimientos_dinero"

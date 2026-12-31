@@ -1,5 +1,8 @@
 # ADR-0318 — El botón «Cerrar caja» se nota
 
+> **Act. 2026-12-30 (ADR-0785):** hay un solo «Cerrar caja» a la vista. En calma, la barra de abajo sale cuando el botón de la cabecera se pierde de vista; en los
+> niveles 1 y 2 se queda siempre, como aquí se decidió.
+
 **Fecha:** 2026-10-03 · **Estado:** construido y probado en local (escritorio); sin migración · **Decide:** Felipe (que el
 botón sea notorio, no un recordatorio) · **Rama:** `claude/box-design-improvement-443039` · **Maqueta:** `docs/maquetas/caja-comparativa-2026-10/`
 
