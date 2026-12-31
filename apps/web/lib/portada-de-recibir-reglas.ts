@@ -22,6 +22,8 @@ export type EnvioEnPortada = {
   sinAviso: boolean;
   contadas: number;
   enStock: number;
+  /** De lo que entró, las que entraron como dañadas (van aparte, no a la venta). 0 si la base todavía no lo manda. */
+  danadas: number;
   /** Lo que decía su guía; 0 si llegó sin aviso. */
   esperadas: number;
   /** Prendas que todavía no están en el stock. */
@@ -77,6 +79,7 @@ export function leerPortada(data: unknown): Record<string, EnvioEnPortada> {
             sinAviso: r.sin_aviso === true,
             contadas: cifra(r.contadas),
             enStock: cifra(r.en_stock),
+            danadas: cifra(r.danadas),
             esperadas: cifra(r.esperadas),
             faltan: cifra(r.faltan),
             calza: r.calza === true,

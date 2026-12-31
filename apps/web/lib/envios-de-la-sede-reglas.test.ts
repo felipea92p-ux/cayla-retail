@@ -16,6 +16,8 @@ import {
   paraAnular,
   parteEnStock,
   textoAvance,
+  textoEnElStock,
+  textoVaEnElStock,
   textoBuscableDeFila,
   titularDeLoQueSigue,
   vistaDe,
@@ -39,11 +41,11 @@ const pendiente = (o: Partial<{ despachoId: string; numero: string | null; cerra
   despachoId: "d9", numero: "ENV-000009", cerradoEn: "2026-11-05T15:00:00Z", porSeparar: 0, porDetallar: 0, porCrear: 0, ...o,
 });
 const fila = (o: Partial<FilaDeEnvio>): FilaDeEnvio => ({
-  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: [], proveedores: [], instante: "2026-11-16T15:00:00Z", unidades: 100, contadas: 0, enStock: 0,
+  clave: "x", estado: "contando", numero: "ENV-000001", sinNumero: null, marcas: [], proveedores: [], instante: "2026-11-16T15:00:00Z", unidades: 100, contadas: 0, enStock: 0, danadas: 0,
   faltan: 0, calza: false, version: 1, sinProveedor: [], prendas: [], modelos: 0, nombres: [], queFalta: [], creadoPorMi: false, sinAviso: false, bolsas: 0, href: "/recibir/envio/x", ...o,
 });
 const portada = (o: Partial<EnvioEnPortada>): EnvioEnPortada => ({
-  version: 1, sinAviso: false, contadas: 0, enStock: 0, esperadas: 0, faltan: 0, calza: false, marcas: [], proveedores: [], proveedorPorConfirmar: false, sinProveedor: [], modelos: 0, nombres: [], prendas: [], ...o,
+  version: 1, sinAviso: false, contadas: 0, enStock: 0, danadas: 0, esperadas: 0, faltan: 0, calza: false, marcas: [], proveedores: [], proveedorPorConfirmar: false, sinProveedor: [], modelos: 0, nombres: [], prendas: [], ...o,
 });
 
 describe("filasDeLaSede: cada envío, una sola fila con un solo estado", () => {
@@ -141,12 +143,13 @@ describe("las vistas: por lo que hay que hacer", () => {
     expect(enviosPorCerrar(todas).map((f) => f.clave)).toEqual(["cerrar"]);
     expect(enviosPorCerrar([fila({ contadas: 60, enStock: 60, creadoPorMi: true })])).toEqual([]);
   });
-  it("abre en la primera que tiene algo", () => {
-    expect(vistaInicial(todas)).toBe("terminar");
+  it("abre en «Por cerrar»; si ahí no hay nada, en la primera que tiene algo", () => {
+    expect(vistaInicial(todas)).toBe("cerrar");
     expect(vistaInicial([porCerrar, camino, cerrado])).toBe("cerrar");
+    expect(vistaInicial([porTerminar, camino, cerrado])).toBe("terminar");
     expect(vistaInicial([camino, cerrado])).toBe("camino");
     expect(vistaInicial([cerrado])).toBe("cerrados");
-    expect(vistaInicial([])).toBe("terminar");
+    expect(vistaInicial([])).toBe("cerrar");
   });
   it("«Sigue aquí» es el más nuevo que alguien ya empezó; después uno por terminar; después uno vacío", () => {
     const viejo = { ...porContar, clave: "viejo", instante: "2026-11-10T15:00:00Z" };
@@ -226,6 +229,15 @@ describe("cómo va, en una línea", () => {
     expect(textoAvance(fila({ contadas: 0 }))).toBe("Nadie contó nada");
     expect(textoAvance(fila({ estado: "en_camino", unidades: 40 }))).toBe("Compras anotó 40 prendas");
     expect(textoAvance(fila({ estado: "terminado", enStock: 1 }))).toBe("1 prenda en el stock");
+  });
+  it("las dañadas entraron, pero aparte: no se dicen «en el stock»", () => {
+    expect(textoAvance(fila({ contadas: 60, enStock: 60, danadas: 3 }))).toBe("57 prendas en el stock y 3 dañadas aparte");
+    expect(textoVaEnElStock(fila({ contadas: 51, enStock: 39, danadas: 1, faltan: 12 }))).toBe("38 de 51 en el stock y 1 dañada aparte");
+    expect(textoVaEnElStock(fila({ contadas: 51, enStock: 39, faltan: 12 }))).toBe("39 de 51 en el stock");
+    expect(textoEnElStock([fila({ enStock: 60, danadas: 3 }), fila({ enStock: 1 })])).toBe("58 prendas en el stock y 3 dañadas aparte");
+    expect(textoEnElStock([fila({ enStock: 1 })])).toBe("1 prenda en el stock");
+    // Un dato raro de la base (más dañadas que lo que entró) nunca da una cuenta negativa.
+    expect(textoEnElStock([fila({ enStock: 2, danadas: 9 })])).toBe("0 prendas en el stock y 2 dañadas aparte");
   });
   it("lo que falta terminar se dice como se habla, sin puntos entre medio", () => {
     expect(textoAvance(fila({ estado: "por_terminar", unidades: null, queFalta: ["79 por separar"] }))).toBe("79 por separar");

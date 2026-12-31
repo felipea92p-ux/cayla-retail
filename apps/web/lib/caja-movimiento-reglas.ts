@@ -73,3 +73,21 @@ export function filaDeMovimiento(m: MovimientoManual): FilaDeMovimiento {
   const nota = (m.nota ?? "").trim();
   return { titulo: m.motivo, detalle: nota || null, esGasto: false };
 }
+
+/** El motivo que la base ofrece cuando ninguno calza; pide su nota (`referenciaObligatoria`, caja-panel-reglas.ts). */
+const MOTIVO_SIN_NOMBRE = "Otro";
+
+/**
+ * La misma fila, en «Movimientos del turno» (ADR-0785): un gasto se llama solo por lo que se compró («Taxi para la mercadería») y que es un
+ * gasto lo dice su detalle, con la categoría entre paréntesis («Gasto (Movilidad)», ADR-0716, caso 5). Una entrada o una salida sin nota
+ * dice qué fue, para que la segunda línea no quede con la hora sola; y una con motivo «Otro» se llama como lo escribió quien la registró.
+ */
+export function filaDelTurno(m: MovimientoManual & { tipo: "ingreso" | "egreso" }): FilaDeMovimiento {
+  const gasto = gastoDeLaNota(m.nota);
+  if (gasto) return { titulo: gasto.descripcion, detalle: gasto.categoria ? `Gasto (${gasto.categoria})` : "Gasto", esGasto: true };
+  const fila = filaDeMovimiento(m);
+  const clase = m.tipo === "ingreso" ? "Entrada" : "Salida";
+  // «Otro» no dice nada: si la persona escribió qué fue, ese es su nombre.
+  if (fila.titulo === MOTIVO_SIN_NOMBRE && fila.detalle) return { ...fila, titulo: fila.detalle, detalle: clase };
+  return { ...fila, detalle: fila.detalle ?? clase };
+}

@@ -56,6 +56,8 @@ export function precioSinElDeHoy(e: Pick<PrecioEditado, "actual" | "actualSede" 
   return !!e && !e.igual && e.valor.trim() !== "" && hoyDelPrecio({ actual: e.actual, actualSede: e.actualSede, alcance }) === undefined;
 }
 export const TEXTO_ESPERA_EL_PRECIO = "Todavía se está leyendo el precio de hoy. Espera un momento y vuelve a tocar.";
+/** Un reintento de algo que ya había entrado: quedó el precio de aquella vez, no el que se escribió después. */
+export const TEXTO_PRECIO_DE_ANTES = "Esta prenda ya había entrado con el precio que escribiste antes. Si quieres otro, cámbialo en el catálogo.";
 
 /**
  * Con qué precio se mide el margen de lo que entra: el escrito y, si no, el de hoy. Con «Queda igual» y tallas a precios distintos, el MÁS BAJO: si

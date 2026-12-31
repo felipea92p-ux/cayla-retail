@@ -210,6 +210,10 @@ export function porCategoria<T extends FilaEnElStock>(filas: readonly T[], categ
 /** La llave de lo que ya entró de una prenda: su categoría y su nombre, como la junta `yaEnStockDelEnvio`. */
 export const claveEnElStock = (y: Pick<YaEnStock, "prenda" | "categoria">): string => `${llano(y.categoria ?? "")}|${llano(y.prenda)}`;
 
+/** La categoría de lo que se está mirando: se abre sola al empezar a mirarlo, y después se puede cerrar como cualquier otra. */
+export const categoriaDeLoQueSeMira = <T extends FilaEnElStock>(grupos: readonly GrupoEnElStock<T>[], viendo: string | null): string | null =>
+  viendo ? (grupos.find((g) => g.filas.some((y) => claveEnElStock(y) === viendo))?.nombre ?? null) : null;
+
 /** Cuántas filas se dibujan de una vez en cada parte. Si solo quedan una o dos más, salen todas: el botón ocuparía lo mismo que ellas. */
 export const TOPE_DE_FILAS = 20;
 export const cuantasFilas = (total: number, abierto: boolean): number => (abierto || total <= TOPE_DE_FILAS + 2 ? total : TOPE_DE_FILAS);

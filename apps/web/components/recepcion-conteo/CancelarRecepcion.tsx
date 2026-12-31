@@ -11,7 +11,7 @@ import { CampoGuiado, PieGuia } from "@/components/guia-de-foco/CampoGuiado";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { type DetalleEnvio } from "@/lib/recepcion-envio-reglas";
-import { TOPES_CONTEO, mensajeAlGuardar } from "@/lib/recepcion-conteo-reglas";
+import { HINT_ENVIO_CONTEO_CAMBIADO, TOPES_CONTEO, mensajeAlGuardar } from "@/lib/recepcion-conteo-reglas";
 import { cancelarRecepcion } from "@/lib/recepcion-conteo-acciones";
 
 // Anular un envío, «cancelar la recepción» en la base (ADR-0605, Felipe 2026-11-03; en pantalla es una sola palabra desde ADR-0781): un envío que llegó SIN AVISO y se abrió por error, o llegó a otra sede. Queda anulado con quién, cuándo y por qué;
@@ -24,6 +24,7 @@ export function CancelarRecepcion({
   detalle,
   contadas,
   responsable,
+  onCambio,
   onCancelado,
   onCerrar,
 }: {
@@ -31,6 +32,8 @@ export function CancelarRecepcion({
   /** Lo que ya se contó en el envío (para decirlo: «se descartan 3 prendas»). */
   contadas: number;
   responsable: ControlResponsable;
+  /** La base no anuló porque lo contado ya es otro: quien abrió la hoja vuelve a leerlo, y la hoja dice el número nuevo. */
+  onCambio: () => void;
   onCancelado: () => void;
   onCerrar: () => void;
 }) {
@@ -47,11 +50,13 @@ export function CancelarRecepcion({
     if (!listo) return;
     setGuardando(true);
     setError(null);
-    const { error: e } = await cancelarRecepcion({ p_despacho_id: detalle.id, p_version: detalle.version, p_motivo: motivo.trim() }, responsable.firma());
+    // Con lo que esta hoja dijo que se descartaba: si alguien contó después, la base no anula y aquí se vuelve a leer.
+    const { error: e } = await cancelarRecepcion({ p_despacho_id: detalle.id, p_version: detalle.version, p_motivo: motivo.trim() }, responsable.firma(), contadas);
     responsable.despues(e);
     setGuardando(false);
     if (e) {
       setError(mensajeAlGuardar(e, "anular el envío"));
+      if (e.hint === HINT_ENVIO_CONTEO_CAMBIADO) onCambio();
       return;
     }
     avisar.exito(`${detalle.numero} quedó anulado`, { detalle: "Con tu nombre y el motivo." });

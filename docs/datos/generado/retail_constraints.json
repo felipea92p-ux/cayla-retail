@@ -9005,6 +9005,21 @@
   "tabla": "retail.movimientos"
  },
  {
+  "conname": "movimientos_automaticos_movimiento_id_fkey",
+  "definicion": "FOREIGN KEY (movimiento_id) REFERENCES retail.movimientos(id) ON DELETE CASCADE",
+  "tabla": "retail.movimientos_automaticos"
+ },
+ {
+  "conname": "movimientos_automaticos_pkey",
+  "definicion": "PRIMARY KEY (movimiento_id)",
+  "tabla": "retail.movimientos_automaticos"
+ },
+ {
+  "conname": "movimientos_automaticos_proceso_check",
+  "definicion": "CHECK ((proceso = ANY (ARRAY['apartado_vencido'::text, 'pedido_web_sin_pagar'::text])))",
+  "tabla": "retail.movimientos_automaticos"
+ },
+ {
   "conname": "movimientos_dinero_anulacion",
   "definicion": "CHECK ((((estado = 'vigente'::text) AND (motivo_anulacion IS NULL) AND (anulado_por IS NULL) AND (anulado_en IS NULL)) OR ((estado = 'anulado'::text) AND (motivo_anulacion IS NOT NULL) AND (TRIM(BOTH FROM motivo_anulacion) <> ''::text) AND (anulado_en IS NOT NULL))))",
   "tabla": "retail.movimientos_dinero"

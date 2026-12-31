@@ -75,31 +75,35 @@ const COLOR_METODO: Record<string, string> = {
 export function TarjetaCajon({ esperado, piezas, indice }: { esperado: number | null; piezas: PiezaCajon[]; indice: number }) {
   const [enteros, centimos] = esperado === null ? [null, null] : soles(esperado).split(".");
   return (
-    <div data-guia="caja.cajon" className="card-cayla anim-sube relative flex flex-col border-l-[3px] p-5" style={{ "--i": indice, borderLeftColor: "var(--color-metodo-efectivo)" } as CSSProperties}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="label-cayla text-xs" style={{ color: "var(--color-metodo-efectivo-tinta)" }}>
-          Efectivo en el cajón ahora
-        </p>
-        <Lock size={16} aria-hidden className="text-tinta/50" />
-      </div>
+    <section data-guia="caja.cajon" aria-label="Efectivo en el cajón" className="cmp-cajon card-cayla anim-sube p-5 max-sm:p-4" style={{ "--i": indice } as CSSProperties}>
+      <p className="flex items-center gap-2 text-sm font-semibold text-tinta">
+        <i aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: "var(--color-metodo-efectivo)" }} />
+        Efectivo en el cajón ahora
+      </p>
       {esperado === null ? (
-        <p className="mt-3 text-sm text-taupe">El total lo ve quien cierra la caja. Estas son sus piezas:</p>
+        <p className="mt-2 text-sm text-secundario">El total lo ve quien cierra la caja. Estas son sus piezas:</p>
       ) : (
-        <p className="font-display mt-2.5 text-[44px] leading-none text-tinta tabular-nums lining-nums">
+        <p className="font-display mt-1.5 text-[44px] font-medium leading-[1.1] text-tinta tabular-nums lining-nums">
           {enteros}
-          <span className="text-[26px]">.{centimos}</span>
+          <span className="text-[28px]">.{centimos}</span>
         </p>
       )}
-      <p className="texto-detalle mt-3.5 flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+      {/* Una cuenta que se lee de arriba abajo: una línea por pieza, con su signo y los montos alineados (ADR-0785). */}
+      <dl className="mt-3 divide-y divide-sand border-y border-sand">
         {piezas.map((p, i) => (
-          <span key={p.etiqueta} className="whitespace-nowrap">
-            {i > 0 && <span className="mr-2 text-tinta/40 dark:text-tinta/55">{p.signo}</span>}
-            {p.etiqueta} <b className="font-semibold text-tinta">{soles(p.monto)}</b>
-          </span>
+          <div key={p.etiqueta} className="flex items-baseline justify-between gap-4 py-[7px] text-sm">
+            <dt className="flex min-w-0 text-secundario">
+              <span aria-hidden className="w-5 shrink-0 text-tenue">
+                {i > 0 ? p.signo : <>&nbsp;</>}
+              </span>
+              {p.etiqueta}
+            </dt>
+            <dd className="whitespace-nowrap font-semibold tabular-nums text-tinta">{soles(p.monto)}</dd>
+          </div>
         ))}
-      </p>
-      <p className="texto-detalle mt-auto hidden pt-3 sm:block">Tarjeta, Yape y transferencias no van al cajón.</p>
-    </div>
+      </dl>
+      <p className="mt-3 text-detalle text-secundario">Tarjeta, Yape y transferencias no van al cajón.</p>
+    </section>
   );
 }
 
@@ -432,7 +436,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
             {a.lista.slice(0, 4).map((x) => (
               <div key={x.id} className={filaLista}>
                 <span className="min-w-0">
-                  <span className="block truncate">{x.clienta}</span>
+                  <span className="block break-words">{x.clienta}</span>
                   <span className="block text-xs text-tinta/50">
                     {x.prendas} · saldo {soles(x.saldo)}
                   </span>
@@ -469,7 +473,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
             {g.lista.map((x) => (
               <div key={x.id} className={filaLista}>
                 <span className="min-w-0">
-                  <span className="block truncate">{x.descripcion}</span>
+                  <span className="block break-words">{x.descripcion}</span>
                   <span className="block text-xs text-tinta/50">
                     {x.hora}
                     {x.medio && ` · con ${TEXTO_MEDIO[x.medio]}`} · {x.conComprobante ? "con comprobante" : "sin comprobante"}
@@ -502,7 +506,7 @@ function PanelElegido({ tarjeta, contexto }: { tarjeta: TarjetaCaja; contexto: C
           {p.lista.slice(0, 4).map((x) => (
             <div key={x.id} className={filaLista}>
               <span className="min-w-0">
-                <span className="block truncate">{x.texto}</span>
+                <span className="block break-words">{x.texto}</span>
                 <span className="block text-xs text-tinta/50">{x.hora}</span>
               </span>
               {x.efectivo === 0 ? (
@@ -566,7 +570,7 @@ export function CierresAnteriores({ cierres, esLider, indice, onModo }: { cierre
   const recientes = cierres.slice(0, 14);
 
   return (
-    <div className="card-cayla anim-sube flex flex-col p-5" style={{ "--i": indice } as CSSProperties}>
+    <div className="card-cayla anim-sube @container flex flex-col p-5" style={{ "--i": indice } as CSSProperties}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2.5">
         <div>
           <TituloSeccion nivel={3}>Cierres anteriores</TituloSeccion>
@@ -583,8 +587,8 @@ export function CierresAnteriores({ cierres, esLider, indice, onModo }: { cierre
             clave: m.clave,
             etiqueta: (
               <>
-                <span className="sm:hidden">{m.corta}</span>
-                <span className="hidden sm:inline">{m.etiqueta}</span>
+                <span className="@[540px]:hidden">{m.corta}</span>
+                <span className="hidden @[540px]:inline">{m.etiqueta}</span>
                 {m.clave === predeterminado && <span aria-label="(predeterminada)" className="-ml-0.5 inline-block h-[5px] w-[5px] rounded-full bg-rojo align-middle" />}
               </>
             ),

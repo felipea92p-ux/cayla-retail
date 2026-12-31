@@ -49,6 +49,7 @@ import { fechaDiaMes } from "@/lib/tabla-viva-reglas";
 import { useResponsable } from "@/lib/useResponsable";
 import { HojaDetalle } from "./DetalleEnvioPorRecibir";
 import { CerrarJuntos } from "./CerrarJuntos";
+import { seCierraJunto } from "@/lib/cerrar-juntos-reglas";
 import { FotosDeLaFila } from "./FotosDeEnvio";
 import { PlacasDeRecibir } from "./PlacasDeRecibir";
 import { HojaRecibirSinGuia } from "./RecibirSinGuia";
@@ -118,6 +119,8 @@ export function EnviosDeLaSede({
   const [abierta, setAbierta] = useState<FilaDeEnvio | null>(null);
   const [anulando, setAnulando] = useState<FilaDeEnvio | null>(null);
   const [cerrandoJuntos, setCerrandoJuntos] = useState(false);
+  // «Cerrar» de una fila: la misma hoja de «Cerrar juntos», con ese solo envío (se relee y se firma igual).
+  const [cerrandoUno, setCerrandoUno] = useState<FilaDeEnvio | null>(null);
 
   const [filtros, setFiltros] = useState<string[]>([]);
 
@@ -198,7 +201,7 @@ export function EnviosDeLaSede({
         {visibles.length > 0 ? (
           <ul>
             {visibles.slice(0, quedan > 0 ? cuantas : undefined).map((f, i) => (
-              <Fila key={f.clave} f={f} hoy={hoy} primera={i === 0} onAbrir={() => abrir(f)} onAnular={() => setAnulando(f)} />
+              <Fila key={f.clave} f={f} hoy={hoy} primera={i === 0} onAbrir={() => abrir(f)} onAnular={() => setAnulando(f)} onCerrar={() => setCerrandoUno(f)} />
             ))}
           </ul>
         ) : faltaLeer ? null : q || filtros.length > 0 ? (
@@ -222,6 +225,7 @@ export function EnviosDeLaSede({
       </section>
 
       {cerrandoJuntos && <CerrarVarios completos={enviosPorCerrar(todas)} hoy={hoy} onCerrados={() => router.refresh()} onClose={() => setCerrandoJuntos(false)} />}
+      {cerrandoUno && <CerrarVarios completos={[cerrandoUno]} hoy={hoy} onCerrados={() => router.refresh()} onClose={() => setCerrandoUno(null)} />}
       {anulando && (
         <AnularVacio
           envio={anulando}
@@ -240,7 +244,7 @@ export function EnviosDeLaSede({
 }
 
 /** Lo que se hace con un envío, en una palabra; quien hizo la orden no la recibe (decisión 17). */
-function Accion({ f, hoy, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; onAbrir: () => void; onAnular: () => void }) {
+function Accion({ f, hoy, onAbrir, onAnular, onCerrar }: { f: FilaDeEnvio; hoy: string; onAbrir: () => void; onAnular: () => void; onCerrar: () => void }) {
   const cual = f.numero ?? "el envío";
   if (f.estado === "terminado")
     return (
@@ -255,8 +259,27 @@ function Accion({ f, hoy, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; on
         Anular
       </Boton>
     );
+  // Completo: se puede cerrar aquí mismo o seguir sumándole prendas (Felipe 2026-12-30: casi todo se recibe sin aviso y el envío sigue
+  // creciendo). El que pide decidir algo (la guía, un proveedor) también trae los dos, pero su «Cerrar» entra al envío: se decide adentro.
+  if (f.href && vistaDe(f) === "cerrar")
+    return (
+      <>
+        <BotonEnlace href={f.href} peso="discreto" aria-label={`Seguir ${cual}`}>
+          Seguir
+        </BotonEnlace>
+        {seCierraJunto(f) ? (
+          <Boton type="button" peso="fantasma" onClick={onCerrar} aria-label={`Cerrar ${cual}`}>
+            {"Cerrar" /* unificar-fijo: cierra el envío (lo da por recibido), no una hoja */}
+          </Boton>
+        ) : (
+          <BotonEnlace href={f.href} peso="fantasma" aria-label={`Cerrar ${cual}: falta decidir algo adentro`}>
+            {"Cerrar" /* unificar-fijo: cierra el envío (lo da por recibido), no una hoja */}
+          </BotonEnlace>
+        )}
+      </>
+    );
   if (f.href) {
-    const verbo = f.estado === "por_terminar" ? "Terminar" : vistaDe(f) === "cerrar" ? "Cerrar" : "Seguir";
+    const verbo = f.estado === "por_terminar" ? "Terminar" : "Seguir";
     return (
       <BotonEnlace href={f.href} peso="fantasma" aria-label={`${verbo} ${cual}`}>
         {verbo}
@@ -272,7 +295,7 @@ function Accion({ f, hoy, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; on
 }
 
 /** Un envío: las fotos y las marcas primero, como se reconoce la caja (ADR-0644); su código; desde cuándo; cuánto falta, y qué hacer. */
-function Fila({ f, hoy, primera, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: string; primera: boolean; onAbrir: () => void; onAnular: () => void }) {
+function Fila({ f, hoy, primera, onAbrir, onAnular, onCerrar }: { f: FilaDeEnvio; hoy: string; primera: boolean; onAbrir: () => void; onAnular: () => void; onCerrar: () => void }) {
   const codigo = f.numero ?? f.sinNumero ?? "Envío";
   // Casi siempre llega de muchos proveedores (Felipe 2026-11-17): sus nombres están en lo que la fila abre, en el globo y en el buscador.
   const nombre = marcasDichas(f.marcas) ?? marcasDichas(f.proveedores) ?? (sinNadaContado(f) ? "Sin prendas" : codigo);
@@ -300,7 +323,7 @@ function Fila({ f, hoy, primera, onAbrir, onAnular }: { f: FilaDeEnvio; hoy: str
         <span>{textoAvance(f)}</span>
       </span>
       <span className="rp-accion">
-        <Accion f={f} hoy={hoy} onAbrir={onAbrir} onAnular={onAnular} />
+        <Accion f={f} hoy={hoy} onAbrir={onAbrir} onAnular={onAnular} onCerrar={onCerrar} />
       </span>
     </li>
   );
@@ -317,6 +340,8 @@ function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCer
   // La lista se leyó hace un rato: si alguien empezó a contarlo después, la hoja lo dice («Se descartan N prendas contadas») en vez de
   // prometer que nadie contó nada (auditoría 2026-12-30). Si la lectura falla, queda lo que decía la lista.
   const [contadas, setContadas] = useState(0);
+  // Cuántas veces se leyó: la hoja vuelve a leer cuando la base le dice que lo contado cambió.
+  const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vivo = true;
     void leerConteos(envio.clave).then(({ conteos }) => {
@@ -325,6 +350,15 @@ function AnularVacio({ envio, onCerrar, onAnulado }: { envio: FilaDeEnvio; onCer
     return () => {
       vivo = false;
     };
-  }, [envio.clave]);
-  return <CancelarRecepcion detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }} contadas={contadas} responsable={responsable} onCancelado={onAnulado} onCerrar={onCerrar} />;
+  }, [envio.clave, vuelta]);
+  return (
+    <CancelarRecepcion
+      detalle={{ id: envio.clave, numero: envio.numero ?? "el envío", version: envio.version ?? 0 }}
+      contadas={contadas}
+      responsable={responsable}
+      onCambio={() => setVuelta((v) => v + 1)}
+      onCancelado={onAnulado}
+      onCerrar={onCerrar}
+    />
+  );
 }

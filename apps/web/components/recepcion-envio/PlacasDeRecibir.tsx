@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { seCierraJunto, textoAparte } from "@/lib/cerrar-juntos-reglas";
 import { BarraAvance } from "@/components/ui/BarraAvance";
 import { Boton, BotonEnlace } from "@/components/ui/campos";
-import { enviosPorCerrar, envioQueSigue, parteEnStock, sinNadaContado, textoAvance, titularDeLoQueSigue, type FilaDeEnvio } from "@/lib/envios-de-la-sede-reglas";
+import { enviosPorCerrar, envioQueSigue, parteEnStock, sinNadaContado, textoAvance, textoEnElStock, textoVaEnElStock, titularDeLoQueSigue, type FilaDeEnvio } from "@/lib/envios-de-la-sede-reglas";
 import { diaLima } from "@/lib/fechas-lima";
 import { diaLargo } from "@/lib/ingresos-reglas";
 import { PercheroDeFotos } from "./FotosDeEnvio";
@@ -24,7 +24,7 @@ function SigueAqui({ envio, hoy }: { envio: FilaDeEnvio; hoy: string }) {
   const dia = diaLima(envio.instante);
   const parte = parteEnStock(envio);
   const cuando = dia ? `envío del ${diaLargo(dia, hoy)}` : (envio.numero ?? "");
-  const resumen = envio.estado === "por_terminar" ? textoAvance(envio) : sinNadaContado(envio) ? null : `${n(envio.enStock)} de ${n(envio.enStock + envio.faltan)} en el stock`;
+  const resumen = envio.estado === "por_terminar" ? textoAvance(envio) : sinNadaContado(envio) ? null : textoVaEnElStock(envio);
   const fotos = envio.prendas.slice(0, FOTOS_DE_LO_QUE_SIGUE);
   return (
     <section aria-labelledby="recibir-sigue" data-guia="recibir.sigue" className="rp-placa">
@@ -70,7 +70,7 @@ function PorCerrar({ envios, onCerrar }: { envios: readonly FilaDeEnvio[]; onCer
             {juntos === 0 ? "Ver qué falta" : uno ? "Cerrarlo" : juntos === envios.length ? `Cerrar los ${n(juntos)}` : `Cerrar ${n(juntos)}`}
           </span>
         </Boton>
-        <p className="rp-sub">{textoAparte(envios) ?? `${n(envios.reduce((a, f) => a + f.enStock, 0))} prendas en el stock`}</p>
+        <p className="rp-sub">{textoAparte(envios) ?? textoEnElStock(envios)}</p>
       </div>
     </section>
   );

@@ -4,10 +4,11 @@ import { useRef, useState } from "react";
 import { useGuiaCampos } from "@/components/guia-de-foco/useGuiaCampos";
 import type { ControlResponsable } from "@/lib/useResponsable";
 import { costoDeAntes } from "@/lib/costo-de-antes-reglas";
-import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioSinElDeHoy, precioYaEscritoAqui, TEXTO_ESPERA_EL_PRECIO } from "@/lib/costo-y-precio-al-recibir";
+import { avisar } from "@/components/ui/Avisos";
+import { camposDeLoQueEntra, faltaDelCosto, faltaDelPrecio, precioSinElDeHoy, precioYaEscritoAqui, TEXTO_ESPERA_EL_PRECIO, TEXTO_PRECIO_DE_ANTES } from "@/lib/costo-y-precio-al-recibir";
 import { hayQueElegirDueno } from "@/lib/dueno-reglas";
 import { esRespuestaIncierta } from "@/lib/error-escritura";
-import { cambiarPreciosEnRecepcion, llevarAlStock } from "@/lib/recepcion-conteo-acciones";
+import { llevarAlStock, llevarAlStockConPrecio } from "@/lib/recepcion-conteo-acciones";
 import { ALCANCE_DE_FABRICA, cambioDePrecioDeVenta, costoComoTexto, costoDePrendaEnLinea, HINT_CONTEO_CAMBIADO, hoyDelPrecio, leerCostoCierre, mensajeAlGuardar, textoConteoCambiado, type LineaParaContar } from "@/lib/recepcion-conteo-reglas";
 import {
   cambiaAlgunPrecio,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/recepcion-distinto-reglas";
 import { leerCostoAtipicoRecepcion, type CostoAtipicoRecepcion } from "@/lib/recepcion-envio-reglas";
 import { listaDicha } from "@/lib/lista-dicha";
-import { argsLlevarAlStock, type ResultadoDeSalida } from "@/lib/recepcion-salida-reglas";
+import { argsLlevarAlStock, esRechazoDelPrecio, firmaDePrecios, type ResultadoDeSalida } from "@/lib/recepcion-salida-reglas";
 import { dudaDeCosto } from "@/lib/referencia-de-costo";
 import { useEmpresasDeSede } from "@/lib/useEmpresasDeSede";
 import type { usePreciosDeVenta } from "./usePreciosDeVenta";
@@ -42,7 +43,8 @@ import { useUltimaCompra } from "./useUltimaCompra";
 export type VarianteQueSale = { varianteId: string; cantidad: number; danadas: number; solucion: string | null; talla: string | null; color: string | null };
 
 /** La marca de un intento de llevar una tanda, y la versión del conteo con que salió la primera vez. */
-export type IntentoDeLlevar = { token: string; version: number };
+/** `precios`: con qué precio nuevo viajó (`firmaDePrecios`), si viajó con alguno. */
+export type IntentoDeLlevar = { token: string; version: number; precios?: string };
 const HINT_SALIDA_OTROS_DATOS = "salida_otros_datos";
 /** El campo de la guía que dice «primero las tallas»: no tiene caja propia, el tablero ya está a la vista. */
 const ID_FALTAN_TALLAS = "salida-tallas";
@@ -199,22 +201,15 @@ export function useLlevarAlStock({
       setGuardando(false);
       setError(texto);
     };
-    // Primero el precio, mientras la prenda sigue separada en este envío (después la base ya no lo acepta desde aquí).
+    // El precio nuevo viaja con la primera tanda, en la misma transacción (`llevar_al_stock_con_precio`): si esa tanda no entra, el precio no
+    // cambia. Antes iba en una llamada aparte, antes del stock, y un fallo del stock lo dejaba cambiado sin decirlo (auditoría 2026-12-30).
     const nuevos = distinto
       ? preciosDistintos(distinto.filas, distinto.valor, variantes)
       : cambioVenta
         ? Object.fromEntries(variantes.filter((v) => v.cantidad > 0).map((v) => [v.varianteId, cambioVenta.despues]))
         : {};
-    if (distinto ? cambiaAlgunPrecio(nuevos, venta?.porVariante ?? null, alcance) : cambioVenta) {
-      const { error: fallaPrecio } = await cambiarPreciosEnRecepcion({ p_despacho_id: despachoId, p_producto_id: productoId, p_precios: nuevos, p_alcance: alcance }, responsable.firma());
-      if (fallaPrecio) {
-        responsable.despues(fallaPrecio);
-        const texto = mensajeAlGuardar(fallaPrecio, "cambiar el precio");
-        precios.rechazar(productoId, texto);
-        return terminar(`No se llevó nada al stock: el precio no se pudo guardar. ${texto}`);
-      }
-      precios.aplicado(productoId, nuevos, alcance);
-    }
+    let precioPorGuardar = distinto ? cambiaAlgunPrecio(nuevos, venta?.porVariante ?? null, alcance) : !!cambioVenta;
+    const firmaDeLosPrecios = firmaDePrecios(nuevos, alcance);
 
     const cambio = costo.trim() !== textoInicial.trim();
     const porLlevar = distinto
@@ -223,26 +218,32 @@ export function useLlevarAlStock({
     let version = Math.max(linea.conteo.version, versionQueDejo.current);
     const hechas: ResultadoDeSalida[] = [];
     for (const [i, t] of porLlevar.entries()) {
-      const intento = mapaDeIntentos().get(claveDeIntento(t.clave)) ?? { token: crypto.randomUUID(), version };
+      const conPrecio = precioPorGuardar;
+      const intento: IntentoDeLlevar = mapaDeIntentos().get(claveDeIntento(t.clave)) ?? { token: crypto.randomUUID(), version, ...(conPrecio ? { precios: firmaDeLosPrecios } : {}) };
       mapaDeIntentos().set(claveDeIntento(t.clave), intento);
       const pagado = t.costo ?? valorQueQueda;
-      const { resultado, error: falla } = await llevarAlStock(
-        argsLlevarAlStock({
-          despachoId,
-          despachoItemId: linea.linea?.id ?? null,
-          extraPosicion: linea.conteo.extraPosicion,
-          versionConteo: version,
-          productoId,
-          variantes: t.variantes,
-          costo: t.costo,
-          // El «Sí, pagué» confirma ESTE costo: la base lo compara con el que entra (ADR-0668).
-          confirma: (confirma && (tandaAtipica === null || tandaAtipica === t.clave)) || (pagado !== null && costosConfirmados.includes(pagado)),
-          token: intento.token,
-        }),
-        responsable.firma(),
-        preguntaDueno ? duenoId : null,
-      );
+      const args = argsLlevarAlStock({
+        despachoId,
+        despachoItemId: linea.linea?.id ?? null,
+        extraPosicion: linea.conteo.extraPosicion,
+        versionConteo: version,
+        productoId,
+        variantes: t.variantes,
+        costo: t.costo,
+        // El «Sí, pagué» confirma ESTE costo: la base lo compara con el que entra (ADR-0668).
+        confirma: (confirma && (tandaAtipica === null || tandaAtipica === t.clave)) || (pagado !== null && costosConfirmados.includes(pagado)),
+        token: intento.token,
+      });
+      const { resultado, error: falla } = conPrecio
+        ? await llevarAlStockConPrecio({ ...args, p_precios: nuevos, p_alcance: alcance }, responsable.firma(), preguntaDueno ? duenoId : null)
+        : await llevarAlStock(args, responsable.firma(), preguntaDueno ? duenoId : null);
       if (!falla) {
+        if (conPrecio) {
+          precioPorGuardar = false;
+          // Un reintento de algo que ya había entrado: la base dejó el precio de AQUELLA vez. Si desde entonces se escribió otro, no se da por guardado.
+          if (resultado?.repetido && intento.precios !== firmaDeLosPrecios) avisar.aviso(TEXTO_PRECIO_DE_ANTES);
+          else precios.aplicado(productoId, nuevos, alcance);
+        }
         // La que ya había entrado (un reintento) movió la versión la primera vez, no ahora.
         version = resultado?.repetido ? Math.max(version, intento.version + 1) : version + 1;
         versionQueDejo.current = version;
@@ -251,6 +252,13 @@ export function useLlevarAlStock({
         continue;
       }
       responsable.despues(falla);
+      // Lo rechazó la parte del precio: no entró nada (es una sola transacción) y el motivo sale junto al campo del precio.
+      if (conPrecio && esRechazoDelPrecio(falla)) {
+        mapaDeIntentos().delete(claveDeIntento(t.clave));
+        const texto = mensajeAlGuardar(falla, "cambiar el precio");
+        precios.rechazar(productoId, texto);
+        return terminar(`No se llevó nada al stock: el precio no se pudo guardar. ${texto}`);
+      }
       const quedan = porLlevar.slice(i).flatMap((x) => x.variantes);
       const entraron = hechas.length > 0 ? unirSalidas(hechas) : null;
       const antes = entraron ? `${entraron.unidades === 1 ? "Entró 1" : `Entraron ${entraron.unidades}`} de ${listaDicha(porLlevar.slice(0, i).map((x) => x.nombre))}. ` : "";

@@ -5,6 +5,7 @@ import {
   cartaDeColores,
   combinacionesNuevas,
   cuantasHay,
+  filaDeCrear,
   filtrarGrupos,
   gruposAlEscribir,
   gruposDeColores,
@@ -74,6 +75,16 @@ describe("buscar", () => {
     expect(yaEsta(grupos, " NEGRO ")).toBe(true);
     expect(yaEsta(grupos, "Azafrán")).toBe(false);
     expect(cuantasHay(grupos)).toBe(8);
+  });
+  it("la fila de crear está desde que se abre la lista, y dice lo escrito", () => {
+    expect(filaDeCrear(grupos, "", "Marca nueva")).toEqual({ texto: "Marca nueva", nombre: "" });
+    expect(filaDeCrear(grupos, "   ", "Marca nueva")).toEqual({ texto: "Marca nueva", nombre: "" });
+    expect(filaDeCrear(grupos, "  Azafrán   claro ", "Marca nueva")).toEqual({ texto: "Crear «Azafrán claro»", nombre: "Azafrán claro" });
+    // Lo que ya está se elige, no se crea otra vez.
+    expect(filaDeCrear(grupos, " NEGRO ", "Marca nueva")).toBeNull();
+    // Sin texto propio, la fila sale recién al escribir.
+    expect(filaDeCrear(grupos, "")).toBeNull();
+    expect(filaDeCrear(grupos, "Azafrán")).toEqual({ texto: "Crear «Azafrán»", nombre: "Azafrán" });
   });
 });
 
