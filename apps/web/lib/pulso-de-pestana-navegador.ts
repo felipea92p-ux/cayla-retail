@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import { crearPulso, type OyenteDelPulso, type RespuestaDelPulso } from "@/lib/pulso-de-pestana";
+import { crearPulso, type OyenteDelPulso, type RespuestaDelPulso, type SuscripcionAlPulso } from "@/lib/pulso-de-pestana";
 import type { Latido, Pedido } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
 
@@ -19,7 +19,8 @@ export const relojDelPulso = () => performance.now();
  *
  * La petición es `retail.fn_pulso` (migración 20261223014000). Lleva el prefijo `fn_`, así que no enciende el loader (ADR-0149). Si la
  * base todavía no tiene la función (PGRST202) o esta cuenta no puede llamarla (42501), responde «sin pulso»: cada pieza sondea como
- * antes y se vuelve a intentar a los 5 minutos, después a los 10, y así hasta una vez por hora.
+ * antes y se vuelve a intentar a los 5 minutos, después a los 10, y así hasta una vez por hora. Cualquier otra falla (no respondió a
+ * tiempo, respondió mal) es un pulso que FALLA: mientras dure, cada pieza pregunta por su cuenta cada vez más espaciado (2026-12-30).
  */
 const pulso = crearPulso({
   pedir: async ({ ubicacionId, cajaId, senales }, topeMs): Promise<RespuestaDelPulso> => {
@@ -39,6 +40,8 @@ const pulso = crearPulso({
   haySesion,
   visible: () => document.visibilityState === "visible",
   ahora: relojDelPulso,
+  // El desfase de las esperas cuando el pulso falla: cada pestaña el suyo, para que no vuelvan a preguntar todas en el mismo segundo.
+  azar: Math.random,
   enUnRato: (fn, ms) => {
     const id = window.setTimeout(fn, ms);
     return () => window.clearTimeout(id);
@@ -60,7 +63,10 @@ const pulso = crearPulso({
   },
 });
 
-/** Suscribe una pieza al pulso de la pestaña. Late al llegar; devuelve cómo soltarla y cómo pedir un latido suyo ya. */
-export function suscribirAlPulso(pedido: Pedido, oyente: OyenteDelPulso): { soltar: () => void; latirYa: () => void } {
+/**
+ * Suscribe una pieza al pulso de la pestaña. Late al llegar; devuelve cómo soltarla, cómo pedir un latido suyo ya y cómo decirle al
+ * pulso si SU propia pregunta falló (`anotar`: la que falla espacia sus latidos).
+ */
+export function suscribirAlPulso(pedido: Pedido, oyente: OyenteDelPulso): SuscripcionAlPulso {
   return pulso.suscribir(pedido, oyente);
 }

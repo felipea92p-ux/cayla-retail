@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { crearPulso, MS_SIN_PULSO, MS_SIN_PULSO_MAXIMO, MS_TOPE_DE_UN_LATIDO, MS_TRAS_FALLO, type RespuestaDelPulso } from "./pulso-de-pestana";
-import type { Latido, Pedido, Peticion } from "./pulso-de-pestana-reglas";
+import { crearPulso, MS_ENTRE_PRUEBAS_AL_VOLVER, MS_SIN_PULSO, MS_SIN_PULSO_MAXIMO, MS_TOPE_DE_UN_LATIDO, MS_TRAS_FALLO, type RespuestaDelPulso } from "./pulso-de-pestana";
+import { MS_TOPE_DE_ESPERA, type Latido, type Pedido, type Peticion } from "./pulso-de-pestana-reglas";
 
 /** Un navegador de mentira: el reloj avanza cuando la prueba lo dice y la base responde lo que la prueba quiera. */
 function navegador(inicial: { visible?: boolean; sesion?: boolean } = {}) {
@@ -15,6 +15,8 @@ function navegador(inicial: { visible?: boolean; sesion?: boolean } = {}) {
     /** Cuánto tarda la base en responder el próximo latido, y cuánto llega tarde el próximo temporizador (ms). */
     tardaLaBase: () => 0,
     llegaTarde: () => 0,
+    /** El desfase de las esperas cuando el pulso falla (0 a 1). En su punto medio no adelanta ni atrasa: las horas salen redondas. */
+    azar: () => 0.5,
   };
   const pedidas: Peticion[] = [];
   /** El tope de espera que el motor le dio a cada petición, en el mismo orden que `pedidas`. */
@@ -45,6 +47,7 @@ function navegador(inicial: { visible?: boolean; sesion?: boolean } = {}) {
     haySesion: async () => (estado.sesionColgada ? new Promise<boolean>(() => {}) : estado.sesion),
     visible: () => estado.visible,
     ahora: () => estado.ahora,
+    azar: () => estado.azar(),
     enUnRato: (fn, ms) => {
       const reloj = { fn, en: estado.ahora + ms + (ms > 0 ? estado.llegaTarde() : 0), vivo: true };
       relojes.push(reloj);
@@ -144,8 +147,8 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     expect(n.pedidas.length / 10).toBeLessThan(12.5);
   });
 
-  it("la pieza que después del latido va a buscar algo se entera a la misma hora que cuando preguntaba directo, también con la base lenta", async () => {
-    for (const tarda of [200, 3_700]) {
+  it("la pieza que después del latido va a buscar algo se entera a la misma hora que cuando preguntaba directo", async () => {
+    for (const tarda of [200, 900]) {
       const n = navegador();
       n.estado.tardaLaBase = () => tarda;
       const veces: number[] = [];
@@ -162,6 +165,28 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     n.pulso.suscribir(pedido(["impresiones"], 10_000, { segundoViaje: true }), (_l, en) => void veces.push(en));
     await n.avanzar(40_000);
     expect(veces).toEqual([0, 10_000, 20_000, 30_000, 40_000]);
+  });
+
+  it("con la base LENTA esa pieza ya no late más seguido: una respuesta que tarda no adelanta el latido que sigue (2026-12-30)", async () => {
+    // Antes, con la base respondiendo en 3,7 s, esta pieza latía cada 6,3 s en vez de cada 10 (y la estación de etiquetas, de 5 s, cada
+    // 2,5 s con respuestas de 2,5 s): cuanto más tardaba la base, más se le preguntaba.
+    for (const tarda of [1_000, 2_500, 3_700, 9_000]) {
+      const n = navegador();
+      n.estado.tardaLaBase = () => tarda;
+      const veces: number[] = [];
+      n.pulso.suscribir(pedido(["impresiones"], 10_000, { segundoViaje: true }), (_l, en) => void veces.push(en));
+      await n.avanzar(5 * 60_000);
+      const periodos = [...new Set(veces.slice(1).map((t, i) => t - veces[i]))];
+      expect({ tarda, periodos, peticiones: n.pedidas.length }).toEqual({ tarda, periodos: [10_000], peticiones: 31 });
+    }
+    // La estación de etiquetas (5 s) con respuestas de 2,5 s: 12 latidos por minuto, como siempre; antes, 24.
+    const n = navegador();
+    n.estado.tardaLaBase = () => 2_500;
+    n.pulso.suscribir(pedido(["etiquetas"], 5_000, { segundoViaje: true, oculta: true }), () => {});
+    await n.avanzar(60_000);
+    n.pedidas.length = 0;
+    await n.avanzar(11 * 60_000);
+    expect(n.pedidas.length / 10).toBe(12);
   });
 
   it("una pantalla cualquiera: el marco solo, una petición cada 10 s", async () => {
@@ -247,10 +272,19 @@ describe("un pulso por pestaña (ADR-0758)", () => {
   it("si la petición no termina nunca (ni se deja cortar), el reloj la da por fallida en un compás", async () => {
     const n = navegador();
     n.responderCon(() => "nunca");
-    const recibidos: (Latido | null)[] = [];
-    n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void recibidos.push(l));
+    const recibidos: [Latido | null, number][] = [];
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void recibidos.push([l, n.estado.ahora]));
+    await n.avanzar(4_999);
+    expect(recibidos).toEqual([]);
     await n.avanzar(5_000);
-    expect(recibidos).toEqual([null, null]); // el de los 0 s, cortado a los 5; y el de los 5 s, que ya no le pide al pulso
+    expect(recibidos).toEqual([[null, 5_000]]); // el de los 0 s, cortado a los 5: la pieza pregunta por su cuenta
+    await n.avanzar(15_000);
+    // La siguiente vez ya no le pide al pulso, y no es a los 5 s sino a los 10 (el doble): el pulso está fallando.
+    expect(recibidos).toEqual([
+      [null, 5_000],
+      [null, 15_000],
+    ]);
+    expect(n.pedidas).toHaveLength(1);
   });
 
   it("si la base todavía no tiene el pulso, cada pieza recibe «pregunta como siempre» y no se insiste por un rato", async () => {
@@ -294,57 +328,89 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     expect([...new Set(intentos.map((m) => Math.round(m)))]).toEqual([300, 305]);
   });
 
-  it("si el pulso falla, cada pieza pregunta por su cuenta y el pulso se vuelve a intentar a los 30 s", async () => {
+  it("si el pulso falla, cada pieza pregunta por su cuenta, y al pulso se lo vuelve a probar a los 30 s", async () => {
     const n = navegador();
     let falla = true;
     n.responderCon(() => (falla ? { fallo: true } : { latido: { catalogo: 9 } }));
-    const recibidos: (Latido | null)[] = [];
-    n.pulso.suscribir(pedido(["catalogo"], 10_000), (l) => void recibidos.push(l));
-    await n.avanzar(20_000);
-    expect(recibidos).toEqual([null, null, null]);
+    const recibidos: [Latido | null, number][] = [];
+    n.pulso.suscribir(pedido(["catalogo"], 10_000), (l) => void recibidos.push([l, n.estado.ahora]));
+    await n.avanzar(MS_TRAS_FALLO - 1);
+    // Falló al llegar: pregunta por su cuenta en el acto, y otra vez a los 20 s (el doble de sus 10). Antes: a los 0, a los 10 y a los 20.
+    expect(recibidos).toEqual([
+      [null, 0],
+      [null, 20_000],
+    ]);
     expect(n.pedidas).toHaveLength(1);
     falla = false;
-    await n.avanzar(MS_TRAS_FALLO + 10_000);
-    expect(recibidos.at(-1)).toEqual({ catalogo: 9 });
+    // A los 30 s de la falla se prueba el pulso. Responde: la pieza recibe lo suyo en ESE viaje, sin esperar su turno (era a los 60 s)…
+    await n.avanzar(MS_TRAS_FALLO);
+    expect(recibidos.at(-1)).toEqual([{ catalogo: 9 }, MS_TRAS_FALLO]);
+    expect(n.pedidas).toHaveLength(2);
+    // …y vuelve a su ritmo de siempre: una petición cada 10 s.
+    n.pedidas.length = 0;
+    await n.avanzar(MS_TRAS_FALLO + 30_000);
+    expect(n.pedidas).toHaveLength(3);
+    expect(recibidos.slice(-3).map(([, cuando]) => cuando)).toEqual([40_000, 50_000, 60_000]);
   });
 
-  it("un pulso colgado se corta cuando toca el siguiente latido: nadie espera más que con su sondeo de siempre", async () => {
+  it("un pulso colgado se corta cuando toca el siguiente latido, y desde ahí cada pieza pregunta por su cuenta cada vez más espaciado", async () => {
     const n = navegador();
     n.responderCon(() => "colgada");
     const tickets: [Latido | null, number][] = [];
-    n.pulso.suscribir(pedido(["tickets"], 5_000), (l, en) => void tickets.push([l, en]));
-    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), () => {});
+    const precios: number[] = [];
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void tickets.push([l, n.estado.ahora]));
+    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), () => void precios.push(n.estado.ahora));
     await n.avanzar(4_999);
     expect(tickets).toHaveLength(0); // sigue esperando al pulso…
-    await n.avanzar(10_000);
-    // …hasta los 5 s, que es cuando le tocaba otra vez: ahí se corta y pregunta por su cuenta. Y a los 10 s, de nuevo por su cuenta.
-    expect(tickets).toEqual([
-      [null, 0],
-      [null, 5_000],
-      [null, 10_000],
-    ]);
-    // El tope fue el compás de la pieza más rápida (5 s), no los 10 s de máximo; y al pulso no se le insistió.
-    expect(n.topes).toEqual([5_000]);
-    expect(n.pedidas).toHaveLength(1);
+    await n.avanzar(5 * 60_000);
+    // …hasta los 5 s, que es cuando le tocaba otra vez: ahí se corta y pregunta por su cuenta. Después, a los 10 s de esa, a los 20 de
+    // la siguiente, a los 40, y de ahí cada minuto. Antes: cada 5 s, 60 veces en estos cinco minutos.
+    expect(tickets.map(([, cuando]) => cuando / 1000)).toEqual([5, 15, 35, 75, 135, 195, 255]);
+    expect(tickets.every(([latido]) => latido === null)).toBe(true);
+    // La de 10 s: a los 20 de la primera, a los 40, y cada minuto. Antes, 30 veces.
+    expect(precios.map((cuando) => cuando / 1000)).toEqual([5, 25, 65, 125, 185, 245]);
+    // El tope fue el compás de la pieza más rápida (5 s), no los 10 s de máximo, también para cada prueba del pulso.
+    expect([...new Set(n.topes)]).toEqual([5_000]);
+  });
+
+  it("ninguna pieza pasa más de un minuto sin preguntar por su cuenta, por más que dure la caída", async () => {
+    const n = navegador();
+    n.responderCon(() => "colgada");
+    const veces: Record<string, number[]> = { tickets: [], precios: [], turno: [], estacion: [] };
+    n.pulso.suscribir(pedido(["tickets"], 5_000), () => void veces.tickets.push(n.estado.ahora));
+    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000, { segundoViaje: true }), () => void veces.precios.push(n.estado.ahora));
+    n.pulso.suscribir(pedido(["turno"], 20_000, { segundoViaje: true }), () => void veces.turno.push(n.estado.ahora));
+    n.pulso.suscribir(pedido(["impresiones"], 10_000, { segundoViaje: true, oculta: true }), () => void veces.estacion.push(n.estado.ahora));
+    await n.avanzar(30 * 60_000);
+    for (const [pieza, cuando] of Object.entries(veces)) {
+      const esperas = cuando.slice(1).map((t, i) => t - cuando[i]);
+      expect({ pieza, mayor: Math.max(...esperas) }).toEqual({ pieza, mayor: MS_TOPE_DE_ESPERA });
+      // …y cada espera es mayor o igual que la anterior: nunca vuelve a acelerar mientras el pulso no responda.
+      expect({ pieza, creciente: esperas.every((e, i) => i === 0 || e >= esperas[i - 1]) }).toEqual({ pieza, creciente: true });
+    }
   });
 
   it("un pulso que sigue colgado atrasa a las piezas una sola vez: después se lo vuelve a probar sin que nadie lo espere", async () => {
     const n = navegador();
-    const llego: { pedida: number; llego: number }[] = [];
+    const llego: { pedida: number; llego: number; conPulso: boolean }[] = [];
     const colgadas: number[] = [];
     n.responderCon(() => {
       if (n.estado.ahora < 20_000 || n.estado.ahora >= 180_000) return { latido: {} };
       colgadas.push(n.estado.ahora / 1000);
       return "colgada";
     });
-    n.pulso.suscribir(pedido(["tickets"], 5_000), (_l, en) => void llego.push({ pedida: en, llego: n.estado.ahora }));
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (l, en) => void llego.push({ pedida: en, llego: n.estado.ahora, conPulso: l !== null }));
     await n.avanzar(300_000);
-    // Casi tres minutos colgado: el latido de los 20 s es el único que hizo esperar (un compás). Los otros sesenta llegaron en el acto.
-    expect(llego.filter((x) => x.llego > x.pedida)).toEqual([{ pedida: 20_000, llego: 25_000 }]);
-    expect(llego).toHaveLength(61);
-    // Mientras tanto se lo probó a los 30 s de cada intento, no en cada latido…
-    expect(colgadas).toEqual([20, 55, 90, 125, 160]);
-    // …y al volver a responder se le hizo caso otra vez: una petición por latido.
+    // Casi tres minutos colgado: el latido de los 20 s es el único que hizo esperar (un compás). Los demás llegaron en el acto.
+    expect(llego.filter((x) => x.llego > x.pedida)).toEqual([{ pedida: 20_000, llego: 25_000, conPulso: false }]);
+    // Mientras estuvo colgado la pieza preguntó por su cuenta CINCO veces (a los 25, 35, 55, 95 y 155 s); antes, cada 5 s: más de treinta…
+    expect(llego.filter((x) => !x.conPulso).map((x) => x.llego / 1000)).toEqual([25, 35, 55, 95, 155]);
+    // …y al pulso se lo probó a los 30 s de la primera falla y al minuto de la segunda (antes, cada 30 s: cinco veces).
+    expect(colgadas).toEqual([20, 55, 120]);
+    // La prueba de los 185 s respondió: la pieza recibió lo suyo en ese viaje (no esperó su turno, que era a los 215) y volvió a sus 5 s.
+    expect(llego.filter((x) => x.conPulso && x.llego >= 180_000).map((x) => x.llego / 1000).slice(0, 4)).toEqual([185, 190, 195, 200]);
+    expect(llego).toHaveLength(4 + 5 + 24);
+    // …una petición por latido.
     n.pedidas.length = 0;
     await n.avanzar(320_000);
     expect(n.pedidas).toHaveLength(4);
@@ -364,8 +430,11 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     await n.avanzar(45_000);
     expect(n.pedidas).toHaveLength(2);
     colgado = false;
-    await n.avanzar(90_000);
-    expect(n.pedidas.length).toBeGreaterThan(2);
+    // La segunda prueba falló a los 50 s: la tercera sale un minuto después (antes, a los 30 s).
+    await n.avanzar(109_999);
+    expect(n.pedidas).toHaveLength(2);
+    await n.avanzar(110_000);
+    expect(n.pedidas).toHaveLength(3);
   });
 
   it("con piezas lentas, un latido espera como mucho 10 s", async () => {
@@ -382,8 +451,9 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     });
     const recibidos: (Latido | null)[] = [];
     n.pulso.suscribir(pedido(["catalogo"], 10_000), (l) => void recibidos.push(l));
-    await n.avanzar(10_000);
+    await n.avanzar(20_000);
     expect(recibidos).toEqual([null, null]);
+    expect(n.errores).toHaveLength(0);
   });
 
   it("pedir un latido ya (lo que una pieza necesita confirmar) no espera al compás", async () => {
@@ -422,6 +492,478 @@ describe("un pulso por pestaña (ADR-0758)", () => {
     expect(buenas).toBe(1);
     // …y su error no se pierde: sale por fuera del latido, donde lo recoge el aviso de errores del navegador.
     expect(n.errores).toHaveLength(1);
+  });
+});
+
+/**
+ * NO INSISTIR (2026-12-30). El día que la base de producción dejó de responder, el pulso se cortaba por tiempo, quedaba en duda, y cada
+ * pieza volvía a su sondeo suelto al ritmo de siempre: unas 51 peticiones por minuto por pestaña de Vender en vez de 19, sin tiempo de
+ * espera, contra una base que ya no daba abasto. ADR-0758 había descartado justo eso («volver a los sondeos sueltos cuando la base está
+ * lenta»). Ahora, con el pulso fallando, cada pieza pregunta por su cuenta cada vez más espaciado, y vuelve a su ritmo en cuanto el
+ * pulso responde.
+ */
+describe("con el pulso fallando, nadie insiste", () => {
+  /** Cuántas peticiones hace cada pieza cuando pregunta por su cuenta (leído del código de cada una). En Vender con la caja abierta el
+   *  marco se aparta (`hayPreciosPropios`): no pregunta nada. */
+  const PETICIONES_POR_SU_CUENTA = { marco: 0, precios: 5, tickets: 1, turno: 1 } as const;
+  type Pieza = keyof typeof PETICIONES_POR_SU_CUENTA;
+
+  /** Una pestaña de Vender con la caja abierta: las cuatro piezas suscritas al pulso (el stock pregunta aparte, `sondeo-suelto.ts`). */
+  function vender(n: ReturnType<typeof navegador>) {
+    const porSuCuenta: { pieza: Pieza; cuando: number }[] = [];
+    const conPulso: { pieza: Pieza; cuando: number }[] = [];
+    const pieza = (nombre: Pieza, p: Pedido) =>
+      n.pulso.suscribir(p, (latido) => void (latido === null ? porSuCuenta : conPulso).push({ pieza: nombre, cuando: n.estado.ahora }));
+    pieza("marco", pedido(["catalogo", "campanas"], 10_000));
+    pieza("precios", pedido(["catalogo", "campanas"], 10_000, { segundoViaje: true }));
+    pieza("tickets", pedido(["tickets"], 5_000));
+    pieza("turno", pedido(["turno"], 20_000, { segundoViaje: true }));
+    /** Las peticiones a la base entre dos momentos: las del pulso (latidos y pruebas) y las de cada pieza por su cuenta. */
+    const peticiones = (desde: number, hasta: number, delPulso: number) =>
+      delPulso + porSuCuenta.filter((x) => x.cuando >= desde && x.cuando < hasta).reduce((suma, x) => suma + PETICIONES_POR_SU_CUENTA[x.pieza], 0);
+    return { porSuCuenta, conPulso, peticiones, veces: (nombre: Pieza) => porSuCuenta.filter((x) => x.pieza === nombre).map((x) => x.cuando / 1000) };
+  }
+
+  it("LA CUENTA de una pestaña de Vender: sana, 12 peticiones del pulso por minuto; con el pulso caído, 17 el primer minuto y 8 después (antes, 47)", async () => {
+    const n = navegador();
+    /** Cuándo salió cada petición del pulso (un latido o una prueba). */
+    const delPulso: number[] = [];
+    n.responderCon(() => {
+      delPulso.push(n.estado.ahora);
+      return n.estado.ahora < 60_000 ? { latido: {} } : "colgada";
+    });
+    const v = vender(n);
+    const pulsoEntre = (desde: number, hasta: number) => delPulso.filter((t) => t >= desde && t < hasta).length;
+
+    // SANA (el primer minuto): un latido cada 5 s y ninguna pieza pregunta por su cuenta. Igual que antes de este cambio.
+    await n.avanzar(59_999);
+    expect(pulsoEntre(0, 60_000)).toBe(12);
+    expect(v.porSuCuenta).toEqual([]);
+
+    // La base deja de responder a los 60 s. El latido de los 60 se corta a los 65 (un compás) y cada pieza pregunta por su cuenta…
+    await n.avanzar(5 * 60_000);
+    expect(v.veces("tickets")).toEqual([65, 75, 95, 135, 195, 255]); // antes: cada 5 s
+    expect(v.veces("precios")).toEqual([65, 85, 125, 185, 245]); // antes: cada 10 s, cinco peticiones cada vez
+    expect(v.veces("marco")).toEqual([65, 85, 125, 185, 245]);
+    expect(v.veces("turno")).toEqual([65, 105, 165, 225, 285]); // antes: cada 20 s
+    expect(v.conPulso.filter((x) => x.cuando >= 60_000)).toEqual([]);
+    // …y al pulso se lo prueba a los 30 s de la primera falla y después cada minuto.
+    expect(delPulso.filter((t) => t >= 60_000).map((t) => t / 1000)).toEqual([60, 95, 160, 225, 290]);
+
+    // Peticiones por minuto de la pestaña, sin contar el stock (que va aparte):
+    const porMinuto = [1, 2, 3, 4].map((minuto) => v.peticiones(minuto * 60_000, (minuto + 1) * 60_000, pulsoEntre(minuto * 60_000, (minuto + 1) * 60_000)));
+    expect(porMinuto).toEqual([17, 8, 8, 8]);
+    // CONTROL — la cuenta de antes, con cada pieza a su ritmo de siempre y el pulso probado cada 30 s: 12 + 30 + 3 + 2.
+    const comoAntes = (60_000 / 5_000) * PETICIONES_POR_SU_CUENTA.tickets + (60_000 / 10_000) * PETICIONES_POR_SU_CUENTA.precios + (60_000 / 20_000) * PETICIONES_POR_SU_CUENTA.turno + 60_000 / MS_TRAS_FALLO;
+    expect(comoAntes).toBe(47);
+  });
+
+  it("en cuanto el pulso responde, todas las piezas vuelven a su ritmo en UN viaje, aunque su turno estuviera lejos", async () => {
+    const n = navegador();
+    let colgada = false;
+    n.responderCon((p) => (colgada ? "colgada" : { latido: Object.fromEntries(p.senales.map((s) => [s, 1])) }));
+    const v = vender(n);
+    await n.avanzar(59_999);
+    colgada = true;
+    await n.avanzar(159_999); // falló a los 60 s; se lo probó a los 95 s; a todas les toca recién entre los 165 y los 195 s
+    colgada = false;
+    n.pedidas.length = 0;
+    v.conPulso.length = 0;
+    await n.avanzar(160_000); // la prueba de los 160 s responde
+    expect(n.pedidas.map((p) => p.senales)).toEqual([["catalogo", "campanas", "tickets", "turno"]]);
+    expect(v.conPulso.map((x) => [x.pieza, x.cuando / 1000])).toEqual([
+      ["marco", 160],
+      ["precios", 160],
+      ["tickets", 160],
+      ["turno", 160],
+    ]);
+    // Desde ahí, el ritmo de siempre: un latido cada 5 s y nadie pregunta por su cuenta.
+    n.pedidas.length = 0;
+    v.porSuCuenta.length = 0;
+    await n.avanzar(160_000 + 60_000);
+    expect(n.pedidas).toHaveLength(12);
+    expect(v.porSuCuenta).toEqual([]);
+  });
+
+  it("las estaciones de impresión siguen latiendo con la pestaña oculta: no se pausan, solo se espacian mientras el pulso falla", async () => {
+    const n = navegador();
+    let colgada = false;
+    n.responderCon((p) => (colgada ? "colgada" : { latido: Object.fromEntries(p.senales.map((s) => [s, 1])) }));
+    const marco: number[] = [];
+    const estacion: { cuando: number; conPulso: boolean }[] = [];
+    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), () => void marco.push(n.estado.ahora));
+    n.pulso.suscribir(pedido(["etiquetas"], 5_000, { segundoViaje: true, oculta: true }), (l) => void estacion.push({ cuando: n.estado.ahora / 1000, conPulso: l !== null }));
+    await n.avanzar(21_000);
+    n.ocultar();
+    marco.length = 0;
+    estacion.length = 0;
+    await n.avanzar(29_999);
+    expect(estacion).toEqual([{ cuando: 25, conPulso: true }]); // oculta y sana: cada 5 s, como siempre
+    colgada = true;
+    n.pedidas.length = 0;
+    await n.avanzar(199_999);
+    // La base deja de responder a los 30 s: la estación NO se detiene. Pregunta por su cuenta a los 35, 45, 65, 105 y 165 s (antes, cada 5 s).
+    expect(estacion.slice(1)).toEqual([35, 45, 65, 105, 165].map((cuando) => ({ cuando, conPulso: false })));
+    // El marco, con la pestaña oculta, no pregunta nada (como siempre), y al pulso se lo prueba solo por la estación.
+    expect(marco).toEqual([]);
+    expect(n.pedidas.map((p) => p.senales)).toEqual([["etiquetas"], ["etiquetas"], ["etiquetas"], ["etiquetas"]]);
+    colgada = false;
+    estacion.length = 0;
+    await n.avanzar(275_000);
+    // La prueba de los 260 s responde: la estación recibe lo suyo ahí y vuelve a sus 5 s, todavía oculta.
+    expect(estacion).toEqual([
+      { cuando: 225, conPulso: false },
+      { cuando: 260, conPulso: true },
+      { cuando: 265, conPulso: true },
+      { cuando: 270, conPulso: true },
+      { cuando: 275, conPulso: true },
+    ]);
+  });
+
+  it("volver a la pestaña con el pulso fallando no manda a cada pieza a preguntar por su cuenta: prueba el pulso, y no más de una vez cada 10 s", async () => {
+    const n = navegador();
+    let colgada = true;
+    n.responderCon((p) => (colgada ? "colgada" : { latido: Object.fromEntries(p.senales.map((s) => [s, 1])) }));
+    const llamadas: { pieza: string; cuando: number; conPulso: boolean }[] = [];
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void llamadas.push({ pieza: "tickets", cuando: n.estado.ahora / 1000, conPulso: l !== null }));
+    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), (l) => void llamadas.push({ pieza: "precios", cuando: n.estado.ahora / 1000, conPulso: l !== null }));
+    await n.avanzar(49_999); // falló a los 0 s (cortado a los 5); se lo probó a los 35
+    expect(n.pedidas).toHaveLength(2);
+    llamadas.length = 0;
+    // A los 50 s la cajera vuelve a la ventana (pasaron 15 s desde la última prueba): se prueba el pulso ya, y NINGUNA pieza sale a preguntar.
+    await n.avanzar(50_000);
+    n.volver();
+    await n.avanzar(52_000);
+    expect(n.pedidas).toHaveLength(3);
+    n.volver(); // esa prueba sigue en camino: no sale otra
+    await n.avanzar(57_000);
+    n.volver(); // falló hace 2 s y se pidió hace 7: todavía no
+    await n.avanzar(59_999);
+    expect(n.pedidas).toHaveLength(3);
+    expect(llamadas).toEqual([]);
+    expect(MS_ENTRE_PRUEBAS_AL_VOLVER).toBe(10_000);
+    // La base vuelve. A los 61 s la cajera vuelve otra vez (11 s desde la última prueba): UNA petición, y las dos piezas reciben lo suyo.
+    colgada = false;
+    await n.avanzar(61_000);
+    n.volver();
+    await n.avanzar(61_500);
+    expect(n.pedidas).toHaveLength(4);
+    expect(n.pedidas[3].senales).toEqual(["tickets", "catalogo", "campanas"]);
+    expect(llamadas).toEqual([
+      { pieza: "tickets", cuando: 61, conPulso: true },
+      { pieza: "precios", cuando: 61, conPulso: true },
+    ]);
+  });
+
+  it("volver a una pestaña que estuvo atrás durante la caída: las piezas atrasadas esperan lo que diga la prueba, en vez de salir todas a la vez", async () => {
+    for (const volvioLaBase of [true, false]) {
+      const n = navegador();
+      let colgada = true;
+      n.responderCon((p) => (colgada ? "colgada" : { latido: Object.fromEntries(p.senales.map((s) => [s, 1])) }));
+      const llamadas: { pieza: string; cuando: number; conPulso: boolean }[] = [];
+      n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void llamadas.push({ pieza: "tickets", cuando: n.estado.ahora / 1000, conPulso: l !== null }));
+      n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), (l) => void llamadas.push({ pieza: "precios", cuando: n.estado.ahora / 1000, conPulso: l !== null }));
+      await n.avanzar(6_000); // el pulso falló (cortado a los 5 s): cada una preguntó por su cuenta
+      n.ocultar();
+      await n.avanzar(200_000); // más de tres minutos atrás: oculta no late nadie
+      expect(llamadas).toHaveLength(2);
+      expect(n.pedidas).toHaveLength(1);
+      colgada = !volvioLaBase;
+      llamadas.length = 0;
+      n.estado.visible = true;
+      n.volver();
+      await n.avanzar(200_001);
+      expect(n.pedidas).toHaveLength(2); // la prueba, una sola petición
+      if (volvioLaBase) {
+        // Respondió: las dos piezas se ponen al día con esa petición. Antes: cada una salía a preguntar por su cuenta (7 peticiones en Vender).
+        expect(llamadas).toEqual([
+          { pieza: "tickets", cuando: 200, conPulso: true },
+          { pieza: "precios", cuando: 200, conPulso: true },
+        ]);
+      } else {
+        // Sigue caída: nadie preguntó todavía; cuando la prueba se corta (un compás, 5 s), cada pieza pregunta por su cuenta.
+        expect(llamadas).toEqual([]);
+        await n.avanzar(205_000);
+        expect(llamadas).toEqual([
+          { pieza: "tickets", cuando: 205, conPulso: false },
+          { pieza: "precios", cuando: 205, conPulso: false },
+        ]);
+      }
+    }
+  });
+
+  it("cada espera lleva su desfase al azar (±20 %), y ni con el azar en contra pasa de un minuto", async () => {
+    const veces = async (azar: number) => {
+      const n = navegador();
+      n.estado.azar = () => azar;
+      n.responderCon(() => "colgada");
+      const cuando: number[] = [];
+      n.pulso.suscribir(pedido(["tickets"], 5_000), () => void cuando.push(n.estado.ahora / 1000));
+      await n.avanzar(4 * 60_000);
+      return cuando;
+    };
+    // Con el azar en 0, cada espera es un 20 % más corta: 8, 16, 32 y 48 s. Con el azar en 1, un 20 % más larga: 12, 24 y 48 s; al
+    // tope lo que pasaría del minuto se devuelve hacia abajo (48 s).
+    expect(await veces(0)).toEqual([5, 13, 29, 61, 109, 157, 205]);
+    expect(await veces(1)).toEqual([5, 17, 41, 89, 137, 185, 233]);
+    expect(await veces(0.5)).toEqual([5, 15, 35, 75, 135, 195]);
+  });
+
+  it("una pieza que se monta mientras el pulso falla pregunta al llegar, como siempre, y después se espacia desde su propia cuenta", async () => {
+    const n = navegador();
+    n.responderCon(() => "colgada");
+    n.pulso.suscribir(pedido(["tickets"], 5_000), () => {});
+    await n.avanzar(100_000);
+    const turno: number[] = [];
+    n.pulso.suscribir(pedido(["turno"], 20_000, { segundoViaje: true }), (l) => void (l === null && turno.push(n.estado.ahora / 1000)));
+    await n.avanzar(5 * 60_000);
+    // Una hoja con el combo «Responsable» que se abre a los 100 s: la lista se pide ya (la hoja la necesita), y después a los 40 s y cada minuto.
+    expect(turno).toEqual([100, 140, 200, 260]);
+  });
+
+  it("si lo que pasa es que la base no tiene el pulso, no es una base lenta: las piezas vuelven a su ritmo de siempre", async () => {
+    const n = navegador();
+    let respuesta: RespuestaDelPulso | "colgada" = "colgada";
+    n.responderCon(() => respuesta);
+    const tickets: number[] = [];
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (l) => void (l === null && tickets.push(n.estado.ahora / 1000)));
+    await n.avanzar(34_999);
+    expect(tickets).toEqual([5, 15]); // fallando: espaciada
+    respuesta = { sinPulso: true }; // la prueba de los 35 s dice que la función no está (la migración sin pegar, o una cuenta sin permiso)
+    await n.avanzar(60_000);
+    expect(tickets).toEqual([5, 15, 35, 40, 45, 50, 55, 60]); // cada 5 s, como siempre que no hay pulso
+    expect(n.pedidas).toHaveLength(2);
+  });
+
+  it("una prueba que revienta de una manera inesperada no deja al pulso sin volver a probarse nunca", async () => {
+    let relojes: { fn: () => void; en: number; vivo: boolean }[] = [];
+    let ahora = 0;
+    let modo: "falla" | "revienta" | "responde" = "falla";
+    const pedidas: number[] = [];
+    const recibidos: [boolean, number][] = [];
+    const pulso = crearPulso({
+      // No es una función `async`: cuando revienta lo hace en el acto, sin devolver una promesa.
+      pedir: (p) => {
+        pedidas.push(ahora / 1000);
+        if (modo === "revienta") throw new Error("el navegador no dejó ni salir la petición");
+        return Promise.resolve<RespuestaDelPulso>(modo === "falla" ? { fallo: true } : { latido: Object.fromEntries(p.senales.map((x) => [x, 1])) });
+      },
+      haySesion: async () => true,
+      visible: () => true,
+      ahora: () => ahora,
+      azar: () => 0.5,
+      enUnRato: (fn, ms) => {
+        const reloj = { fn, en: ahora + ms, vivo: true };
+        relojes.push(reloj);
+        return () => void (reloj.vivo = false);
+      },
+      alCambiarLaPestana: () => () => {},
+    });
+    const avanzar = async (hasta: number) => {
+      for (;;) {
+        for (let i = 0; i < 12; i++) await Promise.resolve();
+        const proximo = relojes.filter((r) => r.vivo && r.en <= hasta).sort((a, b) => a.en - b.en)[0];
+        if (!proximo) break;
+        proximo.vivo = false;
+        ahora = Math.max(ahora, proximo.en);
+        proximo.fn();
+      }
+      ahora = hasta;
+      relojes = relojes.filter((r) => r.vivo);
+    };
+    pulso.suscribir(pedido(["catalogo"], 10_000), (l) => void recibidos.push([l !== null, ahora / 1000]));
+    await avanzar(29_000); // falló al llegar
+    modo = "revienta";
+    await avanzar(59_000); // la prueba de los 30 s revienta: se vuelve a mirar 30 s después
+    modo = "responde";
+    await avanzar(61_000);
+    expect(pedidas).toEqual([0, 30, 60]);
+    expect(recibidos.at(-1)).toEqual([true, 60]);
+  });
+
+  it("dos sedes en la pestaña y una sola falla: el pulso queda fallando para las dos, pero lo que sí respondió se entrega", async () => {
+    const n = navegador();
+    n.responderCon((p) => (p.ubicacionId === "lima" ? { fallo: true } : { latido: { turno: "h1" } }));
+    const recibidos: [string, Latido | null, number][] = [];
+    n.pulso.suscribir(pedido(["turno"], 20_000), (l) => void recibidos.push(["tru", l, n.estado.ahora / 1000]));
+    n.pulso.suscribir({ ...pedido(["turno"], 20_000), ubicacionId: "lima" }, (l) => void recibidos.push(["lima", l, n.estado.ahora / 1000]));
+    await n.avanzar(29_999);
+    expect(recibidos).toEqual([
+      ["tru", { turno: "h1" }, 0],
+      ["lima", null, 0],
+      ["tru", null, 20],
+    ]);
+    expect(n.pedidas).toHaveLength(2);
+  });
+});
+
+/**
+ * Y SI LO QUE FALLA ES LA PREGUNTA DE UNA PIEZA (2026-12-30). El pulso puede andar bien y fallar lo que una pieza va a buscar después
+ * (la lista de turno, las listas de Vender, la cola de una estación), o lo que pregunta por su cuenta. Cada pedido de sondeo se corta
+ * ahora a los 10 s: sin más, una lectura que antes se quedaba colgada un minuto pasaría a repetirse en cada latido. Por eso la pieza le
+ * dice al pulso cómo le fue (`anotar`), y el pulso espacia SUS latidos con la misma regla: el doble por cada falla seguida, hasta un minuto.
+ */
+describe("la pieza a la que le falla su propia pregunta también se espacia", () => {
+  it("con el pulso sano, sus latidos se espacian (el doble por cada falla seguida, hasta un minuto) y los de las demás no cambian", async () => {
+    const n = navegador();
+    const turno: number[] = [];
+    const tickets: number[] = [];
+    n.pulso.suscribir(pedido(["tickets"], 5_000), (_l, en) => void tickets.push(en / 1000));
+    // El combo «Responsable»: el pulso le trae la huella, pero la lista que va a buscar después falla cada vez (la tabla está tomada).
+    const s = n.pulso.suscribir(pedido(["turno"], 20_000, { segundoViaje: true }), (l, en) => {
+      expect(l).not.toBeNull();
+      turno.push(en / 1000);
+      s.anotar(false);
+    });
+    await n.avanzar(5 * 60_000);
+    // Antes: cada 20 s (16 veces en cinco minutos). Ahora: a los 40 s de la primera falla, y de ahí cada minuto.
+    expect(turno).toEqual([0, 40, 100, 160, 220, 280]);
+    // Los tickets, que no fallaron, siguen cada 5 s.
+    expect(tickets).toHaveLength(61);
+    expect(n.pedidas).toHaveLength(61);
+  });
+
+  it("la pieza avisa cuando SABE que falló (su lectura tarda): la espera cuenta desde ahí", async () => {
+    const n = navegador();
+    const turno: number[] = [];
+    const s = n.pulso.suscribir(pedido(["turno"], 20_000, { segundoViaje: true }), (_l, en) => void turno.push(en / 1000));
+    await n.avanzar(1_000);
+    expect(turno).toEqual([0]);
+    await n.avanzar(10_000);
+    s.anotar(false); // su lectura se cortó a los 10 s
+    await n.avanzar(3 * 60_000);
+    // A los 10 s supo que falló: vuelve a los 40 s de eso (el doble de sus 20), no a los 20 de siempre.
+    expect(turno).toEqual([0, 50, 70, 90, 110, 130, 150, 170]);
+  });
+
+  it("cuando su pregunta vuelve a salir bien, la pieza vuelve a su ritmo de siempre, y la cuenta de fallas empieza de cero", async () => {
+    const n = navegador();
+    const turno: number[] = [];
+    const s = n.pulso.suscribir(pedido(["turno"], 20_000), (_l, en) => {
+      turno.push(en / 1000);
+      s.anotar(en >= 100_000 && en !== 200_000); // falla hasta los 100 s, y una vez más a los 200
+    });
+    await n.avanzar(300_000);
+    // Tras las fallas de los 0 y los 40 s esperó 40 s y un minuto. La de los 200 s es la primera de otra racha: espera 40 s, no un minuto.
+    expect(turno).toEqual([0, 40, 100, 120, 140, 160, 180, 200, 240, 260, 280, 300]);
+  });
+
+  it("LA CUENTA de una pestaña de Vender con la base SIN RESPONDER NADA (como el 2026-12-30): 10 peticiones el primer minuto y 4 o 5 después (antes, 47)", async () => {
+    const n = navegador();
+    const delPulso: number[] = [];
+    n.responderCon(() => {
+      delPulso.push(n.estado.ahora);
+      return n.estado.ahora < 60_000 ? { latido: {} } : "colgada";
+    });
+    /** Lo que cada pieza le pide a la base cuando pregunta por su cuenta y la base no responde (leído de su código): Vender, la versión
+     *  y la firma (al no pasar, ya no pide las listas); los tickets y el turno, su lista. Cada pedido se corta a los 10 s, la pieza se
+     *  lo dice al pulso, y mientras su pregunta no volvió no lanza otra. */
+    const PIDE = { precios: 2, tickets: 1, turno: 1 } as const;
+    const salieron: { pieza: keyof typeof PIDE; cuando: number }[] = [];
+    const enCamino: { vuelve: number; alVolver: () => void }[] = [];
+    const pieza = (nombre: keyof typeof PIDE, p: Pedido) => {
+      let preguntando = false;
+      const s = n.pulso.suscribir(p, (latido) => {
+        if (latido !== null || preguntando) return;
+        preguntando = true;
+        salieron.push({ pieza: nombre, cuando: n.estado.ahora });
+        enCamino.push({
+          vuelve: n.estado.ahora + 10_000,
+          alVolver: () => {
+            preguntando = false;
+            s.anotar(false);
+          },
+        });
+      });
+    };
+    n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000), () => {}); // el marco: en Vender con la caja abierta no pregunta
+    pieza("precios", pedido(["catalogo", "campanas"], 10_000, { segundoViaje: true }));
+    pieza("tickets", pedido(["tickets"], 5_000));
+    pieza("turno", pedido(["turno"], 20_000, { segundoViaje: true }));
+    // De segundo en segundo, para que cada pregunta «se corte» justo a los 10 s de salir.
+    for (let t = 1_000; t <= 5 * 60_000; t += 1_000) {
+      await n.avanzar(t);
+      for (const pregunta of enCamino.splice(0)) {
+        if (pregunta.vuelve <= t) pregunta.alVolver();
+        else enCamino.push(pregunta);
+      }
+    }
+    const veces = (nombre: keyof typeof PIDE) => salieron.filter((x) => x.pieza === nombre).map((x) => x.cuando / 1000);
+    // El pulso se corta a los 65 s. Desde ahí cada pieza pregunta por su cuenta cada vez más espaciado, contando desde que SU pregunta
+    // se cortó: en régimen, una vez cada 70 s (el minuto de espera y los 10 s del corte). Antes: cada 10, cada 5 y cada 20 s.
+    expect(veces("precios")).toEqual([65, 95, 145, 215, 285]);
+    expect(veces("tickets")).toEqual([65, 95, 135, 195, 265]);
+    expect(veces("turno")).toEqual([65, 115, 185, 255]);
+    expect(delPulso.filter((t) => t >= 60_000).map((t) => t / 1000)).toEqual([60, 95, 160, 225, 290]);
+    const porMinuto = [1, 2, 3, 4].map((minuto) => {
+      const [desde, hasta] = [minuto * 60_000, (minuto + 1) * 60_000];
+      const dePiezas = salieron.filter((x) => x.cuando >= desde && x.cuando < hasta).reduce((suma, x) => suma + PIDE[x.pieza], 0);
+      return dePiezas + delPulso.filter((t) => t >= desde && t < hasta).length;
+    });
+    // Sin contar el stock, que pregunta aparte (`sondeo-suelto.ts`: dos veces el primer minuto y menos de una por minuto después).
+    expect(porMinuto).toEqual([10, 4, 5, 5]);
+  });
+
+  it("si además el pulso está fallando, las dos esperas no se suman: nunca más de un minuto desde que su pregunta falló", async () => {
+    const n = navegador();
+    n.responderCon(() => "colgada");
+    const precios: number[] = [];
+    /** Los temporizadores de la propia prueba: la lectura de la pieza, que se corta 10 s después de salir. */
+    const porSuCuenta: (() => void)[] = [];
+    const s = n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000, { segundoViaje: true }), (l) => {
+      expect(l).toBeNull();
+      const salio = n.estado.ahora;
+      precios.push(salio / 1000);
+      porSuCuenta.push(() => void (n.estado.ahora >= salio + 10_000 && s.anotar(false)));
+    });
+    // Se avanza de segundo en segundo para que la pieza avise de su falla a los 10 s de cada pregunta.
+    for (let t = 1_000; t <= 6 * 60_000; t += 1_000) {
+      await n.avanzar(t);
+      const pendientes = porSuCuenta.splice(0);
+      for (const mirar of pendientes) {
+        const antes = precios.length;
+        mirar();
+        if (n.estado.ahora < precios[antes - 1] * 1000 + 10_000) porSuCuenta.push(mirar);
+      }
+    }
+    // El pulso se cortó a los 10 s; la pieza pregunta por su cuenta y esa pregunta se corta 10 s después. De ahí: 20 s, 40 s y un
+    // minuto DESDE que supo que falló (70 s entre pregunta y pregunta: el minuto de espera y los 10 s que tardó en cortarse).
+    expect(precios).toEqual([10, 40, 90, 160, 230, 300]);
+  });
+
+  it("en cuanto el pulso responde, la pieza recibe lo suyo aunque su propia espera fuera larga", async () => {
+    const n = navegador();
+    let colgada = true;
+    n.responderCon((p) => (colgada ? "colgada" : { latido: Object.fromEntries(p.senales.map((x) => [x, 1])) }));
+    const recibidos: [boolean, number][] = [];
+    const s = n.pulso.suscribir(pedido(["catalogo", "campanas"], 10_000, { segundoViaje: true }), (l) => {
+      recibidos.push([l !== null, n.estado.ahora / 1000]);
+      if (l === null) s.anotar(false);
+    });
+    await n.avanzar(99_999); // falló a los 10 s; por su cuenta a los 10, 30 y 70 s (le toca a los 130); el pulso se probó a los 40
+    expect(recibidos).toEqual([
+      [false, 10],
+      [false, 30],
+      [false, 70],
+    ]);
+    colgada = false;
+    await n.avanzar(120_000); // la prueba de los 110 s responde
+    expect(recibidos.slice(3)).toEqual([
+      [true, 110],
+      [true, 120],
+    ]);
+  });
+
+  it("una pieza que ya se fue puede avisar tarde sin despertar nada", async () => {
+    const n = navegador();
+    const s = n.pulso.suscribir(pedido(["turno"], 20_000), () => {});
+    await n.avanzar(1_000);
+    s.soltar();
+    s.anotar(false);
+    s.anotar(true);
+    expect(n.relojesVivos()).toBe(0);
+    await n.avanzar(120_000);
+    expect(n.pedidas).toHaveLength(1);
   });
 });
 
@@ -479,6 +1021,77 @@ describe("nadie se entera más tarde que con su sondeo de siempre", () => {
     const conUnCompasFijo = [0, 20_000, 40_000, 60_000];
     expect(demoras(conUnCompasFijo, 5_000, 2 * TARDE_MS)).toEqual([20_000, 20_000, 20_000]);
     expect(demoras(conUnCompasFijo, 20_000, 2 * TARDE_MS)).toEqual([]);
+  });
+
+  /**
+   * Y CUANDO LA BASE NO RESPONDE, NADIE INSISTE (2026-12-30). Las mismas pestañas al azar, pero la base se cuelga por tramos. Se mira
+   * cada pieza por separado: mientras recibe del pulso, lo de arriba; mientras pregunta por su cuenta, entre dos preguntas suyas pasa
+   * al menos el doble de su periodo menos el desfase (1,6 veces) y nunca más de un minuto. Si entre las dos el pulso respondió (la
+   * caída terminó y empezó otra; la pieza no lo recibió porque se montó con la prueba ya en camino), la cuenta empieza de nuevo:
+   * ahí lo que se exige es su periodo de siempre, nunca menos.
+   */
+  /** Los ratos entre dos preguntas seguidas POR SU CUENTA que no cumplen. `respondio`: cuándo trajo algo el pulso, a cualquier pieza. */
+  const insistencias = (eventos: readonly { cuando: number; conPulso: boolean }[], cadaMs: number, holguraMs: number, respondio: readonly number[] = []) =>
+    eventos.slice(1).flatMap((e, i) => {
+      const antes = eventos[i];
+      if (e.conPulso || antes.conPulso) return [];
+      const rato = e.cuando - antes.cuando;
+      const otraCaida = respondio.some((t) => t >= antes.cuando && t <= e.cuando);
+      return rato < (otraCaida ? cadaMs : 1.6 * cadaMs) || rato > MS_TOPE_DE_ESPERA + holguraMs ? [rato] : [];
+    });
+
+  it("en 40 pestañas al azar con caídas, mientras el pulso falla ninguna pieza pregunta más seguido que 1,6 veces su periodo ni espera más de un minuto", async () => {
+    let porSuCuenta = 0;
+    let conPulso = 0;
+    for (let semilla = 1; semilla <= 40; semilla++) {
+      const al = azar(semilla);
+      const n = navegador();
+      n.estado.azar = () => al(0, 1_000) / 1_000;
+      n.estado.tardaLaBase = () => al(40, 400);
+      n.estado.llegaTarde = () => al(0, TARDE_MS);
+      let colgada = false;
+      n.responderCon(() => (colgada ? "colgada" : { latido: {} }));
+      /** Cuándo trajo algo el pulso, a cualquier pieza. */
+      const respondio: number[] = [];
+      const piezas: { cadaMs: number; eventos: { cuando: number; pedida: number; conPulso: boolean }[]; soltar: () => void }[] = [];
+      for (let ahora = 0; ahora < 20 * 60_000; ahora += al(500, 45_000)) {
+        await n.avanzar(ahora);
+        // La base cambia de estado una de cada cuatro veces: tramos colgada de unos segundos a varios minutos.
+        if (al(1, 4) === 1) colgada = !colgada;
+        if (piezas.length < 3 || al(1, 3) > 1) {
+          const cadaMs = [5_000, 10_000, 20_000][al(0, 2)];
+          const eventos: { cuando: number; pedida: number; conPulso: boolean }[] = [];
+          const pieza = pedido([(["tickets", "catalogo", "turno"] as const)[al(0, 2)]], cadaMs, { segundoViaje: al(0, 1) === 1 });
+          const alLatir = (l: Latido | null, en: number) => {
+            eventos.push({ cuando: n.estado.ahora, pedida: en, conPulso: l !== null });
+            if (l !== null) respondio.push(n.estado.ahora);
+          };
+          piezas.push({ cadaMs, eventos, soltar: n.pulso.suscribir(pieza, alLatir).soltar });
+        } else {
+          piezas[al(0, piezas.length - 1)].soltar();
+        }
+      }
+      for (const { cadaMs, eventos } of piezas) {
+        porSuCuenta += eventos.filter((e) => !e.conPulso).length;
+        conPulso += eventos.filter((e) => e.conPulso).length;
+        expect({ semilla, cadaMs, insistencias: insistencias(eventos, cadaMs, 2 * TARDE_MS, respondio) }).toEqual({ semilla, cadaMs, insistencias: [] });
+        // Y entre dos latidos seguidos que SÍ trajo el pulso, lo de siempre: nunca más que su periodo.
+        const sanos = eventos.slice(1).flatMap((e, i) => (e.conPulso && eventos[i].conPulso && e.pedida - eventos[i].pedida > cadaMs + 2 * TARDE_MS ? [e.pedida - eventos[i].pedida] : []));
+        expect({ semilla, cadaMs, sanos }).toEqual({ semilla, cadaMs, sanos: [] });
+      }
+    }
+    // La prueba mira las dos cosas de verdad: miles de latidos del pulso y cientos de preguntas por su cuenta.
+    expect(conPulso).toBeGreaterThan(3_000);
+    expect(porSuCuenta).toBeGreaterThan(300);
+  });
+
+  it("CONTROL: con cada pieza a su ritmo de siempre (como antes), la misma cuenta ve la insistencia", () => {
+    const comoAntes = [0, 5_000, 10_000, 15_000].map((cuando) => ({ cuando, conPulso: false }));
+    expect(insistencias(comoAntes, 5_000, 2 * TARDE_MS)).toEqual([5_000, 5_000, 5_000]);
+    const espaciada = [5_000, 15_000, 35_000, 75_000, 135_000].map((cuando) => ({ cuando, conPulso: false }));
+    expect(insistencias(espaciada, 5_000, 2 * TARDE_MS)).toEqual([]);
+    // Y tampoco deja pasar a una pieza que se quedó muda más de un minuto.
+    expect(insistencias([{ cuando: 0, conPulso: false }, { cuando: 90_000, conPulso: false }], 5_000, 2 * TARDE_MS)).toEqual([90_000]);
   });
 });
 

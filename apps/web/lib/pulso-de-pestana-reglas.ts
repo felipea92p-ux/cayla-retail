@@ -11,6 +11,12 @@
  * más tardar cuando se cumple; si otra pieza late un poco antes, la atiende con ella (así dos piezas con el mismo ritmo comparten el
  * viaje aunque se hayan montado en momentos distintos). Y la que después del latido tiene que ir a buscar algo late un poco antes, lo que
  * tarda ese viaje (`adelanto`).
+ *
+ * …MIENTRAS LA BASE RESPONDE. Cuando no responde, la regla es la contraria (2026-12-30): NO INSISTIR. El día que la base se cayó, el
+ * pulso se cortaba por tiempo y cada pieza volvía a su sondeo suelto al ritmo de siempre: 51 peticiones por minuto por pestaña de
+ * Vender en vez de 19, colgadas entre 20 y 90 s, contra una base que ya no daba abasto. Ahora, con el pulso fallando, cada pieza
+ * pregunta por su cuenta cada vez más espaciado (`esperaDeRespaldo`), y una respuesta lenta ya no adelanta el latido que sigue
+ * (`adelanto`). En cuanto el pulso responde, todo vuelve al ritmo de arriba.
  */
 
 /** Las señales que `retail.fn_pulso` sabe responder. Una que la base no conozca simplemente no viene. */
@@ -63,6 +69,15 @@ export function aQuienesLesToca(turnos: readonly Turno[], visible: boolean, ahor
 }
 
 /**
+ * A quiénes se atiende `ahora` cuando el pulso está fallando y cada pieza pregunta por su cuenta: solo a las que ya les tocaba. No se
+ * adelanta a nadie para juntar viajes: sin pulso no hay viaje que compartir, y adelantar a una pieza le acortaría la espera que la
+ * separa de su pregunta anterior (`esperaDeRespaldo`).
+ */
+export function lesTocaPorSuCuenta(turnos: readonly Turno[], visible: boolean, ahora: number): number[] {
+  return turnos.filter((t) => puedeLatir(t.pedido, visible) && t.toca <= ahora).map((t) => t.id);
+}
+
+/**
  * Cuándo le vuelve a tocar a una pieza que se acaba de atender. Si se la atendió a su hora (o unos milisegundos tarde, porque el
  * temporizador del navegador nunca llega antes), la próxima es un periodo después de cuando LE TOCABA: el retraso no se acumula y en
  * una hora late las mismas veces que su reloj de antes. Si se la atendió antes de tiempo (iba al paso de otra pieza, o pidió latir
@@ -72,14 +87,55 @@ export function proximaVez(tocaba: number, cadaMs: number, ahora: number): numbe
   return tocaba <= ahora && tocaba + cadaMs > ahora ? tocaba + cadaMs : ahora + cadaMs;
 }
 
+/** Un viaje que tarda esta parte del periodo, o más, es una respuesta LENTA: no adelanta nada (ver `adelanto`). */
+const PARTE_DEL_PERIODO_QUE_YA_ES_LENTA = 1 / 10;
+
 /**
  * Cuánto se le adelanta el próximo latido a una pieza que, además de este viaje, tiene que hacer otro para traer lo suyo. Antes preguntaba
  * directo (un viaje); con el pulso son dos, y el segundo no puede sumarse a lo que tardaba en enterarse. Se le adelanta lo que tardó este
- * viaje: dos décimas en un día normal, segundos si la base está lenta, y nunca más de medio periodo. La que recibe lo suyo en el mismo
- * latido (el marco, los tickets, el sello) no se adelanta.
+ * viaje: dos décimas en un día normal. La que recibe lo suyo en el mismo latido (el marco, los tickets, el sello) no se adelanta.
+ *
+ * UNA RESPUESTA LENTA NO ADELANTA NADA (2026-12-30). Hasta ese día se adelantaba lo que tardara el viaje, hasta medio periodo: cuanto
+ * más tardaba la base en responder, más seguido se le preguntaba (con respuestas de 2,5 s, la estación de etiquetas latía cada 2,5 s en
+ * vez de cada 5). Es lo contrario de lo que pide una base lenta. Lenta es la respuesta que tarda la décima parte del periodo o más
+ * (medio segundo para una pieza de 5 s, uno para la de 10, dos para la de 20): así el adelanto nunca acorta un periodo más de una
+ * décima, tarde lo que tarde la base. Lo que se paga: con la base lenta, esa pieza se entera lo que dura un viaje más tarde.
  */
 export function adelanto(pedido: Pedido, viajeMs: number): number {
-  return pedido.segundoViaje ? Math.min(Math.max(0, viajeMs), pedido.cadaMs / 2) : 0;
+  if (!pedido.segundoViaje || !(viajeMs > 0)) return 0;
+  return viajeMs < pedido.cadaMs * PARTE_DEL_PERIODO_QUE_YA_ES_LENTA ? viajeMs : 0;
+}
+
+/** Lo más que una pieza espera entre dos preguntas suyas cuando lo que pregunta está fallando: un minuto. */
+export const MS_TOPE_DE_ESPERA = 60_000;
+/** El desfase al azar de una espera que crece: ±20 %. */
+const DESFASE_AL_AZAR = 0.2;
+
+/**
+ * Una espera que crece con las fallas: `primeraMs` tras la primera, y el doble por cada falla seguida más, hasta un minuto
+ * (`MS_TOPE_DE_ESPERA`). Lleva un desfase al azar de ±20 % (`azar`, un número entre 0 y 1 que llega de afuera para poder probarlo):
+ * cuando la base se cae, todas las pestañas fallan en el mismo momento, y sin desfase volverían a preguntar todas en el mismo segundo,
+ * justo cuando la base está más frágil. El desfase nunca pasa del tope: lo que lo pasaría se devuelve hacia abajo (al tope, entre 48 y 60 s).
+ */
+export function esperaCreciente(primeraMs: number, fallas: number, azar: number): number {
+  const doblada = Math.min(MS_TOPE_DE_ESPERA, primeraMs * 2 ** Math.max(0, fallas - 1));
+  const desfase = Number.isFinite(azar) ? Math.min(1, Math.max(0, azar)) : 0.5;
+  const conDesfase = doblada * (1 - DESFASE_AL_AZAR + 2 * DESFASE_AL_AZAR * desfase);
+  return Math.round(conDesfase > MS_TOPE_DE_ESPERA ? 2 * MS_TOPE_DE_ESPERA - conDesfase : conDesfase);
+}
+
+/**
+ * Cuánto espera una pieza para volver a preguntar POR SU CUENTA cuando lo que pregunta ya falló `fallas` veces seguidas: el doble de
+ * su periodo tras la primera, el doble de eso tras la segunda, y así hasta un minuto, con su desfase al azar (`esperaCreciente`). Sin
+ * fallas es su periodo de siempre, exacto. Y nunca es MENOS que su periodo: una pieza que ya pregunta cada minuto o más no cambia.
+ *
+ * La usa el pulso para las piezas suscritas (las fallas son los latidos seguidos en que el pulso no les trajo nada por estar fallando,
+ * o las veces seguidas que la pieza dijo que le falló su propia pregunta) y el sondeo suelto (`sondeo-suelto.ts`) para las que
+ * preguntan fuera del pulso (las fallas son las de su propia pregunta).
+ */
+export function esperaDeRespaldo(cadaMs: number, fallas: number, azar: number): number {
+  if (fallas <= 0) return cadaMs;
+  return Math.max(cadaMs, esperaCreciente(2 * cadaMs, fallas, azar));
 }
 
 /** Una petición a la base: una sede, las señales que se juntan y, si alguien pide el sello, su caja. */

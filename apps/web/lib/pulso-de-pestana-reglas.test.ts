@@ -5,8 +5,12 @@ import {
   agrupar,
   colaDelPulso,
   compas,
+  esperaCreciente,
+  esperaDeRespaldo,
   faltaParaLatir,
+  lesTocaPorSuCuenta,
   MS_ENTRE_MIRADAS_DE_RESPALDO,
+  MS_TOPE_DE_ESPERA,
   proximaVez,
   textoDelPulso,
   ticketsDelPulso,
@@ -95,17 +99,126 @@ describe("el retraso de un temporizador no se acumula", () => {
 });
 
 describe("la pieza que después del latido tiene que ir a buscar algo", () => {
-  const pieza = (segundoViaje: boolean) => ({ ubicacionId: "tru", senales: ["turno"], cadaMs: 20_000, segundoViaje }) as const;
+  const pieza = (segundoViaje: boolean, cadaMs = 20_000) => ({ ubicacionId: "tru", senales: ["turno"], cadaMs, segundoViaje }) as const;
   it("late antes lo que tardó el viaje: el segundo no se suma a lo que tardaba en enterarse", () => {
     expect(adelanto(pieza(true), 200)).toBe(200);
-    expect(adelanto(pieza(true), 4_000)).toBe(4_000);
+    expect(adelanto(pieza(true), 1_900)).toBe(1_900);
   });
-  it("nunca más de medio periodo, y nada si el reloj del equipo se movió hacia atrás", () => {
-    expect(adelanto(pieza(true), 60_000)).toBe(10_000);
+  it("una respuesta LENTA no adelanta nada: a una base que tarda no se le pregunta más seguido (2026-12-30)", () => {
+    // Lenta = el viaje tardó la décima parte del periodo o más. Antes se adelantaba lo que tardara, hasta medio periodo: con la base
+    // respondiendo en 2,5 s, la estación de etiquetas (5 s) pasaba a latir cada 2,5 s, el doble, justo cuando la base no daba abasto.
+    expect(adelanto(pieza(true), 2_000)).toBe(0);
+    expect(adelanto(pieza(true), 4_000)).toBe(0);
+    expect(adelanto(pieza(true), 60_000)).toBe(0);
+    expect(adelanto(pieza(true, 5_000), 499)).toBe(499);
+    expect(adelanto(pieza(true, 5_000), 500)).toBe(0);
+    expect(adelanto(pieza(true, 5_000), 2_500)).toBe(0);
+  });
+  it("por eso el adelanto nunca acorta el periodo más de una décima parte, tarde lo que tarde la base", () => {
+    for (const cadaMs of [5_000, 10_000, 20_000]) {
+      for (let viaje = 0; viaje <= 2 * cadaMs; viaje += 50) expect(adelanto(pieza(true, cadaMs), viaje)).toBeLessThan(cadaMs / 10);
+    }
+  });
+  it("nada si el reloj del equipo se movió hacia atrás", () => {
     expect(adelanto(pieza(true), -5_000)).toBe(0);
   });
   it("la que recibe lo suyo en el mismo latido no se adelanta", () => {
+    expect(adelanto(pieza(false), 200)).toBe(0);
     expect(adelanto(pieza(false), 4_000)).toBe(0);
+  });
+});
+
+describe("cuando el pulso falla, cada pieza pregunta por su cuenta cada vez más espaciado (2026-12-30)", () => {
+  /** El azar en su punto medio: ni adelanta ni atrasa. */
+  const MEDIO = 0.5;
+  const AZARES = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+
+  it("mientras nada falla, la espera es su periodo de siempre, exacto y sin azar", () => {
+    for (const cadaMs of [5_000, 10_000, 20_000, 30_000]) {
+      for (const azar of AZARES) expect(esperaDeRespaldo(cadaMs, 0, azar)).toBe(cadaMs);
+    }
+  });
+
+  it("cada falla seguida dobla la espera", () => {
+    expect([1, 2, 3].map((fallas) => esperaDeRespaldo(5_000, fallas, MEDIO))).toEqual([10_000, 20_000, 40_000]);
+    expect([1, 2].map((fallas) => esperaDeRespaldo(10_000, fallas, MEDIO))).toEqual([20_000, 40_000]);
+    expect(esperaDeRespaldo(20_000, 1, MEDIO)).toBe(40_000);
+    expect(esperaDeRespaldo(30_000, 1, MEDIO)).toBe(60_000);
+  });
+
+  it("nunca pasa de un minuto, por más fallas que lleve y caiga donde caiga el azar", () => {
+    expect(MS_TOPE_DE_ESPERA).toBe(60_000);
+    for (const cadaMs of [5_000, 10_000, 20_000, 30_000]) {
+      for (const fallas of [1, 2, 3, 4, 5, 8, 20, 400, 5_000]) {
+        for (const azar of AZARES) expect(esperaDeRespaldo(cadaMs, fallas, azar)).toBeLessThanOrEqual(MS_TOPE_DE_ESPERA);
+      }
+    }
+    expect([4, 5, 20, 5_000].map((fallas) => esperaDeRespaldo(5_000, fallas, MEDIO))).toEqual([60_000, 60_000, 60_000, 60_000]);
+  });
+
+  it("lleva un desfase al azar de ±20 %: cien pestañas que fallaron juntas no vuelven a preguntar en el mismo segundo", () => {
+    expect(esperaDeRespaldo(5_000, 1, 0)).toBe(8_000);
+    expect(esperaDeRespaldo(5_000, 1, 1)).toBe(12_000);
+    expect(esperaDeRespaldo(10_000, 2, 0)).toBe(32_000);
+    expect(esperaDeRespaldo(10_000, 2, 1)).toBe(48_000);
+    // Al tope, el azar solo acorta (entre 48 y 60 s): lo que pasaría del minuto se devuelve hacia abajo.
+    const alTope = AZARES.map((azar) => esperaDeRespaldo(5_000, 6, azar));
+    expect(Math.min(...alTope)).toBe(48_000);
+    expect(Math.max(...alTope)).toBe(60_000);
+    expect(new Set(alTope).size).toBeGreaterThan(3);
+    // Un azar que no es un número (o que se sale de 0 a 1) no rompe la cuenta.
+    expect(esperaDeRespaldo(5_000, 1, Number.NaN)).toBe(10_000);
+    expect(esperaDeRespaldo(5_000, 1, -3)).toBe(8_000);
+    expect(esperaDeRespaldo(5_000, 1, 7)).toBe(12_000);
+  });
+
+  it("nunca hace preguntar MÁS seguido que el ritmo de siempre: una pieza que ya pregunta cada minuto o más no cambia", () => {
+    for (const azar of AZARES) {
+      expect(esperaDeRespaldo(60_000, 3, azar)).toBe(60_000);
+      expect(esperaDeRespaldo(5 * 60_000, 3, azar)).toBe(5 * 60_000);
+      expect(esperaDeRespaldo(50_000, 1, azar)).toBeGreaterThanOrEqual(50_000);
+      for (const cadaMs of [5_000, 10_000, 20_000, 30_000]) {
+        for (const fallas of [1, 2, 3, 9]) expect(esperaDeRespaldo(cadaMs, fallas, azar)).toBeGreaterThan(cadaMs);
+      }
+    }
+  });
+
+  it("la espera creciente es la misma regla con la primera espera dicha: 30 s, y el doble (hasta el minuto) por cada falla más", () => {
+    expect([1, 2, 3, 50].map((fallas) => esperaCreciente(30_000, fallas, MEDIO))).toEqual([30_000, 60_000, 60_000, 60_000]);
+    expect(esperaCreciente(30_000, 1, 0)).toBe(24_000);
+    expect(esperaCreciente(30_000, 1, 1)).toBe(36_000);
+    for (const azar of AZARES) expect(esperaCreciente(30_000, 2, azar)).toBeLessThanOrEqual(MS_TOPE_DE_ESPERA);
+  });
+
+  it("LA CUENTA: una pieza de 5 s sin pulso preguntaba 12 veces por minuto; espaciada, 3 el primer minuto y 1 por minuto después", () => {
+    const preguntasEn = (desdeMs: number, hastaMs: number, espera: (fallas: number) => number) => {
+      let cuantas = 0;
+      // La primera pregunta por su cuenta sale en 0; cada una que sigue, después de su espera.
+      for (let t = 0, fallas = 1; t < hastaMs; t += espera(fallas++)) if (t >= desdeMs) cuantas++;
+      return cuantas;
+    };
+    const espaciada = (fallas: number) => esperaDeRespaldo(5_000, fallas, MEDIO);
+    const comoAntes = () => 5_000;
+    expect(preguntasEn(0, 60_000, comoAntes)).toBe(12);
+    expect(preguntasEn(0, 60_000, espaciada)).toBe(3); // a los 0, 10 y 30 s
+    expect(preguntasEn(60_000, 120_000, espaciada)).toBe(1);
+    expect(preguntasEn(5 * 60_000, 10 * 60_000, espaciada)).toBe(5);
+    expect(preguntasEn(5 * 60_000, 10 * 60_000, comoAntes)).toBe(60);
+  });
+});
+
+describe("con el pulso fallando, a una pieza se la atiende solo cuando le toca", () => {
+  it("no se adelanta a nadie para juntar viajes: sin pulso no hay viaje que compartir, y adelantar acortaría su espera", () => {
+    const tickets = turno(1, 5_000, 30_000);
+    const precios = turno(2, 10_000, 31_000);
+    const estacion = turno(3, 10_000, 29_000, { oculta: true });
+    // Con el pulso sano, a precios (le falta 1 s, menos de medio compás) se la atiende con tickets…
+    expect(aQuienesLesToca([tickets, precios], true, 30_000)).toEqual([1, 2]);
+    // …fallando, cada una a su hora.
+    expect(lesTocaPorSuCuenta([tickets, precios], true, 30_000)).toEqual([1]);
+    expect(lesTocaPorSuCuenta([tickets, precios], true, 31_000)).toEqual([1, 2]);
+    // Con la pestaña oculta, solo las estaciones.
+    expect(lesTocaPorSuCuenta([tickets, precios, estacion], false, 31_000)).toEqual([3]);
   });
 });
 
