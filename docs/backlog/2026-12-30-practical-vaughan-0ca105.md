@@ -9,3 +9,5 @@ No cambiado, lo decide Felipe:
 
 Sin probar:
 - [ ] iPhone y Safari de verdad.
+
+- [x] Auditoría «Al milímetro» de la fila «Marca nueva»: 0 graves, 0 medias, 0 leves (`docs/milimetro/auditorias/2026-12-30-recibir-marca-nueva-a-la-vista.md`).
