@@ -17,16 +17,22 @@
 //
 // EL TOPE. Con `CONSULTAS_A_LA_VEZ` (apagada de fábrica), las consultas de UNA petición viajan de a tantas y las demás esperan en fila.
 // Como la medición es una por petición, la fila también: una petición nunca espera por las consultas de otra.
+//
+// LAS LECTURAS QUE LA BASE RECHAZA POR OCUPADA, Y EL PLAZO (ADR-0786). Debajo del contador va SIEMPRE, se cuente o no, la fila de
+// `lectura-ocupada.ts`, también una por petición (la misma llave): una lectura rechazada (HTTP 429, `code: PT429`) espera ahí su turno y
+// se vuelve a pedir probando de a una, y ningún pedido a la base espera más de 20 s. Va debajo para que un reintento no cuente como otra
+// consulta de la pantalla; la línea dice aparte lo que pasó en esa fila. Por eso el cliente de Supabase del servidor ya no se crea
+// nunca sin `fetch` propio: con la línea apagada y sin tope, queda la fila sola.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache } from "react";
 import { crearMedicion, lineaDeDesarrollo, lineaDeRegistro, opcionesDelEntorno } from "./consultas-por-peticion";
+import { crearFilaDeLecturas } from "./lectura-ocupada";
 
-/** El `fetch` que cuenta de cada petición, por su almacén de cookies. `null`: en esa petición no hay nada que hacer (la línea apagada
- *  y sin tope). El `WeakMap` lo suelta solo cuando la petición termina. */
-const fetchDeCadaPeticion = new WeakMap<object, typeof fetch | null>();
+/** El `fetch` de cada petición, por su almacén de cookies. El `WeakMap` lo suelta solo cuando la petición termina. */
+const fetchDeCadaPeticion = new WeakMap<object, typeof fetch>();
 
 // Mientras se arma una pantalla, `cache()` devuelve lo mismo cada vez; fuera de eso, algo nuevo. Next junta las lecturas idénticas con
 // ese mismo `cache()` (`dedupe-fetch.js`): si aquí da lo mismo dos veces, ahora mismo las está juntando.
@@ -35,36 +41,43 @@ const sonda = typeof cache === "function" ? cache(() => ({})) : () => ({});
 const nextJuntaIdenticas = () => sonda() === sonda();
 
 /**
- * El `fetch` que cuenta las consultas de la petición dueña de `alcance` (el almacén de cookies que devolvió `await cookies()`) y, con
- * el tope encendido, las hace viajar de a tantas: el mismo para todos los clientes de Supabase de esa petición. `undefined` si no hay
- * nada que hacer: el cliente se crea como siempre.
+ * El `fetch` de la petición dueña de `alcance` (el almacén de cookies que devolvió `await cookies()`): el mismo para todos los clientes
+ * de Supabase de esa petición. Cuenta sus consultas y, con el tope encendido, las hace viajar de a tantas (ADR-0767); y siempre pone en
+ * fila las lecturas que la base rechaza por ocupada y corta a los 20 s el pedido sin respuesta (ADR-0786). `undefined` solo si aquí
+ * falla algo: ese cliente se crea como siempre.
  */
 export function fetchQueCuenta(alcance: object): typeof fetch | undefined {
   try {
     const guardado = fetchDeCadaPeticion.get(alcance);
-    if (guardado !== undefined) return guardado ?? undefined;
-    const nuevo = crearFetchDeLaPeticion() ?? null;
+    if (guardado) return guardado;
+    const nuevo = crearFetchDeLaPeticion();
     fetchDeCadaPeticion.set(alcance, nuevo);
-    return nuevo ?? undefined;
+    return nuevo;
   } catch {
-    // relleno-a-proposito: si aquí falla algo, esa petición no se cuenta y el cliente de Supabase sale como siempre.
+    // relleno-a-proposito: si aquí falla algo, esa petición no se cuenta ni hace fila, y el cliente de Supabase sale como siempre.
     return undefined;
   }
 }
 
-function crearFetchDeLaPeticion(): typeof fetch | undefined {
+function crearFetchDeLaPeticion(): typeof fetch {
+  // La fila de las rechazadas y el plazo: siempre. Le pregunta a Next lo mismo que el contador (si ahora junta las lecturas idénticas)
+  // para no ponerle señal a una lectura que Next respondería con otra.
+  const fila = crearFilaDeLecturas({ juntaLecturas: nextJuntaIdenticas });
   const { avisoDesde, formato, aLaVez, hayAlgoQueHacer } = opcionesDelEntorno({
     entorno: process.env.NODE_ENV,
     avisoDesde: process.env.CONSULTAS_AVISO_DESDE,
     aLaVez: process.env.CONSULTAS_A_LA_VEZ,
   });
-  if (!hayAlgoQueHacer) return undefined;
+  // Con la línea apagada y sin tope no se cuenta nada: queda la fila sola.
+  if (!hayAlgoQueHacer) return fila.fetch;
 
   // El contexto de ESTA petición, para volver a él cuando toque programar la línea: la consulta que cruza el umbral puede salir desde
   // dentro de una copia guardada (`unstable_cache`), y ahí Next no deja leer los encabezados.
   const enLaPeticion = AsyncLocalStorage.snapshot();
   let programada = false;
   const medicion = crearMedicion({
+    // Debajo del contador: una lectura que se reintenta es UNA consulta de la pantalla.
+    fetch: fila.fetch,
     aLaVez,
     juntaIdenticas: nextJuntaIdenticas,
     alContar(total) {
@@ -84,7 +97,8 @@ function crearFetchDeLaPeticion(): typeof fetch | undefined {
         after(async () => {
           const pantalla = await ruta;
           const foto = medicion.foto();
-          console.info(formato === "desarrollo" ? lineaDeDesarrollo(pantalla, foto) : JSON.stringify(lineaDeRegistro(pantalla, foto)));
+          const deLaFila = fila.foto();
+          console.info(formato === "desarrollo" ? lineaDeDesarrollo(pantalla, foto, deLaFila) : JSON.stringify(lineaDeRegistro(pantalla, foto, deLaFila)));
         });
       });
     },

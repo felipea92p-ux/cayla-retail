@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { leerPatrimonio, type PatrimonioCambios } from "@/lib/estados-financieros-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Estados financieros (ADR-0585). Solo LEE: cada cifra la calcula Postgres y la base decide quién ve qué
 // (`fn_ve_estados_financieros_de_todo`). Si una lectura falla, su tarjeta lo dice y las demás se dibujan igual (principio 9).
@@ -13,7 +14,7 @@ type Lectura<T> = { datos: T; falla: string | null };
 export const getPatrimonioEnFechas = cache(async function getPatrimonioEnFechas(desde: string, hasta: string): Promise<Lectura<PatrimonioCambios | null>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_patrimonio_en_fechas" as never, { p_desde: desde, p_hasta: hasta } as never);
-  if (error) return { datos: null, falla: `No se pudo leer lo tuyo de esas fechas: ${error.message}` };
+  if (error) return { datos: null, falla: fallaDeLectura("lo tuyo de esas fechas", error) };
   return { datos: leerPatrimonio(data), falla: null };
 });
 
@@ -21,6 +22,6 @@ export const getPatrimonioEnFechas = cache(async function getPatrimonioEnFechas(
 export const getPatrimonioCambios = cache(async function getPatrimonioCambios(mes: string, meses = 6): Promise<Lectura<PatrimonioCambios | null>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_patrimonio_cambios" as never, { p_mes: `${mes}-01`, p_meses: meses } as never);
-  if (error) return { datos: null, falla: `No se pudo leer lo tuyo: ${error.message}` };
+  if (error) return { datos: null, falla: fallaDeLectura("lo tuyo", error) };
   return { datos: leerPatrimonio(data), falla: null };
 });

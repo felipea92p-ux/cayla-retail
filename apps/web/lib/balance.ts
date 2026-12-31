@@ -16,6 +16,7 @@ import {
   type SaldoInicial,
   type UnidadBalance,
 } from "@/lib/balance-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Reportes ▸ Balance (ADR-0195 F7; contrato en 20260925170000_finanzas_balance.sql). Solo LEE: el Balance, la
 // comprobación y lo que es de cada tienda se calculan en Postgres, y la base ya filtra por cuenta (el Balance de CAYLA
@@ -23,7 +24,8 @@ import {
 // una lectura falla, la pantalla se dibuja igual y lo dice (principio 9): nunca muestra ceros como si fueran datos.
 
 type Lectura<T> = { datos: T; falla: string | null };
-const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
+// Con la base ocupada (PT429), la falla es «Finanzas está ocupada…» (ADR-0786); si no, «No se pudo leer <qué>: <lo que dijo la base>».
+const falla = fallaDeLectura;
 
 /** La comprobación antes de dibujar (solo el líder). */
 export const getConciliacion = cache(async function getConciliacion(corte: string): Promise<Lectura<Chequeo[]>> {

@@ -575,6 +575,38 @@ describe("la línea", () => {
     expect(linea).toMatchObject({ a_la_vez: 8, tope: 8, esperaron: 30, ms_en_espera: 950 });
     expect(Object.keys(linea).sort()).toEqual(["a_la_vez", "consultas", "esperaron", "evento", "identicas", "ms", "ms_en_espera", "ruta", "tope", "total"]);
   });
+
+  describe("lo que pasó en la fila de las lecturas rechazadas por ocupada (ADR-0786)", () => {
+    const corta: FotoDeConsultas = { total: 13, porNombre: { fn_balance_general: 1, fn_conciliacion_contable: 1 }, identicas: 0, aLaVez: 6, ms: 5210, ...SIN_TOPE };
+
+    it("si la base rechazó alguna, las dos líneas lo dicen aparte: los reintentos NO suman al total de consultas", () => {
+      const fila = { ocupadas: 3, reintentos: 5, sinLugar: 1, sinRespuesta: 0 };
+      expect(lineaDeDesarrollo("/finanzas/reportes/balance", corta, fila)).toBe(
+        "consultas /finanzas/reportes/balance: 13 a la base (6 a la vez, 5210 ms); la base rechazó 3 por ocupada (5 reintentos, 1 sin lugar)",
+      );
+      const linea = lineaDeRegistro("/finanzas/reportes/balance", corta, fila);
+      expect(linea).toMatchObject({ total: 13, ocupadas: 3, reintentos: 5, sin_lugar: 1, sin_respuesta: 0 });
+      // Solo cuentas: pueden salir a un registro (ADR-0424).
+      expect(Object.keys(linea).sort()).toEqual(["a_la_vez", "consultas", "evento", "identicas", "ms", "ocupadas", "reintentos", "ruta", "sin_lugar", "sin_respuesta", "total"]);
+      for (const clave of ["ocupadas", "reintentos", "sin_lugar", "sin_respuesta"] as const) expect(typeof linea[clave]).toBe("number");
+    });
+
+    it("un pedido cortado a los 20 s sin respuesta también se dice", () => {
+      const fila = { ocupadas: 0, reintentos: 0, sinLugar: 0, sinRespuesta: 2 };
+      expect(lineaDeDesarrollo("/caja", corta, fila)).toBe("consultas /caja: 13 a la base (6 a la vez, 5210 ms); 2 sin respuesta (cortadas por tiempo)");
+      expect(lineaDeRegistro("/caja", corta, fila)).toMatchObject({ ocupadas: 0, reintentos: 0, sin_lugar: 0, sin_respuesta: 2 });
+      expect(lineaDeDesarrollo("/caja", corta, { ocupadas: 1, reintentos: 1, sinLugar: 0, sinRespuesta: 1 })).toBe(
+        "consultas /caja: 13 a la base (6 a la vez, 5210 ms); la base rechazó 1 por ocupada (1 reintentos, 0 sin lugar); 1 sin respuesta (cortadas por tiempo)",
+      );
+    });
+
+    it("sin nada que decir (lo de todos los días), las líneas salen exactamente como antes", () => {
+      const nada = { ocupadas: 0, reintentos: 0, sinLugar: 0, sinRespuesta: 0 };
+      expect(lineaDeDesarrollo("/caja", foto, nada)).toBe(lineaDeDesarrollo("/caja", foto));
+      expect(lineaDeRegistro("/caja", foto, nada)).toEqual(lineaDeRegistro("/caja", foto));
+      expect(Object.keys(lineaDeRegistro("/caja", foto, nada)).sort()).toEqual(["a_la_vez", "consultas", "evento", "identicas", "ms", "ruta", "total"]);
+    });
+  });
 });
 
 describe("opcionesDelEntorno", () => {

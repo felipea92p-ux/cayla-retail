@@ -20,6 +20,7 @@ import { CampanaDinero } from "@/components/finanzas/dinero/CampanaDinero";
 import { contadorDeCampana, filasDeCierres, filasDeEstado, itemsDeAtencion, porRegistrar } from "@/lib/dinero-estados-reglas";
 import { getAliadasConCuenta, getCuentasDeOtrasEmpresas, getSaldoDeAliadas } from "@/lib/cuenta-claure";
 import { chipsDisponible, notaCuentaOtraEmpresa } from "@/lib/cuenta-claure-reglas";
+import { sinFallasRepetidas } from "@/lib/lectura-ocupada";
 import Link from "next/link";
 
 // Finanzas ▸ Cuentas y dinero ▸ Dónde está (ADR-0195 F3; El telar, Felipe 2026-10-23). Lee en el servidor y deja a una pieza
@@ -115,7 +116,7 @@ export default async function CuentasDineroPage({ searchParams }: { searchParams
       cuentas={ctx.cuentas.datos}
       deuda={ctx.deuda}
       hoy={hoy}
-      fallas={[ctx.cuentas.falla, movimientos.falla, medios.falla, efectivo.falla, ctx.plataFalla, sinCuenta.falla, cierres.falla, proyeccion.falla, alertas.falla, planilla.falla].filter((f): f is string => !!f)}
+      fallas={sinFallasRepetidas([ctx.cuentas.falla, movimientos.falla, medios.falla, efectivo.falla, ctx.plataFalla, sinCuenta.falla, cierres.falla, proyeccion.falla, alertas.falla, planilla.falla])}
       panorama
       campana={<CampanaDinero filas={filasEstado} cierres={filasCierres} pendientes={pendientes} planilla={avisosPlanilla} cuentas={ctx.cuentas.datos} contador={contador} esLider={ctx.esLider} incompleto={avisosIncompletos} />}
     >

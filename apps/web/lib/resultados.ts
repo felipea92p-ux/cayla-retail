@@ -6,6 +6,7 @@ import { hoyLima } from "@/lib/fechas-lima";
 import { aplicarProvision, faltanSueldosPorFalla, hastaDeLaProvision, sueldosAEstaFecha } from "@/lib/planilla-provision-reglas";
 import { getProvisionPlanilla } from "@/lib/planilla-provision";
 import type { FaltaDelMes } from "@/lib/equilibrio-mes-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Reportes (ADR-0195 F5; contrato en 20260925130000_finanzas_diario_y_estado_de_resultados.sql). Solo LEE: toda
 // la plata se calcula en Postgres, sobre el diario `fn_asientos`, y la base ya filtra por cuenta (el líder, todo y el
@@ -15,7 +16,8 @@ import type { FaltaDelMes } from "@/lib/equilibrio-mes-reglas";
 type Lectura<T> = { datos: T; falla: string | null };
 /** `sueldosSinLeer`: las cifras se leyeron, pero los sueldos estimados no (tarea 43). No es `falla`: esa cambia todo el informe por un error, y las cifras se tienen que seguir viendo. */
 type LecturaER = Lectura<FilaER[]> & { sueldosSinLeer?: boolean };
-const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
+// Con la base ocupada (PT429), la falla es «Finanzas está ocupada…» (ADR-0786); si no, «No se pudo leer <qué>: <lo que dijo la base>».
+const falla = fallaDeLectura;
 
 /**
  * Una fila por ubicación que la cuenta ve; para el líder, además «De la empresa» y CAYLA. Los sueldos de un período que Dynamic

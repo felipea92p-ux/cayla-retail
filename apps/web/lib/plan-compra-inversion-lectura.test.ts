@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leerInversion, repartoDeLaCompra } from "./inversion-mercaderia-reglas";
+import { FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import {
   DIAS_HACIA_ADELANTE,
   FALLA_DEL_PLAN,
@@ -217,6 +218,31 @@ describe("cuando algo no se ofrece o se cae", () => {
       expect(sinFuncion.falla).toBeNull();
       expect(sinFuncion.datos).toHaveLength(1);
     }
+  });
+  it("si la base rechaza una lectura por ocupada (PT429, ADR-0786), la falla es «Finanzas está ocupada…», no el aviso de siempre", async () => {
+    const ocupada = () => err("Las lecturas pesadas están ocupadas", "PT429");
+    // La lista de campañas, la primera lectura de una campaña o cualquiera de las de después: en todas se dice lo mismo.
+    for (const nombre of [RPC_PLANES, RPC_PAGOS, RPC_PLAN, RPC_PEDIDO, RPC_PAGADO, "fn_plan_compra_plazo"]) {
+      const r = await leerInversionDeLasCampanas(base({ [nombre]: ocupada }), HOY);
+      expect(r, nombre).toEqual({ datos: null, falla: FRASE_LECTURA_OCUPADA });
+    }
+    // Con dos campañas y una sola rechazada: la otra se dibuja y la falla es la frase.
+    const dos = {
+      [RPC_PLANES]: () =>
+        ok({
+          planes: [
+            { id: "navidad", nombre: "Navidad 2026", desde: "2026-12-11", hasta: "2026-12-25", con_plan: 2, archivado: false, con_tope: false },
+            { id: "bf", nombre: "Black Friday", desde: "2026-11-27", hasta: "2026-11-29", con_plan: 2, archivado: false, con_tope: false },
+          ],
+          etiquetas: [],
+        }),
+      [RPC_PLAN]: (a: Record<string, unknown>) => (a.p_plan_id === "bf" ? ocupada() : ok(planDe("navidad", "Navidad 2026", "2026-12-11", "2026-12-25"))),
+    };
+    const r = await leerInversionDeLasCampanas(base(dos), HOY);
+    expect(r.falla).toBe(FRASE_LECTURA_OCUPADA);
+    expect(r.datos).toHaveLength(1);
+    // Y una falla que no es por ocupada sigue diciendo lo de siempre.
+    expect((await leerInversionDeLasCampanas(base({ [RPC_PLAN]: () => err("boom", "XX000") }), HOY)).falla).toBe(FALLA_DEL_PLAN);
   });
   it("una respuesta del plan que no se entiende es una falla, no un plan vacío", async () => {
     const r = await leerInversionDeLasCampanas(base({ [RPC_PLAN]: () => ok({ algo: "raro" }) }), HOY);

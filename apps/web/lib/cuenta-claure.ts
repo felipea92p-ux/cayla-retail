@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { leerCuentaOtraEmpresa, leerFilaClaure, resumenClaure, leerGastoClaure, leerPagoClaure, leerVentasClaure, type CuentaOtraEmpresa, type FilaClaure, type GastoClaure, type PagoClaure, type VentasClaure } from "@/lib/cuenta-claure-reglas";
 import type { Lectura } from "@/lib/cuentas-dinero";
 import { leerAliadasConCuenta, quienDeVarias, QUIEN_CLAURE, type AliadaConCuenta, type Quien } from "@/lib/empresas-aliadas-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Cuentas y dinero ▸ CLAURE (ADR-0560, 20261029004000 y 20261029011000). Todo sale de `fn_claure_cuenta` (lo cobrado) y
 // `fn_claure_pagos` (lo ya pagado), que miran solo lo que la cuenta ve (el líder, todo; con el módulo Cuentas y dinero, su sede). El saldo lo
@@ -66,7 +67,7 @@ export async function getCuentaClaure(): Promise<Lectura<CuentaClaure> & { sinAc
   ])) as unknown as [Respuesta, Respuesta, Respuesta, Respuesta];
   // Sin los gastos el saldo saldría más alto que el real, igual que sin los pagos: no se muestra una cifra a medias.
   const error = cuenta.error ?? pagos.error ?? gastos.error;
-  if (error) return { datos: { filas: [], pagos: [], gastos: [], desde: null }, falla: `No se pudo leer la cuenta con CLAURE: ${error.message}`, sinAcceso: error.code === "42501" };
+  if (error) return { datos: { filas: [], pagos: [], gastos: [], desde: null }, falla: fallaDeLectura("la cuenta con CLAURE", error), sinAcceso: error.code === "42501" };
   return {
     datos: {
       filas: ((cuenta.data ?? []) as Record<string, unknown>[]).map(leerFilaClaure),
@@ -102,7 +103,7 @@ export async function getCuentaAliada(empresaId: string): Promise<Lectura<Cuenta
     supabase.rpc("fn_aliada_gastos" as never, p),
   ])) as unknown as [Respuesta, Respuesta, Respuesta, Respuesta];
   const error = cuenta.error ?? pagos.error ?? gastos.error;
-  if (error) return { datos: { filas: [], pagos: [], gastos: [], desde: null }, falla: `No se pudo leer la cuenta con la empresa aliada: ${error.message}`, sinAcceso: error.code === "42501" };
+  if (error) return { datos: { filas: [], pagos: [], gastos: [], desde: null }, falla: fallaDeLectura("la cuenta con la empresa aliada", error), sinAcceso: error.code === "42501" };
   return {
     datos: {
       filas: ((cuenta.data ?? []) as Record<string, unknown>[]).map(leerFilaClaure),

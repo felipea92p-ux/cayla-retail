@@ -31,6 +31,7 @@ import {
 import { leerResumenFicha, type ResumenFicha } from "@/lib/gasto-fijo-ficha-reglas";
 import { dentroDeVer, juntarPaneles, juntarRecientes, partesDeVer } from "@/lib/gastos-varias-sedes";
 import { conNoEmite, leerNoEmiten, conPapelTardio, leerPapelesTardios } from "@/lib/gastos-no-emite-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 /** Todo lo que la cuenta ve: con varias sedes, lo que trae su sede en cada fila se lee así y se filtra con `dentroDeVer`. */
 const TODO: Ver = { clave: "todas", ubicacionId: null, soloEmpresa: false };
@@ -46,7 +47,8 @@ const vacioSalvoNavegacion = (e: unknown): never[] => {
   return [];
 };
 
-const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
+// Con la base ocupada (PT429), la falla es «Finanzas está ocupada…» (ADR-0786); si no, «No se pudo leer <qué>: <lo que dijo la base>».
+const falla = fallaDeLectura;
 
 export async function getCategoriasGasto(): Promise<CategoriaGasto[]> {
   const supabase = await createClient();
