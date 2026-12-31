@@ -13,11 +13,11 @@ Etapa 1 de cinco del estudio del 30 de diciembre, después de que la base dejara
 - [x] La guía de emergencia (`docs/datos/08-OPERACION.md` §6.4) y la regla (`.claude/rules/lecturas-pesadas.md`).
 
 ### Falta
-- [ ] **Pegar `20261230230000` en producción y encender el cupo** (Felipe, con las tiendas cerradas; los cinco pasos están en ADR-0786). Publicar la
+- [ ] **Pegar `20261230230000` en producción y encender el cupo** (Felipe, con las tiendas cerradas; los pasos están en ADR-0786). Publicar la
   web antes de encender. Después, refrescar el diccionario (`pnpm datos:generar:produccion`, `pnpm datos:comparar`): la tabla nueva no está en
   `docs/datos/`.
-- [ ] **El pool de la API en 15** (Supabase ▸ Data API ▸ Settings). No bajarlo a 10 sin el cupo encendido: medido, sin cupo las lecturas livianas
-  esperaron hasta 6,8 s.
+- [ ] **El pool de la API en 15** (Supabase ▸ Data API ▸ Settings; hoy 40). Se puede hacer ya. No bajarlo a 10 sin el cupo encendido: medido, sin
+  cupo las lecturas livianas esperaron hasta 6,8 s. Con 15 y sin cupo no está medido.
 - [ ] **Decidir el tope de consultas a la vez por petición** (`CONSULTAS_A_LA_VEZ`, ADR-0767; hoy apagado). Medido en la tormenta con el cupo
   encendido y el pool en 15: sin tope, mientras tres computadoras abren Finanzas la venta de control tarda 479 ms de p95 (máximo 1,2 s); con 4,
   144 ms. En local, con 4, el tramo de base de siete de diez pantallas creció entre 11 y 102 ms. Se prueba en Vercel con el antes y el después de
