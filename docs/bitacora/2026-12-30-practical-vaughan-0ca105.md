@@ -1,0 +1,4 @@
+## 2026-12-30 (Recibir: «Marca nueva» se ve al abrir la lista de marcas)
+Qué hice: en «Prenda nueva» de Recibir, la lista de marcas lleva al pie una fila fija «Marca nueva» (al escribir un nombre que no está dice «Crear «…»»). Abre la hoja de siempre: la marca y quién la trae; sin aviso, «+ Agregar proveedor» va arriba de la lista de proveedores. En un envío de Compras la hoja vuelve a decir «¿Llegó de otro proveedor? Recíbelo aparte con «Sin aviso»».
+Por qué así: crear la marca con su proveedor ya existía (ADR-0635), pero la opción salía recién al escribir un nombre que no estaba: al abrir la lista nadie veía que se podía, y Felipe lo pidió como si faltara. No se tocó la base ni la regla de la guía: en un envío de Compras el proveedor sigue siendo uno de su guía.
+Felipe se lleva: probado en local (banco propio) a 1024 y 375 px: marca nueva con proveedor nuevo en un envío sin aviso, y marca nueva en un envío con guía. Sin probar en iPhone real.
