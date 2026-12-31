@@ -2527,6 +2527,12 @@ espaciado; la puerta `/gestion/page.tsx` redirige a la primera que la cuenta ve)
     Tablas `periodos`, `periodo_cierres`, `diario_cerrado` (con hash); disparadores de bloqueo por fecha en gastos, compras
     y sus pagos y notas, reembolsos, activos, movimientos de dinero, ventas de prueba y costo de lo vendido.
   - `/finanzas/resumen` → también «Cada sede, junta» (tarea 27 de «Las 36», 2026-11-06): `getEstadoResultados` + `getBalancePorTienda` → `lib/sedes-juntas-reglas.ts` → `components/finanzas/SedesJuntas.tsx`. Los sueldos estimados de un tramo se piden en un solo lugar (`hastaDeLaProvision`, `lib/planilla-provision-reglas.ts`).
+  - **Desde 2026-12-30 (ADR-0786, `20261230230000`, aún no está en producción y nace apagado):** las lecturas pesadas de Finanzas piden turno en
+    la base (`retail.fn_cupo_de_lectura_pesada`: la llaman `fn_asientos`, `fn_dinero_libro_armar`, `fn_resumen_finanzas_partes`,
+    `fn_costo_estimado_resumen` y `fn_finanzas_confianza`); la que no cabe vuelve con `PT429` y el cliente de Supabase del servidor la reintenta en
+    orden (`lib/lectura-ocupada.ts`, dentro del `fetch` por petición de `lib/consultas-por-peticion-servidor.ts`); si vence sus 20 s, el panel dice
+    «Finanzas está ocupada». «Te toca» se pide al abrir Finanzas y no en cada cambio de ruta (`lib/finanzas-te-toca-reglas.ts`), y `PreciosEnVivo`
+    no rehace las pantallas bajo `/finanzas` (`lib/precios-en-vivo-reglas.ts`).
   - `/finanzas/resumen` → **desde 2026-11-13, por bloques (ADR-0661)**: el Resumen se lee en TRES lecturas a la vez de
     `fn_resumen_finanzas_partes` (`lectorDelResumen`, `lib/resumen-finanzas.ts`; los grupos y cómo se juntan en `lib/resumen-finanzas-partes.ts`;
     `fn_resumen_finanzas` es su envoltorio con todas las partes, migración `20261113235000`). La página espera solo la rápida (`rapido`) y le pasa
