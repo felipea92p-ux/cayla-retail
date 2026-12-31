@@ -71,10 +71,18 @@ Un nombre largo baja de línea; ya no termina en «…».
 - Si otra persona llevó la prenda que se tiene en la mano, la mesa se queda en ella y lo dice.
 - Si dos cuentan la misma línea, gana la última (decisión 9 de ADR-0393) y el aviso dice qué talla cambió. **Abierto:** juntar por talla, para que solo se pise la casilla que
   las dos tocaron. Cabe en la pantalla, sin migración; lo decide Felipe.
+- Una pantalla atrasada no vuelve a repartir lo que ya entró: si otra persona llevó al stock una parte de la línea y la pantalla guarda con la versión de antes más prendas de las que
+  quedan, la base lo rechaza (`recepcion_ya_entro`) y la mesa relee. En lo que no entró al stock sigue ganando la última.
+- «Anular» dice cuántas prendas contadas mostró su hoja (encabezado `x-contadas-vistas`). Si ya son otras, la base no anula y la hoja relee. Sin el encabezado anula como siempre.
+- Una línea nueva cuya respuesta se pierde no se crea dos veces: la pantalla relee y adopta la que la base creó (`lineaRecienCreada`, `lib/recepcion-conteo-memoria.ts`).
 
 **La base**
 - `fn_portada_de_recibir` y `fn_catalogo_para_recibir`: solo lectura, preguntan una vez si la cuenta es del equipo. Sin ellas la portada y la galería funcionan con menos fotos.
 - `cambiar_precios_en_recepcion` rechazaba el precio nuevo de una prenda si lo contado no estaba repartido entero. Con esto se podía llevar una parte, pero no con precio nuevo.
+- **Lo que cuidaba solo la pantalla (`20261230221000`, auditoría del 2026-12-30).** `llevar_al_stock_con_precio` guarda el precio nuevo y el stock en una transacción: si el stock no
+  entra, el precio no queda. No trae regla nueva: el precio se mide como siempre contra el costo de catálogo, no contra el que entra, y la pantalla avisa «Pierdes S/ X» sin frenar. La
+  portada dice las dañadas aparte y no pide proveedor de una línea «Sin marca» (el cierre tampoco, ADR-0752). Tres de sus cuatro partes son reemplazos anclados sobre la función viva:
+  si se repega `20261229233000`, `20261013171000` o `20261103173000`, hay que repegar `20261230221000` después. Vigila `pnpm pruebas:recibir-defensas`.
 
 ## Lo que se retiró
 

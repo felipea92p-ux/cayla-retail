@@ -53,8 +53,6 @@ export const RPC_ANOTAR_COSTO = "anotar_costo_al_recibir";
 export const RPC_PRECIO_RECEPCION = "cambiar_precio_en_recepcion";
 /** ¿Se podría guardar este precio?, con el motivo si no: la misma regla que `cambiar_precio_en_recepcion`, sin guardar nada (`20261026180000`). Lectura. */
 export const RPC_VALIDAR_PRECIO = "validar_precio_en_recepcion";
-/** El precio de varias combinaciones (color y talla) de una prenda del envío, todo o nada (20261028234000). */
-export const RPC_PRECIOS_RECEPCION = "cambiar_precios_en_recepcion";
 export const RPC_RESOLVER_PENDIENTE = "resolver_pendiente_envio";
 /** «Crear ahora» deja la prenda creada en «Para después» (ADR-0393, 2026-10-26; migración `20261026163000`). */
 export const RPC_LIGAR_PRENDA = "ligar_prenda_a_pendiente";
@@ -111,6 +109,14 @@ export const TOPES_CONTEO = { contadas: 99999, descripcionNueva: 200, nota: 300,
 
 /** Pistas que la pantalla trata distinto del mensaje de la base (que ya viene en palabras de tienda). */
 export const HINT_CONTEO_CAMBIADO = "conteo_cambiado";
+/** `guardar_conteo_envio` no guardó: lo escrito volvía a repartir una prenda que ya entró al stock de esa línea (migración `20261230221000`). */
+export const HINT_YA_ENTRO = "recepcion_ya_entro";
+/** Lo que se le dice a quien contaba: lo mismo si lo nota la pantalla o si lo frena la base. */
+export const TEXTO_YA_ENTRO = "Una parte de esta línea ya entró al stock. Revisa lo que falta contar.";
+/** `cancelar_recepcion_envio` no anuló: lo contado ya no es lo que la hoja «Anular» dijo que se descartaba (migración `20261230221000`). */
+export const HINT_ENVIO_CONTEO_CAMBIADO = "envio_conteo_cambiado";
+/** El encabezado con que la hoja «Anular» dice cuántas prendas contadas vio. */
+export const ENCABEZADO_CONTADAS_VISTAS = "x-contadas-vistas";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Lectores tolerantes

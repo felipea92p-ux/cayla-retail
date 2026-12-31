@@ -2121,6 +2121,11 @@ export const PRUEBAS = [
   // nada, ni un costo a nadie. ROLLBACK.
   "pruebas:portada-de-recibir",
 
+  // Recibir: lo que cuidaba solo la pantalla lo cuida también la base (ADR-0781, 20261230221000): la portada no pide proveedor de lo «Sin marca» y
+  // dice las dañadas; una versión vieja no vuelve a repartir lo que ya entró al stock; «Anular» frena si lo contado ya es otro (encabezado
+  // x-contadas-vistas, sin cambiar su firma); y el precio nuevo y el stock entran juntos o no entra ninguno. ROLLBACK.
+  "pruebas:recibir-defensas",
+
   // «Nos debe» (ADR-0362, fase 5a): solo un faltante «no vino» es deuda del proveedor; se salda con la prenda, a mano con nota o en la
   // próxima recepción (la más antigua primero), nunca más de lo debido (tampoco con dos sesiones a la vez); lo resuelto solo se agrega;
   // saldo a favor y depósito, «todavía no». ROLLBACK, salvo el caso de dos sesiones: commitea un envío de prueba y lo borra al terminar.

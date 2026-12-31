@@ -12,7 +12,7 @@ import { Casilla } from "@/components/ui/Casilla";
 import { Modal } from "@/components/ui/Modal";
 import { TEXTO_SIN_RESPUESTA, TEXTO_YA_NO_CALZA, armarCierre, porLoEscritoAlCerrar, porQueAparte, seCierraJunto, type CierreListo } from "@/lib/cerrar-juntos-reglas";
 import { diaLargo } from "@/lib/ingresos-reglas";
-import { marcasDichas, type FilaDeEnvio } from "@/lib/envios-de-la-sede-reglas";
+import { aLaVenta, marcasDichas, textoEnElStock, type FilaDeEnvio } from "@/lib/envios-de-la-sede-reglas";
 import { esFalloDeRed, esRespuestaIncierta } from "@/lib/error-escritura";
 import { diaLima } from "@/lib/fechas-lima";
 import { leerBorradorDelCierre } from "@/lib/recepcion-cierre-borrador";
@@ -65,6 +65,7 @@ export function CerrarJuntos({
   const abiertos = Object.keys(fallas).length;
   const guia = useGuiaCampos([{ id: "cerrar-juntos-quien", nombre: "Quién cierra", requerido: true, hecho: responsable.listo, pendiente: "Elige quién cierra." }]);
   const total = elegidos.reduce((a, f) => a + f.enStock, 0);
+  const todasALaVenta = elegidos.every((f) => aLaVenta(f) === f.enStock);
 
   async function cerrarUno(f: FilaDeEnvio, firma: Firma | null): Promise<Falla | null> {
     const falla = (e: Parameters<typeof mensajeAlGuardar>[0], contexto: string): Falla => ({
@@ -137,7 +138,7 @@ export function CerrarJuntos({
 
   const titulo = cerrando ? "Cerrando" : elegidos.length > 0 ? `Cerrar ${envios(elegidos.length)}` : listos.size > 0 ? `${envios(listos.size)} ${listos.size === 1 ? "cerrado" : "cerrados"}` : "Cerrar envíos";
   return (
-    <Modal tamano="ancha" conCerrar bloqueado={cerrando} onClose={onClose} titulo={titulo} subtitulo={total > 0 ? `${textoPrendas(total)}, ${total === 1 ? "ya está" : "todas"} en el stock` : undefined}>
+    <Modal tamano="ancha" conCerrar bloqueado={cerrando} onClose={onClose} titulo={titulo} subtitulo={total === 0 ? undefined : todasALaVenta ? `${textoPrendas(total)}, ${total === 1 ? "ya está" : "todas"} en el stock` : textoEnElStock(elegidos)}>
       {(cerrarHoja) => (
         <div className="rp-hoja space-y-4">
           <ul className="rp-renglones" aria-label="Envíos completos">

@@ -33,12 +33,12 @@
   "roles": "{public}",
   "schemaname": "retail",
   "tablename": "avio_clases",
-  "with_check": "(auth.role() = 'authenticated'::text)"
+  "with_check": "( SELECT retail.fn_tiene_acceso_retail() AS fn_tiene_acceso_retail)"
  },
  {
   "cmd": "SELECT",
   "policyname": "avio_clases_select",
-  "qual": "(auth.role() = 'authenticated'::text)",
+  "qual": "( SELECT retail.fn_tiene_acceso_retail() AS fn_tiene_acceso_retail)",
   "roles": "{public}",
   "schemaname": "retail",
   "tablename": "avio_clases",

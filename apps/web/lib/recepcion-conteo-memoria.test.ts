@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { conLoMasNuevo, conteoTrasLlevar, conteosRecordados, loQueLaLecturaNoTrae, recordarConteos } from "./recepcion-conteo-memoria";
+import { conLoMasNuevo, conteoTrasLlevar, conteosRecordados, lineaRecienCreada, loQueLaLecturaNoTrae, recordarConteos } from "./recepcion-conteo-memoria";
 import { claveDe, type ConteoDeLinea, type ConteosDelEnvio } from "./recepcion-conteo-reglas";
 
 // Recibir ▸ Contar al volver con «atrás» (medido en local el 2026-11-11, ENV-001244): Next dibuja la página que guardó su router, con lo
@@ -232,5 +232,42 @@ describe("una respuesta perdida al llevar no se toma por rechazo, y su marca sob
   it("una prenda nueva que ya quedó en el catálogo no presta su marca a la siguiente", () => {
     expect(mesa).toContain("creadasSinPoner.current.add(usada)");
     expect(mesa).toMatch(/creadasSinPoner\.current\.has\(previa\.token\)[\s\S]{0,160}previa = undefined/);
+  });
+});
+
+describe("una línea que se mandó a crear y no volvió respuesta (auditoría 2026-12-30)", () => {
+  const cat = { id: "cat-1", nombre: "Blusas", prefijo: "BLU", familia: null };
+  const marca = { id: "mar-1", nombre: "Kantu" };
+  const prov = { id: "pro-1", nombre: "Proveedor de prueba" };
+  const reparto = { prendas: [{ productoId: "p-1", cantidad: 4, variantes: null }], nuevas: [] } as unknown as ConteoDeLinea["separado"];
+  const mandado = { contadas: 4, separado: reparto, proveedorId: "pro-1", categoriaId: "cat-1", marcaId: "mar-1" };
+  const creada = linea({ extraPosicion: 7, categoria: cat, marca, proveedor: prov, contadas: 4, separado: reparto, version: 1 });
+
+  it("la que no se conocía y calza con lo mandado es esa: se adopta, no se crea otra", () => {
+    const vieja = linea({ extraPosicion: 2, categoria: cat, marca, proveedor: prov, contadas: 4, separado: reparto });
+    expect(lineaRecienCreada(new Set([claveDe(vieja)]), [vieja, creada], mandado)).toBe(creada);
+  });
+  it("si no llegó a crearse, no hay nada que adoptar: se puede volver a intentar", () => {
+    const vieja = linea({ extraPosicion: 2, categoria: cat, marca, proveedor: prov, contadas: 4, separado: reparto });
+    expect(lineaRecienCreada(new Set([claveDe(vieja)]), [vieja], mandado)).toBeNull();
+  });
+  it("otra cantidad, otra marca, otro proveedor u otro reparto no es la que se mandó", () => {
+    const nadie = new Set<ReturnType<typeof claveDe>>();
+    expect(lineaRecienCreada(nadie, [{ ...creada, contadas: 5 }], mandado)).toBeNull();
+    expect(lineaRecienCreada(nadie, [{ ...creada, marca: { id: "mar-2", nombre: "Quena" } }], mandado)).toBeNull();
+    expect(lineaRecienCreada(nadie, [{ ...creada, proveedor: null }], mandado)).toBeNull();
+    expect(lineaRecienCreada(nadie, [{ ...creada, separado: { prendas: [], nuevas: [] } }], mandado)).toBeNull();
+    // Una línea de la guía nunca es «la que se creó».
+    expect(lineaRecienCreada(nadie, [{ ...creada, despachoItemId: "item-1", extraPosicion: null }], mandado)).toBeNull();
+  });
+  it("mandada sin proveedor, la base le pone el suyo (el del envío o el de la marca): se reconoce igual", () => {
+    // Reproducido en local el 2026-12-30: la línea volvía con proveedor y no se adoptaba; el segundo toque creaba otra.
+    expect(lineaRecienCreada(new Set(), [creada], { ...mandado, proveedorId: null })).toBe(creada);
+  });
+  it("sin marca y sin proveedor también se reconoce; con dos iguales, la primera", () => {
+    const sinMarca = linea({ extraPosicion: 9, categoria: cat, marca: null, proveedor: null, contadas: 0, version: 1 });
+    const otraIgual = { ...sinMarca, extraPosicion: 8 };
+    const pedido = { contadas: 0, separado: { prendas: [], nuevas: [] }, proveedorId: null, categoriaId: "cat-1", marcaId: null };
+    expect(lineaRecienCreada(new Set(), [sinMarca, otraIgual], pedido)?.extraPosicion).toBe(8);
   });
 });
