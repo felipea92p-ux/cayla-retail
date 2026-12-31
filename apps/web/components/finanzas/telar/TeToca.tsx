@@ -10,18 +10,18 @@ import { Vacio } from "@/components/ui/Vacio";
 import { TituloGrupo } from "@/components/ui/TituloSeccion";
 import { rutaActiva } from "@/lib/menu";
 import { agruparPendientes, frasesDeTeToca } from "@/lib/finanzas-te-toca-reglas";
-import { useAvisarPantallaRefrescada, usePendientesTelar } from "@/components/finanzas/telar/usePendientesTelar";
+import { usePendientesTelar } from "@/components/finanzas/telar/usePendientesTelar";
 
 /**
  * «Te toca» de la mesa de mando (El telar): un botón con cuántas cosas te tocan en Finanzas para la sede elegida, y el cajón que las
  * junta por submódulo —primero las del submódulo donde estás— con el botón que lleva a resolver cada una. Pregunta a
- * `/api/finanzas/te-toca` al abrir la pantalla, al cambiar de sede, tras un guardado y al volver a la pestaña, sin loader; si no responde, el
- * botón queda sin número. `leidaEn`: la marca con que el layout se dibujó, que cambia con cada `router.refresh()`.
+ * `/api/finanzas/te-toca` al abrir Finanzas, al cambiar de sede, tras un guardado y, al volver a la pestaña, si pasaron 5 minutos, sin
+ * loader; al pasar de una pantalla de Finanzas a otra muestra la última respuesta (`usePendientesTelar`). Si no responde, el botón queda
+ * sin número. `leidaEn`: la marca con que el layout se dibujó, que cambia con cada `router.refresh()`.
  */
 export function TeToca({ submodulos, leidaEn }: { submodulos: { clave: string; etiqueta: string; ruta: string }[]; leidaEn: number }) {
   const pathname = usePathname();
-  const { lista, incompleto, varias } = usePendientesTelar();
-  useAvisarPantallaRefrescada(leidaEn);
+  const { lista, incompleto, varias } = usePendientesTelar(leidaEn);
   const dice = frasesDeTeToca(varias);
   const [abierto, setAbierto] = useState(false);
 

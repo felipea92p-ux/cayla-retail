@@ -1,5 +1,6 @@
 // Reglas puras de `usePreciosEnVivo.ts`, aparte por la misma razón que `stock-en-vivo-reglas.ts`: el hook importa
-// `@/lib/supabase/client`, y esa cadena no se prueba con Vitest. Lo puro se prueba acá.
+// `@/lib/supabase/client`, y esa cadena no se prueba con Vitest. Lo puro se prueba acá. Al final va también la regla de qué pantallas
+// rehace el marco cuando cambia el catálogo (`refrescaConElCatalogo`, de `components/PreciosEnVivo.tsx`).
 //
 // EL PROBLEMA (Felipe, 2026-10-08): con Vender abierta, cambió el precio de una prenda y le quitó una etiqueta de
 // descuento desde otra pestaña, y la caja siguió mostrando el precio y el descuento de antes. Vender lee el catálogo
@@ -174,4 +175,31 @@ export function ticketConPreciosAlDia<L extends LineaDelTicket>(
     return linea;
   });
   return { carrito: cambio ? nuevo : carrito, cambiaron, porRevisar };
+}
+
+// ---- El refresco del marco (`components/PreciosEnVivo.tsx`) ------------------------------------------------------------------------
+
+/**
+ * Las pantallas que el marco NO rehace cuando cambia el catálogo o una campaña. Va la raíz de la ruta: cubre todo lo que cuelga de ella.
+ *
+ * POR QUÉ FINANZAS. `<PreciosEnVivo />` rehace la pantalla abierta cada vez que sube la versión del catálogo, y esa versión sube unas
+ * 294 veces al día: con un precio, pero también con un costo, una foto o un código de barras. En Finanzas nadie vende ni mira precios de
+ * etiqueta, y sus pantallas son de las más caras de armar (cada una rearma el libro diario): rehacerlas con cada foto era pagar esa
+ * cuenta por nada (ADR-0786: el 2026-12-30 las lecturas de Finanzas acumuladas dejaron la base sin responder). Lo que alguna tome del catálogo o de las campañas (un
+ * costo, el reporte de campañas) ya no se pone al día solo mientras la pantalla está abierta: se lee al entrar a ella.
+ *
+ * QUÉ PASA AHÍ. El refresco no se pierde: queda debiéndose y se hace UNA vez al salir a otra pantalla, por muchos cambios que hubiera
+ * (`PreciosEnVivo`). Hace falta porque «atrás» dibuja la copia que el navegador guardó de la pantalla anterior (y un enlace también,
+ * antes de los 30 s de `staleTimes`): sin ese refresco, Productos o Existencias volverían con el precio de antes y nada los pondría al
+ * día. Con él se ponen al día además los contadores del menú y las reglas del precio sugerido, que viajan en el marco.
+ *
+ * CÓMO SUMAR OTRA RUTA. Solo si se comprobó que nada de lo que muestra depende del catálogo ni de las campañas: se agrega su raíz aquí
+ * y en la prueba «de todas las pantallas del menú…» de `precios-en-vivo-reglas.test.ts`, que hoy exige que sean solo las de Finanzas.
+ * Vender, Apartar y todo lo que muestre un precio no entran nunca.
+ */
+const SIN_REHACER_CON_EL_CATALOGO: readonly string[] = ["/finanzas"];
+
+/** ¿El marco rehace esta pantalla cuando cambia el catálogo o una campaña? Recibe la ruta sin la consulta (`/finanzas/resumen`). */
+export function refrescaConElCatalogo(pathname: string): boolean {
+  return !SIN_REHACER_CON_EL_CATALOGO.some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`));
 }
