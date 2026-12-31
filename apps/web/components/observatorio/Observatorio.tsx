@@ -7,7 +7,8 @@ import "@/app/estilos/por-pantalla/observatorio.css";
 //
 // Las cuentas son puras (`lib/observatorio-reglas.ts`): al cambiar de periodo o de tienda no se vuelve a la base. Cada 30 s
 // (con la pestaña a la vista) se lee de nuevo `/api/observatorio`: una venta nueva hace una onda en su tienda y entra al
-// ticker. El panel de una tienda se pide al acercarse (o al pasar el mouse por su nombre) y queda guardado.
+// ticker. El panel de una tienda se pide al acercarse (o al pasar el mouse por su nombre) y queda guardado. Esa lectura no
+// insiste (`lib/sondeo-suelto.ts`): de a una, cortada a los 10 s, y si falla, la siguiente espera un minuto en vez de 30 s.
 //
 // Movimiento (ADR-0136, con las excepciones de señal de ADR-0322): la entrada en cascada, el zoom, las cifras que cuentan o
 // ruedan y los trazos que se dibujan responden a una acción o a la llegada; el latido de las tiendas con caja abierta, el
@@ -17,6 +18,7 @@ import "@/app/estilos/por-pantalla/observatorio.css";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as EventoPuntero, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { CIUDAD_DE_TIENDA } from "@/lib/observatorio-mapa";
+import { corteDeSondeo, sondeoSuelto } from "@/lib/sondeo-suelto";
 import {
   ABRE,
   calcular,
@@ -180,16 +182,21 @@ export function Observatorio({
     setTiendaDatos((d) => (leido === null && modo === "silencioso" && d[id] ? d : { ...d, [id]: leido }));
   }, []);
 
-  // Cada 30 s, con la pestaña a la vista y fuera de «Repetir el día».
+  // Cada 30 s, con la pestaña a la vista y fuera de «Repetir el día». No insiste (2026-12-30): no sale una lectura si la anterior
+  // no volvió, se corta a los 10 s, y si falla la siguiente espera un minuto (antes: cada 30 s pasara lo que pasara).
   useEffect(() => {
     let vigente = true;
-    const leer = async () => {
-      if (document.hidden || intervalo.current !== null) return;
+    const puede = () => !document.hidden && intervalo.current === null;
+    /** Una lectura. Dice si el servidor respondió (`false`: no respondió, y la siguiente se espacia). */
+    const leer = async (): Promise<boolean> => {
+      if (!puede()) return true;
       try {
-        const r = await fetch("/api/observatorio", { cache: "no-store", headers: { "x-espera": "no" } });
-        if (!r.ok || !vigente) return;
+        const r = await fetch("/api/observatorio", { cache: "no-store", headers: { "x-espera": "no" }, signal: corteDeSondeo() });
+        if (!vigente) return true;
+        if (!r.ok) return false;
         const nuevo = ((await r.json()) as { datos: DatosObservatorio | null }).datos;
-        if (!nuevo || !vigente) return;
+        if (!vigente) return true;
+        if (!nuevo) return false;
         const llegaron = ventasNuevas(datosRef.current.hoyVentas, nuevo.hoyVentas);
         if (llegaron.length) {
           const marcas = llegaron.map((v) => ({ id: v.id, tienda: v.u }));
@@ -199,18 +206,20 @@ export function Observatorio({
           for (const id of new Set(llegaron.map((v) => v.u))) if (pedidas.current.has(id)) void pedir(id, "silencioso");
         }
         setDatos(nuevo);
+        return true;
       } catch {
-        // Sin red por un momento: la pantalla sigue con lo último que leyó y vuelve a probar en 30 s.
+        // relleno-a-proposito: sin red, o sin respuesta a tiempo, la pantalla sigue con lo último que leyó; el `false` le dice al reloj que espacie la lectura que sigue
+        return false;
       }
     };
-    const t = setInterval(leer, 30000);
+    const reloj = sondeoSuelto({ cadaMs: 30_000, vuelta: leer, puede, alArrancar: false });
     const alVolver = () => {
-      if (!document.hidden) void leer();
+      if (!document.hidden) reloj.ya();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {
       vigente = false;
-      clearInterval(t);
+      reloj.parar();
       document.removeEventListener("visibilitychange", alVolver);
     };
   }, [pedir]);

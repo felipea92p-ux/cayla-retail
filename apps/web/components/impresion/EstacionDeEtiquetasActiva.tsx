@@ -6,6 +6,7 @@ import { useSedeActiva } from "@/components/SedeActiva";
 import { HojaEtiquetasPrecio, ID_HOJA_ETIQUETAS, modoDeEtiquetasGuardado } from "@/components/impresion/HojaEtiquetasPrecio";
 import { imprimirEtiquetasSinCuadro } from "@/components/impresion/imprimirEtiquetasSinCuadro";
 import { createClient } from "@/lib/supabase/client";
+import type { SuscripcionAlPulso } from "@/lib/pulso-de-pestana";
 import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
 import { colaDelPulso, tocaMiradaDeRespaldo } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
@@ -76,6 +77,11 @@ const imagenesListas = () =>
  * sin ayudante (Windows con `--kiosk-printing`), solo la pestaña que se ve (`puedeImprimirAhora`); con el ayudante —Mac o, desde
  * ADR-0750, Windows— desde cualquier pestaña. Montada una vez en el
  * marco del ERP: imprime en cualquier pantalla del almacén. Todo va con `x-espera: no`: no tapa la pantalla con el loader.
+ *
+ * Con la pestaña atrás NO se pausa; solo se espacia mientras algo falla (2026-12-30): si falla el pulso, o si la cola rechaza la
+ * pregunta (`anotar`), la vuelta que sigue llega al doble (10 s), después a los 20 s, a los 40 s y de ahí cada minuto, hasta que
+ * responda. `tomar_etiquetas` NO lleva tiempo de espera en el navegador, a propósito: cortar la espera no cancela la toma en la base,
+ * y la tanda quedaría tomada sin que nadie la imprima (vuelve a la cola a los 2 minutos, y a los 5 intentos se deja).
  */
 export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolean }) {
   const sede = useSedeActiva();
@@ -88,6 +94,8 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
   const ultimaPregunta = useRef<number | null>(null);
   // La última pregunta a la cola falló: se le sigue preguntando en cada vuelta, como antes, hasta que responda.
   const colaCaida = useRef(false);
+  // La suscripción al pulso: a ella se le dice si la cola respondió, para que espacie las vueltas mientras falla.
+  const delPulso = useRef<SuscripcionAlPulso | null>(null);
 
   const revisar = useCallback(async () => {
     // Sin ayudante imprime solo la pestaña que se ve (`puedeImprimirAhora`): la de atrás no toma nada y, al volver a verse, revisa en el acto.
@@ -109,10 +117,12 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
         if (error) {
           colaCaida.current = true;
           setSinCola(true);
+          delPulso.current?.anotar(false);
           return;
         }
         colaCaida.current = false;
         setSinCola(false);
+        delPulso.current?.anotar(true);
         const fila = (Array.isArray(data) ? data[0] : null) as Fila | null;
         setPendientes(fila?.pendientes ?? 0);
         if (!fila?.impresion_id) return;
@@ -154,7 +164,11 @@ export function EstacionDeEtiquetasActiva({ porAyudante }: { porAyudante: boolea
       setSinCola(false);
       setPendientes(cola.pendientes);
     });
-    return () => pulso.soltar();
+    delPulso.current = pulso;
+    return () => {
+      delPulso.current = null;
+      pulso.soltar();
+    };
   }, [ubicacionId, porAyudante, revisar]);
 
   return (

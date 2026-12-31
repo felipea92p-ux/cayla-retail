@@ -21,6 +21,8 @@ function entorno(inicial: { guardado?: TurnoGuardado | null; visible?: boolean; 
   const pedidas: { ubicacionId: string; responder: (filas: FilaDeTurno[] | null) => void }[] = [];
   const relojes: { ubicacionId: string; ms: number; vivo: boolean; latir: () => void }[] = [];
   const guardadas: { ubicacionId: string; turno: TurnoGuardado }[] = [];
+  /** Lo que la lista le dijo al reloj de cada lectura: `true` salió bien, `false` falló. */
+  const anotadas: { ubicacionId: string; bien: boolean }[] = [];
   const turno = crearTurnoCompartido({
     leer: (ubicacionId) => new Promise((responder) => pedidas.push({ ubicacionId, responder })),
     visible: () => estado.visible,
@@ -49,6 +51,7 @@ function entorno(inicial: { guardado?: TurnoGuardado | null; visible?: boolean; 
           reloj.vivo = false;
         },
         latirYa: reloj.latir,
+        anotar: (bien) => void anotadas.push({ ubicacionId, bien }),
       };
     },
   });
@@ -61,6 +64,7 @@ function entorno(inicial: { guardado?: TurnoGuardado | null; visible?: boolean; 
     relojes,
     relojesVivos,
     guardadas,
+    anotadas,
     latir: (ubicacionId = "tru") => relojesVivos().find((r) => r.ubicacionId === ubicacionId)?.latir(),
     /** Entrega el latido más antiguo de los que esperan (solo con `estado.aMano`). */
     llegaElSiguiente: () => enCamino.shift()?.(),
@@ -231,6 +235,91 @@ describe("un solo reloj de turno por pestaña y sede (ADR-0758)", () => {
     expect(e.relojesVivos().map((r) => r.ms)).toEqual([5_000]);
     soltarRapido();
     expect(e.relojesVivos().map((r) => r.ms)).toEqual([20_000]);
+  });
+});
+
+describe("una lista que no baja no se repite en cada vuelta: la lectura le dice al reloj cómo le fue (2026-12-30)", () => {
+  it("la que falla lo dice (el reloj espacia la vuelta que sigue) y la que sale bien también (vuelve a su ritmo)", async () => {
+    const e = entorno();
+    e.turno.suscribir("tru", 20_000, () => {});
+    await asentar();
+    e.pedidas[0].responder(null); // la base no respondió, o se cortó a los 10 s
+    await asentar();
+    expect(e.anotadas).toEqual([{ ubicacionId: "tru", bien: false }]);
+    e.latir();
+    await asentar();
+    e.pedidas[1].responder([ana]);
+    await asentar();
+    expect(e.anotadas).toEqual([
+      { ubicacionId: "tru", bien: false },
+      { ubicacionId: "tru", bien: true },
+    ]);
+  });
+
+  it("una lectura que revienta también es una falla, y lo que no llegó a salir (pestaña oculta, sin sesión) no se anota", async () => {
+    const e = entorno({ visible: false });
+    e.turno.suscribir("tru", 20_000, () => {});
+    await asentar();
+    e.latir();
+    await asentar();
+    expect(e.pedidas).toHaveLength(0);
+    e.estado.visible = true;
+    e.estado.sesion = false;
+    e.latir();
+    await asentar();
+    expect(e.anotadas).toEqual([]);
+    e.estado.sesion = true;
+    e.latir();
+    await asentar();
+    expect(e.pedidas).toHaveLength(1);
+    // La lectura lanza un error en vez de responder.
+    const reventar = e.pedidas[0].responder as unknown as (r: PromiseLike<never>) => void;
+    reventar(Promise.reject(new Error("sin red")));
+    await asentar();
+    expect(e.anotadas).toEqual([{ ubicacionId: "tru", bien: false }]);
+    expect(e.turno.foto("tru").fallo).toBe(true);
+  });
+
+  it("con la huella nueva, la lista que no baja también lo dice; y la respuesta de una sede que ya nadie escucha no anota nada", async () => {
+    const e = entorno({ huella: "h1" });
+    const soltar = e.turno.suscribir("tru", 20_000, () => {});
+    await asentar();
+    e.pedidas[0].responder([ana]);
+    await asentar();
+    e.huellas.tru = "h2";
+    e.latir();
+    await asentar();
+    e.pedidas[1].responder(null);
+    await asentar();
+    expect(e.anotadas.map((a) => a.bien)).toEqual([true, false]);
+    e.huellas.tru = "h3";
+    e.latir();
+    await asentar();
+    soltar();
+    e.pedidas[2].responder(null);
+    await asentar();
+    expect(e.anotadas.map((a) => a.bien)).toEqual([true, false]);
+  });
+
+  it("un reloj que no sabe anotar (otro entorno) no rompe la lectura", async () => {
+    const pedidas: ((filas: FilaDeTurno[] | null) => void)[] = [];
+    const turno = crearTurnoCompartido({
+      leer: () => new Promise((responder) => pedidas.push(responder)),
+      visible: () => true,
+      haySesion: async () => true,
+      memoria: { leer: () => null, guardar: () => {} },
+      ahora: () => AHORA,
+      ms: () => 0,
+      reloj: (_ubicacionId, _ms, alLatir) => {
+        queueMicrotask(() => alLatir(null, 0));
+        return { soltar: () => {}, latirYa: () => {} };
+      },
+    });
+    turno.suscribir("tru", 20_000, () => {});
+    await asentar();
+    pedidas[0](null);
+    await asentar();
+    expect(turno.foto("tru").fallo).toBe(true);
   });
 });
 
