@@ -1,0 +1,4 @@
+## 2026-12-30 (Los sondeos no insisten)
+Qué hice: cuando la base no responde, las pantallas dejan de preguntarle al ritmo de siempre. Cada pregunta de fondo se corta a los 10 s, no sale si la anterior no volvió, y la que falla espera el doble cada vez, hasta una por minuto. En cuanto la base responde, todo vuelve a su ritmo.
+Por qué así: el 30 de diciembre cada pestaña abierta le siguió pidiendo a una base que ya no daba abasto (medido: 327 pedidos en tres minutos desde una sola pestaña de Vender), y cada pedido ocupa una conexión que le falta a quien cobra. Dos cuidados para que no se sienta más lento: un tropiezo de red de unos segundos se recupera al compás siguiente, y si la función del pulso está rota (la base responde que no) cada pieza sigue a su ritmo.
+Felipe se lleva: en un día normal nada cambia. Después de una caída de verdad, una pantalla puede tardar hasta un minuto en ponerse al día sola. Es solo web: no hay nada que pegar en producción.
