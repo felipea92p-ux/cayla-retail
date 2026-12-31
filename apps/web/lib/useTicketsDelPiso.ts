@@ -32,7 +32,7 @@ export function useTicketsDelPiso(ubicacionId: string, activo: boolean) {
   const [leidoEn, setLeidoEn] = useState(0);
   /** La pregunta que está en camino, la haya pedido la caja o el sondeo: una a la vez. */
   const enCurso = useRef<AbortController | null>(null);
-  /** La suscripción al pulso: a ella se le dice cómo le fue a cada pregunta por su cuenta. */
+  /** La suscripción al pulso: a ella se le dice cómo le fue a cada pregunta del sondeo. */
   const delPulso = useRef<SuscripcionAlPulso | null>(null);
   // Cuándo se pidió la última lista (la que está a la vista, o la que la caja acaba de pedir por su cuenta): una respuesta pedida
   // antes no la pisa. Antes del pulso, una pregunta nueva cortaba la que estaba en camino; un latido no se puede cortar, se descarta.
@@ -71,8 +71,9 @@ export function useTicketsDelPiso(ubicacionId: string, activo: boolean) {
       try {
         const r = await listarTicketsCompartidos(createClient(), ubicacionId, control.signal);
         if (control.signal.aborted && !tope.vencio) return;
-        // Al pulso se le dice cómo le fue: la que se cortó por tiempo, o volvió con error, falló, y él espacia la que sigue.
-        delPulso.current?.anotar(r.error === null && !tope.vencio);
+        // Al pulso se le dice cómo le fue al SONDEO: el que se cortó por tiempo, o volvió con error, falló, y él espacia el que sigue.
+        // Lo que pidió la caja no cuenta: con el pulso sano la lista llega en el latido, y una falla suya no tiene por qué atrasarlo.
+        if (!deLaCaja) delPulso.current?.anotar(r.error === null && !tope.vencio);
         if (control.signal.aborted) return;
         if (r.error === null) poner(r.dato, pedidoEn);
       } finally {

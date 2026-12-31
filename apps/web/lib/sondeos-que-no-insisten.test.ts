@@ -131,6 +131,8 @@ describe("ningún sondeo vuelve a un reloj propio que insiste", () => {
     const codigo = fuente("lib/useTicketsDelPiso.ts");
     expect(veces(codigo, /if \(!deLaCaja && enCurso\.current\) return;/)).toBe(2);
     expect(codigo).toMatch(/if \(lista === null\) return void preguntar\(false\);/);
+    // …y lo que anota es cómo le fue al sondeo (cortado por tiempo o con error = falló), no a lo que pidió la caja con un toque.
+    expect(codigo).toMatch(/if \(!deLaCaja\) delPulso\.current\?\.anotar\(r\.error === null && !tope\.vencio\);/);
   });
 });
 
