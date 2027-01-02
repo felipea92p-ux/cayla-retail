@@ -193,6 +193,36 @@ describe("el contador dentro de una petición de Next de verdad", () => {
     expect(lineas[0]).toMatch(/^consultas \/vender: 5 a la base \(2 a la vez, \d+ ms\); con tope de 2 a la vez, 3 esperaron su turno \(\d+ ms entre todas\)$/);
   });
 
+  it("una lectura que la base rechaza por ocupada se vuelve a pedir dentro de SU petición y cuenta una sola vez (ADR-0786)", async () => {
+    const rutasVistas: (string | null)[] = [];
+    let pedidosDeLaPesada = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        // Lo que Next (y su fetch) verían al salir cada pedido. El reintento lo dispara OTRA consulta al terminar: igual tiene que salir
+        // dentro de la petición que lo pidió (fuera de ella, `headers()` lanza y este pedido fallaría).
+        rutasVistas.push((await headers()).get("x-cayla-ruta"));
+        if (String(entrada).endsWith("/rpc/fn_balance_general") && ++pedidosDeLaPesada === 1) {
+          return new Response(JSON.stringify({ code: "PT429", message: "Las lecturas pesadas están ocupadas", details: "cuenta", hint: "Reintenta en unos segundos" }), { status: 429 });
+        }
+        await new Promise((r) => setTimeout(r, 3));
+        return new Response("[]", { status: 200 });
+      }),
+    );
+    const pantalla = peticionDeNext({ ruta: "/finanzas/reportes/balance" });
+    const estados = await pantalla.correr(async () => {
+      const f = fetchQueCuenta(await cookies())!;
+      const [pesada, liviana] = await Promise.all([f(`${BASE}/rpc/fn_balance_general`, { method: "POST", body: "{}" }), f(`${BASE}/rpc/fn_saldos_iniciales`, { method: "POST" })]);
+      return [pesada.status, liviana.status];
+    });
+    await pantalla.cerrar();
+    expect(estados).toEqual([200, 200]);
+    expect(pedidosDeLaPesada).toBe(2);
+    expect(rutasVistas).toEqual(["/finanzas/reportes/balance", "/finanzas/reportes/balance", "/finanzas/reportes/balance"]);
+    // Dos consultas de la pantalla, no tres: el reintento no cuenta. Lo que pasó en la fila va aparte.
+    expect(lineas[0]).toMatch(/^consultas \/finanzas\/reportes\/balance: 2 a la base \(2 a la vez, \d+ ms\); la base rechazó 1 por ocupada \(1 reintentos, 0 sin lugar\)$/);
+  });
+
   it("en producción: bajo el umbral no se programa nada; al pasarlo, una línea de registro", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("CONSULTAS_AVISO_DESDE", "3");
@@ -232,12 +262,16 @@ require("next/dist/server/node-environment-baseline");
 const React = require("react");
 const { createDedupeFetch } = require("next/dist/server/lib/dedupe-fetch");
 const { renderToReadableStream } = require("next/dist/compiled/react-server-dom-turbopack/server.node");
-// El contador es TypeScript: se pasa a JavaScript aquí mismo, sin depender de que esta versión de Node sepa leerlo.
+// El contador y la fila son TypeScript: se pasan a JavaScript aquí mismo, sin depender de que esta versión de Node sepa leerlo.
 const ts = require("typescript");
-const codigo = ts.transpileModule(require("node:fs").readFileSync("./lib/consultas-por-peticion.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-const modulo = { exports: {} };
-new Function("module", "exports", codigo)(modulo, modulo.exports);
-const { crearMedicion } = modulo.exports;
+function cargar(archivo) {
+  const codigo = ts.transpileModule(require("node:fs").readFileSync(archivo, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const modulo = { exports: {} };
+  new Function("module", "exports", codigo)(modulo, modulo.exports);
+  return modulo.exports;
+}
+const { crearMedicion } = cargar("./lib/consultas-por-peticion.ts");
+const { crearFilaDeLecturas } = cargar("./lib/lectura-ocupada.ts");
 
 const U = "https://base.test/rest/v1/";
 const LEER = { method: "GET", headers: { accept: "application/json", authorization: "Bearer x" } };
@@ -260,24 +294,76 @@ async function pedir() {
   return { llegaron: llegaron.length, total: foto.total, identicas: foto.identicas, porNombre: foto.porNombre };
 }
 
+// ADR-0786. Dos lecturas idénticas y la base rechaza por ocupada la primera vez que le piden esa vista. Por debajo, el fetch de Next;
+// encima, la fila; encima, el contador: como en consultas-por-peticion-servidor.ts.
+async function pedirConLaBaseOcupada() {
+  const llegaron = [];
+  let rechazos = 0;
+  const fetchDeNext = createDedupeFetch(async (url, init) => {
+    llegaron.push(init && init.signal ? "con señal" : "sin señal");
+    if (rechazos++ === 0) return new Response(JSON.stringify({ code: "PT429", message: "Las lecturas pesadas están ocupadas", details: "cuenta", hint: "Reintenta en unos segundos" }), { status: 429 });
+    return new Response(JSON.stringify([{ listo: true }]));
+  });
+  const juntan = () => sonda() === sonda();
+  const fila = crearFilaDeLecturas({ fetch: fetchDeNext, juntaLecturas: juntan, azar: () => 0 });
+  const medicion = crearMedicion({ fetch: fila.fetch, juntaIdenticas: juntan });
+  const [a, b] = await Promise.all([medicion.fetch(U + "vista_pesada?select=*", LEER), medicion.fetch(U + "vista_pesada?select=*", LEER)]);
+  const foto = medicion.foto();
+  return { estados: [a.status, b.status], datos: [await a.json(), await b.json()], llegaron, total: foto.total, identicas: foto.identicas, fila: fila.foto() };
+}
+
 (async () => {
   const fuera = await pedir();
+  const ocupadaFuera = await pedirConLaBaseOcupada();
   let pantalla = null;
-  async function Pantalla() { pantalla = await pedir(); return "lista"; }
+  let ocupadaPantalla = null;
+  async function Pantalla() { pantalla = await pedir(); ocupadaPantalla = await pedirConLaBaseOcupada(); return "lista"; }
   const lector = renderToReadableStream(React.createElement(Pantalla), {}).getReader();
   while (!(await lector.read()).done) {}
-  process.stdout.write(JSON.stringify({ react: React.version, fuera, pantalla }));
+  process.stdout.write(JSON.stringify({ react: React.version, fuera, pantalla, ocupadaFuera, ocupadaPantalla }));
 })();
 `;
 
+type ConLaBaseOcupada = { estados: number[]; datos: unknown[]; llegaron: string[]; total: number; identicas: number; fila: { ocupadas: number; reintentos: number; sinLugar: number; sinRespuesta: number } };
+
 describe("React y Next de verdad: las lecturas idénticas de una pantalla", () => {
-  it("lo que el contador dice que viajó es lo que le llegó a la base, armando una pantalla y fuera de ella", () => {
-    const salida = execFileSync(process.execPath, ["--conditions", "react-server", "--input-type=commonjs", "-e", GUION], {
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
+  // UNA corrida del guion para las dos pruebas (levanta un proceso aparte).
+  let corrida: (Record<"fuera" | "pantalla", { llegaron: number; total: number; identicas: number; porNombre: Record<string, number> }> & Record<"ocupadaFuera" | "ocupadaPantalla", ConLaBaseOcupada>) | null = null;
+  const correrElGuion = () =>
+    (corrida ??= JSON.parse(
+      execFileSync(process.execPath, ["--conditions", "react-server", "--input-type=commonjs", "-e", GUION], {
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    ));
+
+  it("una lectura rechazada por ocupada: el reintento viaja de verdad (Next no le responde con el 429 que ya tiene guardado) y las idénticas siguen contando una", () => {
+    const { ocupadaFuera, ocupadaPantalla } = correrElGuion();
+    // Armando una pantalla, las dos lecturas idénticas son UN viaje (sin señal: Next las junta) y a las dos les toca el rechazo. Cada
+    // una se vuelve a pedir CON señal, de a una: sin la señal, Next respondería el reintento con el mismo 429 y nunca entrarían.
+    expect(ocupadaPantalla).toEqual({
+      estados: [200, 200],
+      datos: [[{ listo: true }], [{ listo: true }]],
+      llegaron: ["sin señal", "con señal", "con señal"],
+      total: 1,
+      identicas: 1,
+      fila: { ocupadas: 2, reintentos: 2, sinLugar: 0, sinRespuesta: 0 },
     });
-    const { fuera, pantalla } = JSON.parse(salida) as Record<"fuera" | "pantalla", { llegaron: number; total: number; identicas: number; porNombre: Record<string, number> }>;
+    // Fuera de un armado Next no junta nada: viajan las dos (con señal: se pueden cortar), una entra y la rechazada se vuelve a pedir
+    // en cuanto la otra termina.
+    expect(ocupadaFuera).toEqual({
+      estados: [200, 200],
+      datos: [[{ listo: true }], [{ listo: true }]],
+      llegaron: ["con señal", "con señal", "con señal"],
+      total: 2,
+      identicas: 0,
+      fila: { ocupadas: 1, reintentos: 1, sinLugar: 0, sinRespuesta: 0 },
+    });
+  }, 60_000);
+
+  it("lo que el contador dice que viajó es lo que le llegó a la base, armando una pantalla y fuera de ella", () => {
+    const { fuera, pantalla } = correrElGuion();
     // Fuera de un armado (una ruta /api, una acción) Next no junta nada: las 8 viajan y las 8 se cuentan.
     expect(fuera).toEqual({ llegaron: 8, total: 8, identicas: 0, porNombre: { colores: 6, fn_x: 2 } });
     // Armando una pantalla, las tres lecturas idénticas son UN viaje (también las dos que salieron a la vez). Siguen viajando la que

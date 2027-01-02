@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { esLecturaOcupada } from "./lectura-ocupada";
 
 /**
  * Errores que no pueden perderse (principio 9: «todo puede fallar… nunca pierde datos»), y el aviso a Felipe (ADR-0424).
@@ -24,6 +25,13 @@ type ErrorSuelto = { message?: unknown; code?: unknown; name?: unknown; cause?: 
 
 export function capturarError(donde: string, error: unknown, contexto: Record<string, unknown> = {}): void {
   const descripcion = describir(error);
+  // Una lectura que la base rechazó por ocupada (PT429, ADR-0786) no es un error que avisar: la pantalla ya dice «Finanzas está
+  // ocupada» y la línea de consultas de la petición la cuenta. Queda como aviso en el log y no va a Sentry: con el cupo en pausa
+  // llegarían cientos iguales.
+  if (esLecturaOcupada(error)) {
+    console.warn(JSON.stringify({ nivel: "aviso", ...contexto, donde, ...descripcion }));
+    return;
+  }
   // `donde` y la descripción van después de `contexto` para que el contexto no los pise.
   console.error(JSON.stringify({ nivel: "error", ...contexto, donde, ...descripcion }));
   Sentry.captureException(error instanceof Error ? error : new Error(descripcion.mensaje), {

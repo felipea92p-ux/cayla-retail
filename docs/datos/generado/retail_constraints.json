@@ -5420,6 +5420,36 @@
   "tabla": "retail.cuentas_web_visitas"
  },
  {
+  "conname": "cupo_de_lecturas_a_la_vez_valido",
+  "definicion": "CHECK (((a_la_vez >= 0) AND (a_la_vez <= 32)))",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
+  "conname": "cupo_de_lecturas_en_fila_valido",
+  "definicion": "CHECK (((en_fila >= 0) AND (en_fila <= 128)))",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
+  "conname": "cupo_de_lecturas_espera_ms_valido",
+  "definicion": "CHECK (((espera_ms >= 1) AND (espera_ms <= 60000)))",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
+  "conname": "cupo_de_lecturas_pkey",
+  "definicion": "PRIMARY KEY (clave)",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
+  "conname": "cupo_de_lecturas_por_cuenta_valido",
+  "definicion": "CHECK (((por_cuenta >= 1) AND (por_cuenta <= 32)))",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
+  "conname": "cupo_de_lecturas_una_fila",
+  "definicion": "CHECK ((clave = 'pesadas'::text))",
+  "tabla": "retail.cupo_de_lecturas"
+ },
+ {
   "conname": "despacho_cierres_despacho_id_fkey",
   "definicion": "FOREIGN KEY (despacho_id) REFERENCES retail.despachos(id)",
   "tabla": "retail.despacho_cierres"

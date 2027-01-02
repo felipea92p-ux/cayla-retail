@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { clasificarFalloDeSubida, debeEncolarse, esErrorPasajero, esRespuestaIncierta, esSinModulo, esVersionCambiada, traducirError } from "./error-escritura";
+import { FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 
 // Este traductor solo se ve cuando algo sale mal, o sea justo cuando nadie está mirando el
 // código. Si un día alguien renombra una restricción en una migración y no toca esta lista,
@@ -219,6 +220,44 @@ describe("los bordes de red y el fallback", () => {
 
   it("sin error, la frase sigue nombrando la acción del negocio", () => {
     expect(traducirError(null, "cerrar la caja")).toBe("No se pudo cerrar la caja.");
+  });
+});
+
+// ADR-0786: una lectura pesada que la base rechaza por ocupada llega con `code: PT429` (HTTP 429). En el servidor hace fila; en el
+// navegador no hay fila y el error llega en el acto. Hoy la única que se llama desde el navegador es «Sugerir» de Configuración ▸ Topes
+// de gasto (`fn_presupuesto_propuesta`). Antes caía al genérico: «No se pudo preparar la propuesta… Código: Las lecturas pesadas están
+// ocupadas · cuenta · Reintenta en unos segundos».
+describe("la base rechazó la lectura por ocupada (PT429): la frase y nada más", () => {
+  const ocupada = (detalle: string) => ({ code: "PT429", message: "Las lecturas pesadas están ocupadas", details: detalle, hint: "Reintenta en unos segundos" });
+
+  it.each(["pausa", "cuenta", "fila", "espera"])("con el detalle «%s» dice «Finanzas está ocupada…», sin «Código:» ni el texto de la base", (detalle) => {
+    for (const opciones of [{ lectura: true }, {}, { confirmarAntesDeRepetir: true }]) {
+      const salida = traducirError(ocupada(detalle), "preparar la propuesta", opciones);
+      expect(salida).toBe(FRASE_LECTURA_OCUPADA);
+      expect(salida).toBe("Finanzas está ocupada. Reintenta en un momento.");
+      expect(salida).not.toContain("Código:");
+      expect(salida).not.toContain("lecturas pesadas");
+      expect(salida).not.toContain(detalle);
+    }
+  });
+
+  it("basta el código: con otro mensaje, o sin detalle ni pista, también", () => {
+    expect(traducirError({ code: "PT429", message: "otro texto" }, "leer la cuenta", { lectura: true })).toBe(FRASE_LECTURA_OCUPADA);
+    expect(traducirError({ code: "PT429", message: "" }, "leer la cuenta")).toBe(FRASE_LECTURA_OCUPADA);
+  });
+
+  it("solo ese código: un 429 de otra cosa, o ese mensaje con otro código, siguen diciendo lo de siempre", () => {
+    const otroCodigo = traducirError({ code: "XX000", message: "Las lecturas pesadas están ocupadas" }, "preparar la propuesta", { lectura: true });
+    expect(otroCodigo).toContain("Código:");
+    // Un `raise` propio (P0001) pasa tal cual, como siempre.
+    expect(traducirError({ code: "P0001", message: "Las lecturas pesadas están ocupadas" }, "preparar la propuesta")).toBe("Las lecturas pesadas están ocupadas");
+    // «Otra persona cambió esto» (PT409) no se confunde.
+    expect(traducirError({ code: "PT409", message: "Otra persona cambió esta prenda. Recarga para ver sus cambios." }, "guardar")).toBe("Otra persona cambió esta prenda. Recarga para ver sus cambios.");
+  });
+
+  it("no es una respuesta en duda ni un corte: la base respondió que no, y era una lectura", () => {
+    expect(esRespuestaIncierta(ocupada("cuenta"))).toBe(false);
+    expect(debeEncolarse(ocupada("cuenta"))).toBe(false);
   });
 });
 

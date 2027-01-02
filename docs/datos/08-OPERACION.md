@@ -483,9 +483,9 @@ de historial.
 
 ---
 
-## 6. Runbook: los tres incidentes que ya pasaron
+## 6. Runbook: los cuatro incidentes que ya pasaron
 
-No son hipótesis. Los tres ocurrieron, tienen fecha y dejaron código. Cada uno
+No son hipótesis. Los cuatro ocurrieron, tienen fecha y dejaron código. Cada uno
 con lo mismo: qué se vio, por qué pasó, cómo se arregló, y cómo se evita.
 
 ### 6.1 Drift de firma — la pantalla que falla solo en la tienda
@@ -612,6 +612,51 @@ que hoy una función definer nueva y descuidada puede borrar historia sin que
 nada la frene. Eso se cubre en el capítulo de historial y auditoría (el candado
 de D-22); acá basta con la consecuencia operativa: **toda RPC nueva valida sede
 y rol por su cuenta, porque los candados de fila ya no la están mirando.**
+
+### 6.4 La base sin memoria — lecturas pesadas a la vez (2026-12-30)
+
+**Qué se vio.** A las 15:31 la base dejó de aceptar conexiones: `/api/salud` en 503, las cajas sin poder cobrar ni entrar, y los
+pedidos cortados a los 90 s. Duró 11 minutos, hasta reiniciar el proyecto (Supabase ▸ Settings ▸ General ▸ «Restart project»).
+Minutos antes, las lecturas livianas (la cola de etiquetas) ya tardaban 20 s.
+
+**Por qué pasó.** Varias pantallas de Finanzas abiertas seguidas lanzaron más de 150 lecturas pesadas en dos minutos y medio; cada
+una rearma el libro diario del mes. La API dejaba entrar 40 a la vez en una máquina de 2 núcleos: ninguna terminaba antes del corte
+de 8 s, y cada conexión que pasa por Finanzas retiene decenas de MB mientras vive. A la misma hora se recibía mercadería, y cada
+costo que cambia vence las fotos del diario de todos los meses. No quedó registro de «out of memory»: la falta de memoria es lo más
+probable, no está confirmada.
+
+**Cómo se arregló.** ADR-0786: las lecturas pesadas piden turno en la base (`retail.fn_cupo_de_lectura_pesada`, tabla
+`retail.cupo_de_lecturas`), la web hace fila con orden y corta a los 20 s lo que no responde, y «Te toca» y el refresco del catálogo
+dejaron de recalcular Finanzas.
+
+**Si vuelve a pasar** (la base lenta, las cajas esperando, la memoria alta en los reportes de Supabase), en este orden y desde el
+SQL Editor:
+
+1. Pausar lo pesado, sin publicar nada. Las pantallas de Finanzas dicen «Finanzas está ocupada»; las cajas siguen.
+   ```sql
+   update retail.cupo_de_lecturas set activo = true, a_la_vez = 0 where clave = 'pesadas';
+   ```
+2. Ver qué lleva más de 5 s corriendo.
+   ```sql
+   select pid, usename, now() - query_start as hace, left(query, 80) as consulta
+     from pg_stat_activity where state = 'active' and now() - query_start > interval '5 s' order by 3 desc;
+   ```
+3. Cortar esas consultas (la consulta, no la conexión). Si responde «permission denied», se cortan desde el panel: Database ▸
+   Connections.
+   ```sql
+   select pg_cancel_backend(pid) from pg_stat_activity
+    where usename = 'authenticator' and state = 'active' and now() - query_start > interval '5 s';
+   ```
+4. Si en dos minutos `/api/salud` no vuelve: reiniciar el proyecto («Restart project», nunca «Pause project»). No se pierde lo
+   guardado, y Vender deja en el equipo las ventas que no pudo subir (ADR-0780).
+5. Al normalizarse, devolver el cupo a su valor.
+   ```sql
+   update retail.cupo_de_lecturas set a_la_vez = 2 where clave = 'pesadas';
+   ```
+
+**Cómo se evita.** La regla «Las lecturas pesadas hacen fila» (`.claude/rules/lecturas-pesadas.md`) y la tormenta
+(`scripts/carga/TORMENTA.md`), que abre una pantalla desde tres computadoras contra una base con los límites de producción. Mientras
+el cupo no esté encendido en producción: Finanzas en una sola pestaña, y mejor fuera del horario de tienda.
 
 ---
 

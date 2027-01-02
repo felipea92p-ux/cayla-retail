@@ -9,6 +9,7 @@
 import { soles, solesCentimos } from "./flujo-caja-reglas";
 import { colorDeSede, nombreCortoSede, SEDE_EMPRESA, SEDE_TODAS, type ClaveSede, type ColorSede } from "./finanzas-telar-reglas";
 import { IGV_DE_CLAURE } from "./cuenta-claure-reglas";
+import { esFallaPorOcupada, FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import { metaConIgv, ventaParaDecir } from "./igv-ventas-reglas";
 import type { FilaCascada } from "./cascada-estados-reglas";
 import type { FilaPpto } from "./presupuesto-reglas";
@@ -278,7 +279,9 @@ export function filasDeSedes(sedes: readonly DejaSede[], hrefDe: (clave: ClaveSe
 
 /** Lo que dice Ganancias sin filas de campañas: «no hubo» solo si de verdad se pudieron leer. */
 export function campanasSinFilas(falla: string | null, nombreDelMes: string): { falla: boolean; texto: string } {
-  return falla ? { falla: true, texto: `No se pudieron leer las campañas de ${nombreDelMes}.` } : { falla: false, texto: `No hubo campañas en ${nombreDelMes}.` };
+  if (!falla) return { falla: false, texto: `No hubo campañas en ${nombreDelMes}.` };
+  // Si la base rechazó la lectura por ocupada (ADR-0786), se dice eso.
+  return { falla: true, texto: esFallaPorOcupada(falla) ? FRASE_LECTURA_OCUPADA : `No se pudieron leer las campañas de ${nombreDelMes}.` };
 }
 
 /** Las campañas que corrieron en el mes (alguno de sus días cae dentro) y ya terminaron o siguen. */

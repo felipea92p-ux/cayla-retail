@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   conPreciosAlDia,
@@ -6,9 +7,11 @@ import {
   hayQueReleerCampanas,
   mismosPrecios,
   queReleerConElPulso,
+  refrescaConElCatalogo,
   ticketConPreciosAlDia,
   type PreciosReleidos,
 } from "./precios-en-vivo-reglas";
+import { ARBOL, type Nodo } from "./menu";
 import type { FilaOfertaDeMonto, OfertaDeGrupoDeVariante } from "./ofertas-de-grupo";
 import { RAZON_CAMPANA, type CampanaLinea } from "./vender-reglas";
 
@@ -167,5 +170,63 @@ describe("la caja con el pulso: con la misma versión y la misma llave no se baj
   it("la primera vuelta, o después de una lectura que falló, lee todo", () => {
     expect(queReleerConElPulso({ ...base, hayPrecios: false, versionRecordada: null, llaveRecordada: null })).toEqual({ precios: true, listas: true });
     expect(queReleerConElPulso({ ...base, llaveRecordada: null })).toEqual({ precios: false, listas: true });
+  });
+});
+
+describe("el marco no rehace Finanzas cuando cambia el catálogo (2026-12-30)", () => {
+  const rutasDelMenu = (nodos: readonly Nodo[]): string[] => nodos.flatMap((n) => [...("ruta" in n ? [n.ruta] : []), ...("hijos" in n && n.hijos ? rutasDelMenu(n.hijos) : [])]);
+  const esDeFinanzas = (ruta: string) => ruta === "/finanzas" || ruta.startsWith("/finanzas/");
+
+  it("bajo /finanzas la pantalla no se rehace: ni la raíz ni lo que cuelga de ella", () => {
+    for (const ruta of ["/finanzas", "/finanzas/resumen", "/finanzas/reportes", "/finanzas/reportes/balance", "/finanzas/dinero/por-pagar", "/finanzas/gastos", "/finanzas/cierre"]) {
+      expect(refrescaConElCatalogo(ruta), ruta).toBe(false);
+    }
+  });
+
+  it("fuera de Finanzas todo sigue igual: Vender, Productos y el resto se rehacen", () => {
+    for (const ruta of ["/", "/vender", "/vender/apartados", "/vender/historial", "/productos", "/inventario", "/caja", "/cambios", "/devoluciones", "/compras", "/global"]) {
+      expect(refrescaConElCatalogo(ruta), ruta).toBe(true);
+    }
+  });
+
+  it("de todas las pantallas del menú, las de Finanzas son las únicas que dejan de rehacerse", () => {
+    const rutas = rutasDelMenu(ARBOL);
+    expect(rutas.length).toBeGreaterThan(40);
+    expect(rutas.filter(esDeFinanzas).length).toBeGreaterThanOrEqual(6);
+    const sinRehacer = rutas.filter((r) => !refrescaConElCatalogo(r));
+    expect(
+      sinRehacer.filter((r) => !esDeFinanzas(r)),
+      "Una pantalla fuera de Finanzas dejó de ponerse al día sola con el catálogo. Si es a propósito, súmala también aquí, con su porqué en la regla.",
+    ).toEqual([]);
+    expect(rutas.filter(esDeFinanzas).filter(refrescaConElCatalogo)).toEqual([]);
+  });
+
+  it("una ruta que solo se parece a Finanzas se sigue rehaciendo", () => {
+    expect(refrescaConElCatalogo("/finanzas-2027")).toBe(true);
+    expect(refrescaConElCatalogo("/vender/finanzas")).toBe(true);
+    expect(refrescaConElCatalogo("/compras/finanzas/resumen")).toBe(true);
+  });
+});
+
+// La regla está probada arriba; esto vigila que `<PreciosEnVivo />` la SIGA preguntando. Sin estas líneas, cada cambio del catálogo
+// (unos 294 al día) volvería a rehacer entera la pantalla de Finanzas que esté abierta.
+describe("PreciosEnVivo.tsx pregunta la regla antes de rehacer la pantalla", () => {
+  const fuente = readFileSync(new URL("../components/PreciosEnVivo.tsx", import.meta.url), "utf8");
+  const refrescar = fuente.slice(fuente.indexOf("const refrescar = () => {"), fuente.indexOf("const comparar = "));
+
+  it("rehace la pantalla en un solo lugar, y ahí pregunta primero si esa ruta se rehace", () => {
+    expect(fuente.split("router.refresh();").length - 1).toBe(1);
+    const pregunta = refrescar.indexOf("if (!refrescaConElCatalogo(window.location.pathname)) return;");
+    expect(pregunta).toBeGreaterThan(0);
+    expect(pregunta).toBeLessThan(refrescar.indexOf("router.refresh();"));
+  });
+
+  it("donde no se rehace queda debiendo UN refresco: no lo borra, y sigue anotando la versión para no deber dos", () => {
+    // Se pregunta antes de bajar la marca: si no, el refresco que se debe se perdería y, al volver con «atrás» a una pantalla que el
+    // navegador guardó (Productos, Existencias), sus precios quedarían viejos sin que nada los pusiera al día.
+    const pregunta = refrescar.indexOf("refrescaConElCatalogo(");
+    expect(pregunta).toBeGreaterThan(0);
+    expect(pregunta).toBeLessThan(refrescar.indexOf("pendiente = false;"));
+    expect(fuente).toContain("if (pendiente && refrescaConElCatalogo(window.location.pathname)) return refrescar();");
   });
 });

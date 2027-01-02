@@ -684,6 +684,11 @@
   "relkind": "r",
   "rls": true
  },
+ "cupo_de_lecturas": {
+  "forzado": false,
+  "relkind": "r",
+  "rls": true
+ },
  "despacho_cierres": {
   "forzado": false,
   "relkind": "r",

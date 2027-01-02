@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FlujoProximo } from "@/lib/caja-proxima-reglas";
 import { leerProyeccion } from "@/lib/flujo-caja-reglas";
 import type { DiaVenta } from "@/lib/resumen-telar-reglas";
+import { fallaSiOcupada } from "./lectura-ocupada";
 
 /**
  * Lo vendido por día de cada tienda del Resumen (`fn_rendimiento_serie`, ADR-0286: con IGV y con la meta de la sede de cada día), para
@@ -52,7 +53,7 @@ export async function getFlujoProximo(): Promise<FlujoProximo> {
   const { data, error } = await supabase.rpc("fn_flujo_caja_proyeccion" as never, { p_semanas: 6 } as never);
   if (error) {
     if (error.code === "42501") return { estado: "sin_permiso" };
-    return { estado: "falla", mensaje: "No se pudo leer lo que viene en la caja." };
+    return { estado: "falla", mensaje: fallaSiOcupada(error, "No se pudo leer lo que viene en la caja.") };
   }
   try {
     return { estado: "ok", datos: leerProyeccion(data) };

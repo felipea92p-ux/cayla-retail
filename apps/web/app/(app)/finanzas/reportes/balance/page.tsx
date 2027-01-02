@@ -33,6 +33,7 @@ import { EstadoEnInforme } from "@/components/finanzas/estados/EstadoEnInforme";
 import { MasDelEstado } from "@/components/finanzas/estados/MasDelEstado";
 import { TubosDelBalance } from "@/components/finanzas/estados/TubosDelBalance";
 import { paramsDe } from "@/lib/estados-financieros-reglas";
+import { sinFallasRepetidas } from "@/lib/lectura-ocupada";
 
 // Finanzas ▸ Estados financieros ▸ Balance general (ADR-0195 F7, ADR-0585, ADR-0611). La fecha es la del calendario de arriba, la misma `hasta` de los otros tres estados (`?corte=`, el
 // nombre viejo, se sigue entendiendo). Lee en el servidor, a la vez, la comprobación, el Balance y lo de cada tienda a esa fecha; después, los dos cierres de antes (con los que se compara, solo
@@ -80,7 +81,7 @@ export default async function BalancePage({ searchParams }: { searchParams: Prom
   const avisoSueldos = avisoSueldosDelBalance(grupos, sueldosEstimados);
   const recomendaciones = recomendacionesVale({ cuadra: dibuja, sinComprobar, conDiferencias: sit?.tipo === "con_diferencias", medidas, unidades: unidades.datos, sede: deUnaSede ? ver : null, href });
   const unidad = deUnaSede ? (unidades.datos.find((u) => u.ubicacionId === ver) ?? unidades.datos[0] ?? null) : null;
-  const fallas = [chequeos.falla, lineas.falla, unidades.falla, saldos.falla].filter((f): f is string => !!f);
+  const fallas = sinFallasRepetidas([chequeos.falla, lineas.falla, unidades.falla, saldos.falla]);
   const etiquetaActual = etiquetaDelCorte(corte);
   const conVidrio = deUnaSede ? !!unidad : !!dibuja;
   // Con qué se compara: un cierre que no cuadró no se usa. Si no se puede leer, la pantalla sale sin comparar. Va después de lo de hoy, y solo si hay algo que dibujar: pedidos a la vez, los cierres

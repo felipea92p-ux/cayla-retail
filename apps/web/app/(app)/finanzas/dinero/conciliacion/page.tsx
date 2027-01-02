@@ -12,6 +12,7 @@ import { getSedesDelTelar } from "@/lib/finanzas-telar";
 import { preguntaDeDinero, respuestaCuadrar } from "@/lib/dinero-telar-reglas";
 import { hastaDeLaUrl } from "@/lib/cuadrar-reglas";
 import { getParametrosFinanzas } from "@/lib/configuracion";
+import { sinFallasRepetidas } from "@/lib/lectura-ocupada";
 
 // Finanzas ▸ Cuentas y dinero ▸ Conciliación (ADR-0195 F3, solo el líder): se anota el saldo que dice el banco en una fecha;
 // el sistema suma el suyo, dice la diferencia y muestra las líneas del período para marcarlas revisadas. Es de CAYLA entera:
@@ -74,7 +75,7 @@ export default async function ConciliacionPage({ searchParams }: { searchParams:
       cuentas={ctx.cuentas.datos}
       deuda={ctx.deuda}
       hoy={hoy}
-      fallas={[ctx.cuentas.falla, ctx.conciliacion.falla, actual.falla, maquinas.falla].filter((f): f is string => !!f)}
+      fallas={sinFallasRepetidas([ctx.cuentas.falla, ctx.conciliacion.falla, actual.falla, maquinas.falla])}
     >
       <ConciliacionPanel
         key={`${elegida?.id}-${hasta ?? ""}`}

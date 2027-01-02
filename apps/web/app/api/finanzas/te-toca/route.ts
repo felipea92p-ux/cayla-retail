@@ -21,7 +21,8 @@ import { antesDeDeclarar } from "@/lib/impuestos-antes-reglas";
 //   la cuenta puede ver (la base decide). Solo lectura. Un submódulo suma los suyos aquí con su `pendientesDe…` de
 //   `finanzas-te-toca-reglas.ts`.
 // POR QUÉ UNA RUTA Y NO EL LAYOUT: el layout no recibe la URL (no sabe la sede elegida) y no se vuelve a pintar al cambiarla; el
-//   botón pregunta aquí al abrir la pantalla, al cambiar de sede, tras un guardado y al volver a la pestaña. Un GET a /api no abre el loader global.
+//   botón pregunta aquí al abrir Finanzas, al cambiar de sede, tras un guardado y al volver a la pestaña después de 5 minutos; al pasar de
+//   una pantalla de Finanzas a otra reutiliza la última respuesta (ADR-0786, `finanzas-te-toca-reglas.ts`). Un GET a /api no abre el loader global.
 // SE DEGRADA: si un submódulo no se pudo leer, sus pendientes no salen y `incompleto` lo dice; si nada responde, 503.
 export async function GET(request: Request) {
   const persona = await requirePersonaActualV2();

@@ -6,6 +6,7 @@ import { BarraAvance } from "@/components/ui/BarraAvance";
 import { getFlujoReal, getFlujoRealDias } from "@/lib/flujo-caja";
 import { soles } from "@/lib/flujo-caja-reglas";
 import { fechaCorta } from "@/lib/gastos-reglas";
+import { esFallaPorOcupada, FRASE_LECTURA_OCUPADA } from "@/lib/lectura-ocupada";
 import type { Periodo } from "@/lib/estados-periodo";
 import { diaDelFeed, diasDelFeed, pasosDelFeed, semanasDelFeed, type MovimientoFeed, type TipoMovimientoFeed } from "@/lib/movimientos-resumen-reglas";
 
@@ -66,7 +67,8 @@ export async function Movimientos({ periodo, hoy, hrefFlujo }: { periodo: Period
       <section className="fin-superficie fin-pad movs" data-guia="fin-resumen.movimientos">
         <TituloSeccion accion={accion}>Semana a semana</TituloSeccion>
         {real.falla ? (
-          <p className="bolsillos-motivo">No se pudo leer lo que entró y salió. Vuelve a cargar la página en un rato.</p>
+          // Si la base rechazó la lectura por ocupada (ADR-0786), se dice eso; si no, lo de siempre.
+          <p className="bolsillos-motivo">{esFallaPorOcupada(real.falla) ? FRASE_LECTURA_OCUPADA : "No se pudo leer lo que entró y salió. Vuelve a cargar la página en un rato."}</p>
         ) : semanas.length === 0 ? (
           <p className="bolsillos-motivo">No entró ni salió plata en estas fechas.</p>
         ) : (
@@ -99,11 +101,13 @@ export async function Movimientos({ periodo, hoy, hrefFlujo }: { periodo: Period
   const porDia = await getFlujoRealDias(dias);
   const lecturas = dias.map((d) => porDia.get(d) ?? { datos: null, falla: "La base no mandó ese día." });
   const cayo = lecturas.some((l) => l.falla);
+  // La lectura de los días es una sola: si la base la rechazó por ocupada (ADR-0786), todos los días traen esa falla.
+  const ocupada = lecturas.some((l) => esFallaPorOcupada(l.falla));
   const feed = dias.map((d, i) => (lecturas[i]!.datos ? diaDelFeed(d, hoy, lecturas[i]!.datos!) : null)).filter((x) => x !== null);
   return (
     <section className="fin-superficie fin-pad movs" data-guia="fin-resumen.movimientos">
       <TituloSeccion accion={accion}>Movimientos</TituloSeccion>
-      {cayo && <p className="bolsillos-motivo">Algún día no se pudo leer. Vuelve a cargar la página en un rato.</p>}
+      {cayo && <p className="bolsillos-motivo">{ocupada ? FRASE_LECTURA_OCUPADA : "Algún día no se pudo leer. Vuelve a cargar la página en un rato."}</p>}
       <div className="movs-cuerpo">
         {pasosDelFeed(feed).map((p) =>
           p.tipo === "vacios" ? (

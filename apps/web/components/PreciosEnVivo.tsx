@@ -7,6 +7,7 @@ import { leerCampanasVigentes } from "@/lib/campanas-vigentes";
 import { navegacionSinEspera } from "@/components/ui/Espera";
 import { cambioLaFirma, escribiendoEn, firmaConCampanasDeLaBase, firmaDePrecios, type FilaCampana } from "@/lib/precios-en-vivo-firma";
 import { hayPreciosPropios } from "@/lib/precios-en-vivo-registro";
+import { refrescaConElCatalogo } from "@/lib/precios-en-vivo-reglas";
 import { suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
 import { textoDelPulso, versionDelPulso, type Latido } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
@@ -36,6 +37,8 @@ async function campanasDeLaLista(supabase: ReturnType<typeof createClient>, ubic
  * · Pestaña oculta, sin red o sin sesión: no hace nada; al volver, mira enseguida.
  * · Vender con caja abierta relee precios por su cuenta y corrige su ticket (`usePreciosEnVivo`): mientras esté, no
  *   sondea (`hayPreciosPropios`).
+ * · En Finanzas no rehace la pantalla (`refrescaConElCatalogo`, con su porqué): el refresco queda debiéndose y se hace una
+ *   sola vez al salir a otra pantalla, que puede venir de la copia que guardó el navegador.
  * Sondeo y no Supabase Realtime por la razón de ADR-0018 (la publicación vive en el proyecto compartido con Dynamic).
  */
 export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
@@ -48,6 +51,7 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
     let cancelado = false;
 
     const refrescar = () => {
+      if (!refrescaConElCatalogo(window.location.pathname)) return; // queda pendiente: se hace al salir de Finanzas
       if (escribiendoEn(document.activeElement)) return; // queda pendiente: se intenta al salir del campo
       pendiente = false;
       navegacionSinEspera(window.location.href);
@@ -92,7 +96,8 @@ export function PreciosEnVivo({ ubicacionId }: { ubicacionId: string }) {
 
     /** Un latido del pulso: trae la versión y la llave en una petición que comparte con las demás piezas. Sin pulso, pregunta sola. */
     const alLatir = (latido: Latido | null) => {
-      if (pendiente) return refrescar();
+      // Donde la pantalla no se rehace (Finanzas) el latido se sigue comparando: la versión queda anotada y al salir se debe UN refresco, no dos.
+      if (pendiente && refrescaConElCatalogo(window.location.pathname)) return refrescar();
       if (hayPreciosPropios()) {
         firma = null; // al salir de esa pantalla se parte de cero: lo que ya aplicó ella no se refresca otra vez
         return;

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { leerIgvCambiado, type MesIgv, leerPagosSunat, leerPanelImpuestos, leerParametro, type IgvCambiado, type PanelImpuestos, type ParametroFila } from "@/lib/impuestos-reglas";
+import { fallaDeLectura, fallaSiOcupada } from "./lectura-ocupada";
 
 // Finanzas ▸ Impuestos (ADR-0195 F8, 20260925140000). Todo sale de funciones que piden `fn_es_lider()`: el módulo es «solo
 // líder por ahora» y de CAYLA entera. Si una lectura falla, la pantalla se dibuja igual y lo dice (principio 9): nunca
@@ -27,9 +28,9 @@ export async function getPanelImpuestos(mes?: string): Promise<Lectura<PanelImpu
     supabase.rpc("fn_impuestos_panel" as never, { p_mes: mes ? `${mes}-01` : null } as never),
     supabase.rpc("fn_impuestos_pagos" as never),
   ]);
-  if (error) return { datos: null, falla: `No se pudo leer el IGV: ${error.message}` };
+  if (error) return { datos: null, falla: fallaDeLectura("el IGV", error) };
   // Sin esta lectura el panel se dibuja igual, ningún mes se da por pagado y la pantalla lo dice (principio 9): `pagosFalla` evita que invite a registrar un pago que puede estar hecho.
-  if (pagos.error) return { datos: { ...leerPanelImpuestos(data), pagosFalla: true }, falla: `No se pudo leer lo pagado a SUNAT: ${pagos.error.message}` };
+  if (pagos.error) return { datos: { ...leerPanelImpuestos(data), pagosFalla: true }, falla: fallaDeLectura("lo pagado a SUNAT", pagos.error) };
   return { datos: { ...leerPanelImpuestos(data), pagos: leerPagosSunat(pagos.data) }, falla: null };
 }
 
@@ -49,6 +50,6 @@ export const getIgvDeLosMeses = cache(async (mes: string): Promise<{ foco: MesIg
 export async function getParametrosTributarios(): Promise<Lectura<ParametroFila[]>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_parametros_tributarios_lista" as never);
-  if (error) return { datos: [], falla: `No se pudieron leer los parámetros tributarios: ${error.message}` };
+  if (error) return { datos: [], falla: fallaSiOcupada(error, `No se pudieron leer los parámetros tributarios: ${error.message}`) };
   return { datos: ((data ?? []) as Record<string, unknown>[]).map(leerParametro), falla: null };
 }

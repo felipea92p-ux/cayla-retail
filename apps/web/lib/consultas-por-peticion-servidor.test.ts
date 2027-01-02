@@ -97,13 +97,29 @@ describe("una medición por petición", () => {
     expect(lineas[1]).toMatch(/^consultas \/caja: 1 a la base \(1 a la vez, \d+ ms\)$/);
   });
 
-  it("la consulta sale por el fetch global, con lo mismo que recibió", async () => {
+  it("la consulta sale por el fetch global, con lo mismo que recibió más la señal que la corta a los 20 s (ADR-0786)", async () => {
     const { fetchQueCuenta } = await cargar();
     const init = { method: "POST", body: "{}" };
     await consultar(fetchQueCuenta({}), "rpc/fn_mi_sesion", init);
     expect(fetchDeLaBase).toHaveBeenCalledTimes(1);
-    expect(fetchDeLaBase.mock.calls[0]).toEqual([`${BASE}/rpc/fn_mi_sesion`, init]);
+    const [url, enviado] = fetchDeLaBase.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE}/rpc/fn_mi_sesion`);
+    expect({ ...enviado, signal: undefined }).toEqual({ ...init, signal: undefined });
+    expect(enviado.signal).toBeInstanceOf(AbortSignal);
+    expect(enviado.signal?.aborted).toBe(false);
+  });
+
+  it("mientras se arma una pantalla, una lectura sale SIN señal: el mismo objeto que recibió (con señal, Next dejaría de juntar las idénticas)", async () => {
+    next.armandoPantalla = true;
+    const { fetchQueCuenta } = await cargar();
+    const init = { method: "GET", headers: { accept: "application/json" } };
+    await consultar(fetchQueCuenta({}), "colores?select=id", init);
+    expect(fetchDeLaBase.mock.calls[0]).toEqual([`${BASE}/colores?select=id`, init]);
     expect(fetchDeLaBase.mock.calls[0][1]).toBe(init);
+    // Fuera de un armado (una ruta /api, una acción) Next no junta nada: ahí la lectura lleva la señal y se corta de verdad.
+    next.armandoPantalla = false;
+    await consultar(fetchQueCuenta({}), "colores?select=id", init);
+    expect((fetchDeLaBase.mock.calls[1][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
   });
 });
 
@@ -151,7 +167,7 @@ describe("la línea: en desarrollo, una por petición; en producción, solo desd
     expect(Object.keys(linea).sort()).toEqual(["a_la_vez", "consultas", "evento", "identicas", "ms", "ruta", "total"]);
   });
 
-  it("CONSULTAS_AVISO_DESDE cambia el umbral, y en 0 no se cuenta nada: el cliente se crea como si esto no existiera", async () => {
+  it("CONSULTAS_AVISO_DESDE cambia el umbral, y en 0 no se cuenta nada: queda solo la fila de las rechazadas (ADR-0786), sin línea", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("CONSULTAS_AVISO_DESDE", "2");
     const { fetchQueCuenta } = await cargar();
@@ -163,8 +179,11 @@ describe("la línea: en desarrollo, una por petición; en producción, solo desd
 
     vi.stubEnv("CONSULTAS_AVISO_DESDE", "0");
     const peticion = {};
-    expect(fetchQueCuenta(peticion)).toBeUndefined();
-    expect(fetchQueCuenta(peticion)).toBeUndefined();
+    const sinContar = fetchQueCuenta(peticion);
+    expect(sinContar).toBeTypeOf("function");
+    expect(fetchQueCuenta(peticion)).toBe(sinContar);
+    for (let i = 0; i < 40; i++) await consultar(sinContar, `tabla_${i}`);
+    expect(next.vecesAfter).toBe(1); // ninguna línea nueva: la de arriba es de la otra petición
   });
 });
 
@@ -288,18 +307,171 @@ describe("el tope de consultas a la vez: CONSULTAS_A_LA_VEZ", () => {
     expect(next.vecesAfter).toBe(0);
   });
 
-  it("con las dos apagadas (línea en 0 y sin tope, o tope en 0) no hay fetch propio: el cliente de siempre", async () => {
+  it("con las dos apagadas (línea en 0 y sin tope, o tope en 0) no se cuenta ni hay tope: todas salen en el acto y no se escribe nada", async () => {
     vi.stubEnv("CONSULTAS_AVISO_DESDE", "0");
+    const enVuelo = baseQueEspera();
     const { fetchQueCuenta } = await cargar();
-    expect(fetchQueCuenta({})).toBeUndefined();
+    const f = fetchQueCuenta({});
+    expect(f).toBeTypeOf("function");
+    for (let i = 0; i < 5; i++) void f!(`${BASE}/tabla_${i}`).catch(() => undefined); // relleno-a-proposito: la base de esta prueba no responde nunca
+    expect(enVuelo).toHaveLength(5);
     vi.stubEnv("CONSULTAS_A_LA_VEZ", "0");
-    expect(fetchQueCuenta({})).toBeUndefined();
+    const g = fetchQueCuenta({});
+    expect(g).toBeTypeOf("function");
+    for (let i = 0; i < 5; i++) void g!(`${BASE}/tabla_${i}`).catch(() => undefined); // relleno-a-proposito: ídem
+    expect(enVuelo).toHaveLength(10);
+    expect(next.vecesAfter).toBe(0);
+  });
+});
+
+describe("las lecturas que la base rechaza por ocupada, y el plazo (ADR-0786): debajo del contador, una fila por petición", () => {
+  const ocupada = () =>
+    new Response(JSON.stringify({ code: "PT429", message: "Las lecturas pesadas están ocupadas", details: "cuenta", hint: "Reintenta en unos segundos" }), { status: 429 });
+  /** Una base que rechaza por ocupada las primeras `veces` y después responde. Anota lo que le piden. */
+  function baseOcupada(veces: number) {
+    const pedidos: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        pedidos.push(String(entrada).slice(BASE.length + 1));
+        return pedidos.length <= veces ? ocupada() : new Response("[]", { status: 200 });
+      }),
+    );
+    return pedidos;
+  }
+  /** Avanza el reloj (solo `setTimeout` es de mentira) y deja asentar lo que eso desata. */
+  const avanzar = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    for (let i = 0; i < 6; i++) await new Promise<void>((listo) => setImmediate(listo));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.spyOn(Math, "random").mockReturnValue(0); // la espera más corta: 150 ms, luego 225…
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("una lectura rechazada se vuelve a pedir sola y cuenta UNA vez; la línea dice aparte lo que pasó en la fila", async () => {
+    const pedidos = baseOcupada(2);
+    const { fetchQueCuenta } = await cargar();
+    const pedida = fetchQueCuenta({})!(`${BASE}/rpc/fn_estado_resultados`, { method: "POST", body: "{}" });
+    await avanzar(0);
+    expect(pedidos).toEqual(["rpc/fn_estado_resultados"]); // rechazada: no insiste en el acto
+    await avanzar(150);
+    expect(pedidos).toHaveLength(2); // rechazada otra vez: ahora espera 225 ms
+    await avanzar(224);
+    expect(pedidos).toHaveLength(2);
+    await avanzar(1);
+    expect(pedidos).toHaveLength(3);
+    expect((await pedida).status).toBe(200);
+    await cerrarLaRespuesta();
+    expect(lineas).toHaveLength(1);
+    expect(lineas[0]).toMatch(/^consultas \/caja: 1 a la base \(1 a la vez, \d+ ms\); la base rechazó 1 por ocupada \(2 reintentos, 0 sin lugar\)$/);
+  });
+
+  it("en producción la línea de registro lleva esas cuentas, y solo si pasó algo", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CONSULTAS_AVISO_DESDE", "1");
+    baseOcupada(1);
+    const { fetchQueCuenta } = await cargar();
+    const pedida = fetchQueCuenta({})!(`${BASE}/rpc/fn_balance_general`, { method: "POST", body: "{}" });
+    await avanzar(150);
+    expect((await pedida).status).toBe(200);
+    await consultar(fetchQueCuenta({}), "cajas"); // otra petición, sin rechazos
+    await cerrarLaRespuesta();
+    expect(lineas).toHaveLength(2);
+    expect(JSON.parse(lineas[0])).toMatchObject({ evento: "consultas_por_peticion", total: 1, consultas: { fn_balance_general: 1 }, ocupadas: 1, reintentos: 1, sin_lugar: 0, sin_respuesta: 0 });
+    expect(Object.keys(JSON.parse(lineas[1])).sort()).toEqual(["a_la_vez", "consultas", "evento", "identicas", "ms", "ruta", "total"]);
+  });
+
+  it("si no hubo lugar en 20 s, quien llamó recibe el 429 de la base y la línea lo cuenta como «sin lugar»", async () => {
+    baseOcupada(Number.POSITIVE_INFINITY);
+    const { fetchQueCuenta } = await cargar();
+    const pedida = fetchQueCuenta({})!(`${BASE}/rpc/fn_balance_general`, { method: "POST", body: "{}" });
+    await avanzar(20_000);
+    const respuesta = await pedida;
+    expect(respuesta.status).toBe(429);
+    expect(await respuesta.json()).toMatchObject({ code: "PT429" });
+    await cerrarLaRespuesta();
+    expect(lineas[0]).toMatch(/^consultas \/caja: 1 a la base \(1 a la vez, \d+ ms\); la base rechazó 1 por ocupada \(23 reintentos, 1 sin lugar\)$/);
+  });
+
+  it("la fila es de cada petición: la consulta que termina en una no le da el turno a la rechazada de otra", async () => {
+    const pedidos = baseOcupada(1);
+    const { fetchQueCuenta } = await cargar();
+    const deUna = fetchQueCuenta({})!;
+    const deOtra = fetchQueCuenta({})!;
+    const rechazada = deUna(`${BASE}/rpc/fn_de_una`, { method: "POST", body: "{}" });
+    await avanzar(0);
+    await deOtra(`${BASE}/cajas`);
+    await avanzar(100);
+    expect(pedidos).toEqual(["rpc/fn_de_una", "cajas"]); // sigue esperando SU reloj
+    // En cambio, otra consulta de SU petición que termina sí la bombea, sin esperar a los 150 ms.
+    await deUna(`${BASE}/ubicaciones`);
+    await avanzar(0);
+    expect(pedidos).toEqual(["rpc/fn_de_una", "cajas", "ubicaciones", "rpc/fn_de_una"]);
+    expect((await rechazada).status).toBe(200);
+  });
+
+  it("con la línea apagada y sin tope la fila sigue ahí: reintenta igual y no escribe nada", async () => {
+    vi.stubEnv("CONSULTAS_AVISO_DESDE", "0");
+    const pedidos = baseOcupada(1);
+    const { fetchQueCuenta } = await cargar();
+    const pedida = fetchQueCuenta({})!(`${BASE}/rpc/fn_balance_general`, { method: "POST", body: "{}" });
+    await avanzar(150);
+    expect((await pedida).status).toBe(200);
+    expect(pedidos).toHaveLength(2);
+    expect(next.vecesAfter).toBe(0);
+  });
+
+  it("con el tope encendido, la rechazada conserva su turno mientras espera y lo deja al entrar: nada se traba", async () => {
+    vi.stubEnv("CONSULTAS_A_LA_VEZ", "1");
+    const pedidos = baseOcupada(1);
+    const { fetchQueCuenta } = await cargar();
+    const f = fetchQueCuenta({})!;
+    const pesada = f(`${BASE}/rpc/fn_balance_general`, { method: "POST", body: "{}" });
+    const liviana = f(`${BASE}/cajas`);
+    await avanzar(100);
+    expect(pedidos).toEqual(["rpc/fn_balance_general"]);
+    await avanzar(50);
+    const [a, b] = await Promise.all([pesada, liviana]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(pedidos).toEqual(["rpc/fn_balance_general", "rpc/fn_balance_general", "cajas"]);
+    await cerrarLaRespuesta();
+    expect(lineas[0]).toMatch(/^consultas \/caja: 2 a la base \(1 a la vez, \d+ ms\); con tope de 1 a la vez, 1 esperaron su turno \(\d+ ms entre todas\); la base rechazó 1 por ocupada \(1 reintentos, 0 sin lugar\)$/);
+  });
+
+  it("el plazo: sin respuesta en 20 s la consulta falla con un error que se lee, el pedido se corta y la línea lo cuenta", async () => {
+    const senales: (AbortSignal | null | undefined)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_entrada: RequestInfo | URL, init?: RequestInit) => {
+        senales.push(init?.signal);
+        return new Promise<Response>((_ok, mal) => init?.signal?.addEventListener("abort", () => mal(init.signal!.reason)));
+      }),
+    );
+    const { fetchQueCuenta } = await cargar();
+    const pedida = fetchQueCuenta({})!(`${BASE}/rpc/fn_mi_sesion`, { method: "POST", body: "{}" });
+    const falla = pedida.then(
+      () => null,
+      (error: Error) => error,
+    );
+    await avanzar(19_999);
+    expect(senales[0]?.aborted).toBe(false);
+    await avanzar(1);
+    const error = await falla;
+    expect(error).toMatchObject({ name: "AbortError", message: "La base no respondió en 20 segundos" });
+    expect(senales[0]?.aborted).toBe(true);
+    await cerrarLaRespuesta();
+    expect(lineas[0]).toMatch(/^consultas \/caja: 1 a la base \(1 a la vez, \d+ ms\); 1 sin respuesta \(cortadas por tiempo\)$/);
   });
 });
 
 describe("es una línea del registro, no un aviso de error", () => {
-  it("ni el contador ni su parte de Next llaman a Sentry ni a capturarError (ADR-0424)", () => {
-    for (const archivo of ["./consultas-por-peticion.ts", "./consultas-por-peticion-servidor.ts"]) {
+  it("ni el contador, ni su parte de Next, ni la fila de las rechazadas llaman a Sentry ni a capturarError (ADR-0424)", () => {
+    for (const archivo of ["./consultas-por-peticion.ts", "./consultas-por-peticion-servidor.ts", "./lectura-ocupada.ts"]) {
       const fuente = readFileSync(new URL(archivo, import.meta.url), "utf8");
       const codigo = fuente.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(codigo, archivo).not.toMatch(/sentry/i);

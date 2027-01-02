@@ -32,6 +32,7 @@
  * A DÓNDE IR EN VEZ DE.
  */
 
+import { esLecturaOcupada, FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import { mensajeErrorResponsable } from "./responsable-reglas";
 import { montosSinCorte } from "./montos-sin-corte";
 
@@ -855,6 +856,11 @@ export function traducirError(error: ErrorEscritura, contexto: string, opciones:
 
 function fraseDelError(error: ErrorEscritura, contexto: string, opciones: { lectura?: boolean; confirmarAntesDeRepetir?: boolean }): string {
   if (!error) return `No se pudo ${contexto}.`;
+
+  // La base rechazó una lectura pesada porque está ocupada (`PT429`, ADR-0786). En el servidor esas lecturas hacen fila; desde el
+  // navegador el rechazo llega en el acto (hoy, «Sugerir» de Configuración ▸ Topes de gasto). No es un corte ni algo que la persona
+  // pueda corregir: se dice la frase de `lectura-ocupada.ts` y nada más, sin «Código: …».
+  if (esLecturaOcupada(error)) return FRASE_LECTURA_OCUPADA;
 
   if (esFalloDeRed(error)) {
     if (opciones.lectura) return `No se pudo ${contexto}: se cortó la conexión. Revisa el internet y vuelve a intentar.`;
