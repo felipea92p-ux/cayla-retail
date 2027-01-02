@@ -1,6 +1,6 @@
 ## Los sondeos no insisten (2026-12-30) — rama `claude/sondeos-que-no-insisten`, ADR-0758 (actualización)
 
-Lo que la web hacía mientras la base no respondía. Acompaña a ADR-0786 (rama `claude/consultas-eficientes`), que ataca lo que la tumbó.
+Lo que la web hacía mientras la base no respondía. Acompaña a ADR-0786 (ya en `main`), que ataca lo que la tumbó.
 
 ### Hecho
 - [x] Todo pedido de sondeo se corta a los 10 s (`corteDeSondeo`, `lib/sondeo-suelto.ts`), sin el reintento de supabase-js. Tomar un trabajo de
@@ -13,6 +13,7 @@ Lo que la web hacía mientras la base no respondía. Acompaña a ADR-0786 (rama 
 - [x] La pieza del marco (`PreciosEnVivo`, en todas las pantallas) corta su pregunta y le dice al pulso cómo le fue.
 - [x] El recordatorio de cierre no le pide nada al servidor con la pestaña oculta.
 - [x] La regla (`.claude/rules/sondeos.md`) y su candado (`lib/sondeos-que-no-insisten.test.ts`).
+- [x] Probado a 375 px en `/vender`, sin desborde ni errores de página (`docs/capturas/2027-01-02-sondeos-vender-375/`).
 
 ### Falta
 - [ ] **Un aviso cuando `fn_pulso` responde con un error.** Hoy la pestaña sigue sin pulso y cada pieza sondea por su cuenta, como el día que
