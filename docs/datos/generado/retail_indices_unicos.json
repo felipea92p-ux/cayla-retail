@@ -1135,6 +1135,11 @@
   "tablename": "cuentas_web_visitas"
  },
  {
+  "indexdef": "CREATE UNIQUE INDEX cupo_de_lecturas_pkey ON retail.cupo_de_lecturas USING btree (clave)",
+  "indexname": "cupo_de_lecturas_pkey",
+  "tablename": "cupo_de_lecturas"
+ },
+ {
   "indexdef": "CREATE UNIQUE INDEX despacho_cierres_pkey ON retail.despacho_cierres USING btree (id)",
   "indexname": "despacho_cierres_pkey",
   "tablename": "despacho_cierres"

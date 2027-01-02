@@ -19,10 +19,12 @@ export async function createClient(opciones: { firma?: Firma | FirmaOmitida | nu
     ...(opciones.porCuentaDe ? { [ENCABEZADO_POR_CUENTA]: opciones.porCuentaDe } : {}),
   };
   const cookieStore = await cookies();
-  // ADR-0767: las consultas de esta petición se cuentan. Sin nada que contar (`undefined`), el cliente se crea igual que antes.
-  const fetchContado = fetchQueCuenta(cookieStore);
+  // El `fetch` de esta petición. Cuenta sus consultas (ADR-0767) y, siempre, hace fila con las lecturas que la base rechaza por ocupada
+  // y corta a los 20 s el pedido a la base que no tiene respuesta (ADR-0786, `lib/lectura-ocupada.ts`). `undefined` solo si algo falló
+  // al armarlo: ahí el cliente se crea como antes.
+  const fetchDeEstaPeticion = fetchQueCuenta(cookieStore);
   const global = {
-    ...(fetchContado ? { fetch: fetchContado } : {}),
+    ...(fetchDeEstaPeticion ? { fetch: fetchDeEstaPeticion } : {}),
     ...(Object.keys(encabezados).length > 0 ? { headers: encabezados } : {}),
   };
   return createServerClient<Database, "retail">(
@@ -50,9 +52,9 @@ export async function createClient(opciones: { firma?: Firma | FirmaOmitida | nu
 }
 
 /**
- * El `fetch` que cuenta para la petición en curso (ADR-0767), para un cliente de Supabase que no nace en `createClient` pero trabaja
- * para la misma petición: el de la copia por versión (`lib/copia-por-version.ts`), que va con token y sin cookies. `undefined` si no
- * hay nada que contar.
+ * El `fetch` de la petición en curso (el que cuenta, ADR-0767, y el que hace fila y corta a los 20 s, ADR-0786), para un cliente de
+ * Supabase que no nace en `createClient` pero trabaja para la misma petición: el de la copia por versión (`lib/copia-por-version.ts`),
+ * que va con token y sin cookies. `undefined` solo si algo falló al armarlo.
  */
 export async function fetchDeLaPeticion(): Promise<typeof fetch | undefined> {
   return fetchQueCuenta(await cookies());

@@ -12,6 +12,7 @@ import { chipsClaure, fraseClaure, montoSugeridoPago, respuestaClaure, resumenCl
 import { getSedesDelTelar } from "@/lib/finanzas-telar";
 import { sedeDeLaUrl } from "@/lib/finanzas-telar-reglas";
 import { verDeLaVista } from "@/lib/vista-global";
+import { sinFallasRepetidas } from "@/lib/lectura-ocupada";
 
 // Finanzas ▸ Cuentas y dinero ▸ CLAURE (ADR-0560, actividad 1). Lo que CLAURE (la empresa de Claudia) cobró en cuentas de CAYLA, que es lo que
 // CAYLA le debe: el POS y los Yape de Lima caen en cuentas de CAYLA, el efectivo lo tiene Claudia. La base lo calcula (`fn_claure_cuenta`) y
@@ -66,7 +67,7 @@ export default async function ClaureDineroPage({ searchParams }: { searchParams:
       cuentas={ctx.cuentas.datos}
       deuda={ctx.deuda}
       hoy={hoy}
-      fallas={[ctx.cuentas.falla, cuenta.falla].filter((f): f is string => !!f)}
+      fallas={sinFallasRepetidas([ctx.cuentas.falla, cuenta.falla])}
     >
       {!cuenta.falla && <CuentaClaure filas={cuenta.datos.filas} pagos={cuenta.datos.pagos} gastos={cuenta.datos.gastos} cuentasAjenas={cuentasAjenas} esLider={ctx.esLider} hoy={hoy} quien={quien} />}
     </PantallaDinero>

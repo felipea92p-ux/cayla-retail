@@ -19,9 +19,16 @@
    pidieron. Sin tope (`0`, lo de fábrica) no hay fila ni nada distinto de lo de arriba. No está medido que gane: se enciende con una
    variable de entorno para medirlo (ADR-0767, «El experimento»).
 
+   LAS LECTURAS QUE LA BASE RECHAZA POR OCUPADA (ADR-0786). La fila que las vuelve a pedir vive DEBAJO de este contador
+   (`lectura-ocupada.ts`; el servidor se la pasa como `fetch`): aquí una lectura que se reintentó tres veces es UNA consulta de la
+   pantalla, no cuatro. El presupuesto por pantalla (`scripts/rendimiento/consultas.json`) cuenta lo que la pantalla pide, no cuántas
+   veces hubo que insistir. Lo que pasó en esa fila sale aparte en la línea, y solo si pasó algo.
+
    Lógica pura: no importa Next. Lo de Next (a qué petición pertenece cada consulta y cuándo se escribe la línea) vive en
    `consultas-por-peticion-servidor.ts`.
    ==================================================================== */
+
+import type { FotoDeLaFila } from "./lectura-ocupada";
 
 /** El nombre de la línea en el registro del servidor: `vercel logs --query consultas_por_peticion`. */
 export const EVENTO_CONSULTAS = "consultas_por_peticion";
@@ -296,11 +303,16 @@ export function rutaSinDatos(ruta: string | null | undefined): string {
   return `/${tramos.map((t) => (TRAMO_DE_RUTA.test(t) ? t : "[id]")).join("/")}`;
 }
 
+/** ¿Pasó algo en la fila de las lecturas rechazadas (ADR-0786)? Sin nada que decir, la línea sale como siempre. */
+const huboFila = (fila: FotoDeLaFila | undefined): fila is FotoDeLaFila => !!fila && (fila.ocupadas > 0 || fila.sinRespuesta > 0);
+
 /**
  * La línea de desarrollo: la pantalla, cuántas consultas viajaron y cuáles se repitieron.
  *   `consultas /caja: 38 a la base (14 a la vez, 412 ms); repetidas: cajas ×5, fn_nombres_personas ×5; idénticas que no viajaron: 3`
+ * Si la base rechazó alguna lectura por ocupada, o algún pedido se cortó a los 20 s, lo dice al final (`fila`, de `lectura-ocupada.ts`):
+ *   `…; la base rechazó 3 por ocupada (5 reintentos, 1 sin lugar); 1 sin respuesta (cortadas por tiempo)`
  */
-export function lineaDeDesarrollo(ruta: string | null | undefined, foto: FotoDeConsultas): string {
+export function lineaDeDesarrollo(ruta: string | null | undefined, foto: FotoDeConsultas, fila?: FotoDeLaFila): string {
   const detalle = [`${foto.aLaVez} a la vez`, ...(foto.ms === null ? [] : [`${foto.ms} ms`])].join(", ");
   const repetidas = Object.entries(foto.porNombre)
     .filter(([, veces]) => veces > 1)
@@ -309,6 +321,10 @@ export function lineaDeDesarrollo(ruta: string | null | undefined, foto: FotoDeC
   if (repetidas.length > 0) partes.push(`repetidas: ${repetidas.join(", ")}`);
   if (foto.identicas > 0) partes.push(`idénticas que no viajaron: ${foto.identicas}`);
   if (foto.tope > 0) partes.push(`con tope de ${foto.tope} a la vez, ${foto.esperaron} esperaron su turno (${foto.msEnEspera} ms entre todas)`);
+  if (huboFila(fila)) {
+    if (fila.ocupadas > 0) partes.push(`la base rechazó ${fila.ocupadas} por ocupada (${fila.reintentos} reintentos, ${fila.sinLugar} sin lugar)`);
+    if (fila.sinRespuesta > 0) partes.push(`${fila.sinRespuesta} sin respuesta (cortadas por tiempo)`);
+  }
   return partes.join("; ");
 }
 
@@ -325,10 +341,16 @@ export type LineaDeConsultas = {
   tope?: number;
   esperaron?: number;
   ms_en_espera?: number;
+  /** Solo si la base rechazó alguna lectura por ocupada o algún pedido se cortó a los 20 s (ADR-0786): cuántas rechazó, cuántas veces se
+   *  volvió a pedir, cuántas se quedaron sin lugar (la pantalla dijo «Finanzas está ocupada») y cuántos pedidos no tuvieron respuesta. */
+  ocupadas?: number;
+  reintentos?: number;
+  sin_lugar?: number;
+  sin_respuesta?: number;
   consultas: Record<string, number>;
 };
 
-export function lineaDeRegistro(ruta: string | null | undefined, foto: FotoDeConsultas): LineaDeConsultas {
+export function lineaDeRegistro(ruta: string | null | undefined, foto: FotoDeConsultas, fila?: FotoDeLaFila): LineaDeConsultas {
   return {
     evento: EVENTO_CONSULTAS,
     ruta: rutaSinDatos(ruta),
@@ -337,6 +359,7 @@ export function lineaDeRegistro(ruta: string | null | undefined, foto: FotoDeCon
     a_la_vez: foto.aLaVez,
     ms: foto.ms,
     ...(foto.tope > 0 ? { tope: foto.tope, esperaron: foto.esperaron, ms_en_espera: foto.msEnEspera } : {}),
+    ...(huboFila(fila) ? { ocupadas: fila.ocupadas, reintentos: fila.reintentos, sin_lugar: fila.sinLugar, sin_respuesta: fila.sinRespuesta } : {}),
     consultas: { ...foto.porNombre },
   };
 }

@@ -12486,6 +12486,62 @@
    "table_schema": "retail"
   }
  ],
+ "cupo_de_lecturas": [
+  {
+   "column_default": null,
+   "column_name": "clave",
+   "data_type": "text",
+   "is_nullable": "NO",
+   "ordinal_position": 1,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "false",
+   "column_name": "activo",
+   "data_type": "boolean",
+   "is_nullable": "NO",
+   "ordinal_position": 2,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "2",
+   "column_name": "a_la_vez",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 3,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "4",
+   "column_name": "en_fila",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 4,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "2",
+   "column_name": "por_cuenta",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 5,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  },
+  {
+   "column_default": "4000",
+   "column_name": "espera_ms",
+   "data_type": "integer",
+   "is_nullable": "NO",
+   "ordinal_position": 6,
+   "table_name": "cupo_de_lecturas",
+   "table_schema": "retail"
+  }
+ ],
  "despacho_cierres": [
   {
    "column_default": "gen_random_uuid()",

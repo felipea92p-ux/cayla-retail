@@ -13,6 +13,7 @@
 import { leerCuenta, type CuentaDinero, type SinCuenta } from "./cuentas-dinero-reglas";
 import type { FlujoProximo } from "./caja-proxima-reglas";
 import { leerInicioFinanzas, mesAntesDelCorte } from "./finanzas-arranque-reglas";
+import { esLecturaOcupada, fallaDeLaBase, FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import { diasHasta, leerFilaPorPagar, textoVence, type FilaPorPagar } from "./por-pagar-consolidado-reglas";
 import {
   etiquetaSemana,
@@ -134,7 +135,9 @@ function parte<T>(v: unknown, leer: (d: Fila) => T): Parte<T> {
   const d = obj(v);
   if (d.no_aplica === true) return { estado: "no_aplica" };
   if (typeof d.sin_permiso === "string") return { estado: "sin_permiso", mensaje: d.sin_permiso };
-  if (typeof d.falla === "string") return { estado: "falla", mensaje: d.falla };
+  // La base atrapa el error de cada parte y manda su mensaje. RESPALDO (ADR-0786): el rechazo por ocupada llega como 429 (la función
+  // pide su turno al entrar) y pasa por la fila de la web; si una parte volviera a atraparlo, aquí la pantalla igual dice la frase.
+  if (typeof d.falla === "string") return { estado: "falla", mensaje: fallaDeLaBase(d.falla) };
   if (v === null || v === undefined) return { estado: "falla", mensaje: "La base no mandó esta parte." };
   try {
     return { estado: "ok", datos: leer(d) };
@@ -279,6 +282,8 @@ function leerResumenBruto(data: unknown): ResumenFinanzas {
  * El detalle técnico va al aviso de errores (`capturarError`), no a la colaboradora.
  */
 export function explicarFallaLectura(error: { message?: string | null; code?: string | null } | null, que: string): string {
+  // La base rechazó la lectura por ocupada (ADR-0786): no es que falte instalar algo ni que se cortara la conexión.
+  if (esLecturaOcupada(error)) return FRASE_LECTURA_OCUPADA;
   const m = (error?.message ?? "").toLowerCase();
   if (error?.code === "PGRST202" || error?.code === "42883" || m.includes("schema cache") || m.includes("does not exist"))
     return `No se pudo ${que}: esta parte todavía no está instalada en la base. Lo demás del Resumen sigue al día. Avisa a Felipe.`;

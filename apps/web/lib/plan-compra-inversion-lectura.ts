@@ -1,4 +1,5 @@
 import { sumarDias } from "./fechas-lima";
+import { esLecturaOcupada, FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import { conDescuentos, leerDescuentos, RPC_DESCUENTO } from "./plan-compra-descuento";
 import { RPC_PAGADO, RPC_PAGOS, campanaParaFinanzas, leerPagado, leerPagos } from "./plan-compra-inversion";
 import { RPC_PEDIDO, leerPedido } from "./plan-compra-pedido";
@@ -32,7 +33,8 @@ export type ClienteDeLectura = { rpc: (nombre: string, args?: Record<string, unk
 
 export type LecturaDeInversion = { datos: Record<string, unknown>[] | null; falla: string | null };
 
-type Una = { tipo: "lista"; campana: Record<string, unknown> } | { tipo: "omitida" } | { tipo: "sin-soporte" } | { tipo: "falla" };
+/** `ocupada`: la campaña no se pudo leer porque la base rechazó alguna de sus lecturas por ocupada (ADR-0786). */
+type Una = { tipo: "lista"; campana: Record<string, unknown> } | { tipo: "omitida" } | { tipo: "sin-soporte" } | { tipo: "falla"; ocupada: boolean };
 
 /** ¿La respuesta es «esto no está para ti» (sin el módulo del Plan: 42501) o «no existe todavía» (la web se publicó antes que la migración)? No es una falla: simplemente no se ofrece. */
 const noSeOfrece = (e: NonNullable<Respuesta["error"]>) => esFirmaDesconocida(e) || e.code === "42501";
@@ -50,7 +52,7 @@ async function leerUna(supabase: ClienteDeLectura, c: CampanaPlan): Promise<Una>
   const arg = { p_plan_id: c.id };
   try {
     const pagosRes = await supabase.rpc(RPC_PAGOS, arg);
-    if (pagosRes.error) return noSeOfrece(pagosRes.error) ? { tipo: "sin-soporte" } : { tipo: "falla" };
+    if (pagosRes.error) return noSeOfrece(pagosRes.error) ? { tipo: "sin-soporte" } : { tipo: "falla", ocupada: esLecturaOcupada(pagosRes.error) };
     const pagos = leerPagos(pagosRes.data);
     if (!pagos) return { tipo: "sin-soporte" };
     // Solo la que el Plan dejó en «todo» es del Resumen: las demás no cuestan ni una lectura más.
@@ -68,11 +70,11 @@ async function leerUna(supabase: ClienteDeLectura, c: CampanaPlan): Promise<Una>
     const falloReal = (r: Respuesta) => !!r.error && !esFirmaDesconocida(r.error);
     if (planRes.error || pedidoRes.error || pagadoRes.error || falloReal(plazoRes) || falloReal(versionesRes) || falloReal(descuentoRes)) {
       if (pagadoRes.error && noSeOfrece(pagadoRes.error)) return { tipo: "sin-soporte" };
-      return { tipo: "falla" };
+      return { tipo: "falla", ocupada: [planRes, pedidoRes, plazoRes, versionesRes, descuentoRes, pagadoRes].some((r) => esLecturaOcupada(r.error)) };
     }
     const plan = conDescuentos(leerPlan(planRes.data), leerDescuentos(descuentoRes.error ? null : descuentoRes.data));
     const pagado = leerPagado(pagadoRes.data);
-    if (!plan || !pagado) return { tipo: "falla" };
+    if (!plan || !pagado) return { tipo: "falla", ocupada: false };
     const pedido = leerPedido(pedidoRes.data);
     const versiones = leerVersiones(versionesRes.error ? null : versionesRes.data);
     const filas = armarFilas(plan, pedido?.porCategoria, versiones?.precioDeLaPlata ?? 0);
@@ -80,7 +82,7 @@ async function leerUna(supabase: ClienteDeLectura, c: CampanaPlan): Promise<Una>
     return { tipo: "lista", campana: campanaParaFinanzas({ plan: plan.plan, filas, pedido, tope: plan.tope.valor, plazo, pagos, pagado }) };
   } catch (e) {
     console.error(`inversión en mercadería (${c.nombre}): ${e instanceof Error ? e.message : String(e)}`);
-    return { tipo: "falla" };
+    return { tipo: "falla", ocupada: false };
   }
 }
 
@@ -99,7 +101,7 @@ export async function leerInversionDeLasCampanas(supabase: ClienteDeLectura, hoy
   if (planes.error) {
     if (noSeOfrece(planes.error)) return { datos: null, falla: null };
     console.error(`${RPC_PLANES} (inversión en mercadería): ${planes.error.message}`);
-    return { datos: null, falla: FALLA_DEL_PLAN };
+    return { datos: null, falla: esLecturaOcupada(planes.error) ? FRASE_LECTURA_OCUPADA : FALLA_DEL_PLAN };
   }
   const leidas = leerCampanas(planes.data);
   if (!leidas) return { datos: null, falla: FALLA_DEL_PLAN };
@@ -107,9 +109,10 @@ export async function leerInversionDeLasCampanas(supabase: ClienteDeLectura, hoy
   const candidatas = campanasParaFinanzas(leidas.planes, hoy);
   const resultados = await Promise.all(candidatas.map((c) => leerUna(supabase, c)));
   const listas = resultados.flatMap((r) => (r.tipo === "lista" ? [r.campana] : []));
-  const fallas = resultados.filter((r) => r.tipo === "falla").length;
+  const caidas = resultados.flatMap((r) => (r.tipo === "falla" ? [r] : []));
+  const fallas = caidas.length;
   // Si TODAS dicen «la base aún no lo tiene», no hay nada que ofrecer: el Resumen sigue como siempre y no dice nada.
   if (candidatas.length > 0 && resultados.every((r) => r.tipo === "sin-soporte")) return { datos: null, falla: null };
-  if (fallas > 0) return { datos: listas.length > 0 ? listas : null, falla: FALLA_DEL_PLAN };
+  if (fallas > 0) return { datos: listas.length > 0 ? listas : null, falla: caidas.some((r) => r.ocupada) ? FRASE_LECTURA_OCUPADA : FALLA_DEL_PLAN };
   return { datos: listas, falla: null };
 }

@@ -11,6 +11,7 @@ import { cajaProxima, type FlujoProximo } from "./caja-proxima-reglas";
 import { pagosDeLaCompra, type CampanaInversion } from "./inversion-mercaderia-reglas";
 import { proximosPagos } from "./proximos-reglas";
 import type { FilaER } from "./resultados-reglas";
+import { esFallaPorOcupada, FRASE_LECTURA_OCUPADA } from "./lectura-ocupada";
 import { filaDeVer, type ResumenFinanzas } from "./resumen-finanzas-reglas";
 import { mesAnteriorDe } from "./resumen-telar-reglas";
 import { teDejaDelMes } from "./te-deja-mes-reglas";
@@ -68,7 +69,11 @@ export function armarMes(o: {
     mes,
     mesAnterior: mesAnteriorDe(mes),
     resultadosMes: estadoMes.falla
-      ? { estado: "falla", mensaje: "No se pudo leer el estado de resultados de este mes. Vuelve a cargar la página en un rato." }
+      ? {
+          estado: "falla",
+          // Si la base lo rechazó por ocupada (ADR-0786), se dice eso; si no, lo de siempre.
+          mensaje: esFallaPorOcupada(estadoMes.falla) ? FRASE_LECTURA_OCUPADA : "No se pudo leer el estado de resultados de este mes. Vuelve a cargar la página en un rato.",
+        }
       : { estado: "ok", datos: estadoMes.datos },
   };
   const filas = estadoMes.falla ? [] : estadoMes.datos;

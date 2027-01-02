@@ -19,6 +19,7 @@ import {
   type ArchivoContador,
   type SaldoCuenta,
 } from "@/lib/contador-reglas";
+import { fallaDeLectura, fallaSiOcupada } from "./lectura-ocupada";
 
 // «Descargar para el contador» (ADR-0585, actividad 8): arma UN archivo del mes, leído en el servidor con la sesión de la persona (lo que
 // la base no le deja ver no sale en el archivo). Cada estado se lee con la MISMA función que su pantalla: el archivo y la pantalla no
@@ -31,7 +32,7 @@ const fallo = (falla: string): Armado => ({ csv: null, falla });
 export async function saldosDelMes(mes: string): Promise<{ datos: SaldoCuenta[]; falla: string | null }> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_saldos_por_cuenta" as never, { p_mes: `${mes}-01` } as never);
-  if (error) return { datos: [], falla: `No se pudieron leer los saldos por cuenta: ${error.message}` };
+  if (error) return { datos: [], falla: fallaSiOcupada(error, `No se pudieron leer los saldos por cuenta: ${error.message}`) };
   return { datos: ((data ?? []) as Record<string, unknown>[]).map(leerSaldoCuenta), falla: null };
 }
 
@@ -99,6 +100,6 @@ export async function diarioDelMes(mes: string, hoy: string): Promise<{ lineas: 
   ]);
   const cuentas = new Map(saldos.datos.map((s) => [s.cuenta, s.nombre]));
   const sedes = sedesDelDiario(er.datos);
-  if (diario.error) return { lineas: [], cuentas, sedes, falla: `No se pudo leer el libro diario: ${diario.error.message}` };
+  if (diario.error) return { lineas: [], cuentas, sedes, falla: fallaDeLectura("el libro diario", diario.error) };
   return { lineas: (diario.data ?? []).map(leerLineaDiario), cuentas, sedes, falla: null };
 }

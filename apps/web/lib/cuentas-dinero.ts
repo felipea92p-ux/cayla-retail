@@ -33,13 +33,15 @@ import { leerVer, type UbicacionGastos, type Ver } from "@/lib/gastos-reglas";
 import { leerCuentaPlanilla, leerTramo, planillaParaElInicio, type CuentaPlanilla, type PlanillaParaElInicio, type TramoPlanilla } from "@/lib/planilla-salidas-reglas";
 import { esFuncionAusente } from "@/lib/compras-reglas";
 import { leerRpcPorPaginas } from "@/lib/rpc-por-paginas";
+import { fallaDeLectura, fallaSiOcupada } from "./lectura-ocupada";
 
 // Finanzas ▸ Cuentas y dinero (ADR-0195 F3, 20260925110000). Todo sale de funciones que ya miran solo lo que la cuenta ve
 // (`fn_cuentas_dinero_ubicaciones`: el líder, todas; con el módulo, su sede). Los saldos los SUMA la base. Si una lectura
 // falla, la pantalla se dibuja igual y lo dice (principio 9): nunca muestra ceros como si fueran datos.
 
 export type Lectura<T> = { datos: T; falla: string | null };
-const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
+// Con la base ocupada (PT429), la falla es «Finanzas está ocupada…» (ADR-0786); si no, «No se pudo leer <qué>: <lo que dijo la base>».
+const falla = fallaDeLectura;
 type Fila = Record<string, unknown>;
 
 /** Las tiendas y el Taller cuyo dinero ve la cuenta, con su nombre (para «Ver»), y cuáles son el Taller (su cajón es un
@@ -134,7 +136,7 @@ async function leerTramosPlanilla(): Promise<TramoPlanilla[] | undefined> {
   const { data, error } = await supabase.rpc("fn_planilla_salidas_por_registrar" as never);
   if (error) {
     if (esFuncionAusente(error)) return undefined;
-    throw new Error(`No se pudo leer la planilla por registrar: ${error.message}`);
+    throw new Error(fallaDeLectura("la planilla por registrar", error));
   }
   return ((data ?? []) as Fila[]).map(leerTramo);
 }
@@ -154,7 +156,7 @@ export async function getLiquidacionesPorRegistrar(): Promise<{ mes: string; fal
   const { data, error } = await supabase.rpc("fn_liquidaciones_por_registrar" as never);
   if (error) {
     if (esFuncionAusente(error)) return [];
-    throw new Error(`No se pudieron leer las liquidaciones: ${error.message}`);
+    throw new Error(fallaSiOcupada(error, `No se pudieron leer las liquidaciones: ${error.message}`));
   }
   return ((data ?? []) as { mes: string; total: number; registrado: number }[]).map((f) => ({
     mes: String(f.mes).slice(0, 7),

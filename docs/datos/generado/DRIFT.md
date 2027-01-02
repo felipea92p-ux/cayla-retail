@@ -1,17 +1,17 @@
 # Diferencias — lo que la pantalla llama vs. lo que producción acepta
 
 > ⚠️ **ARCHIVO GENERADO.** Se reescribe con `pnpm datos:comparar --md`.
-> Comparadas 1203 llamadas `.rpc` de `apps/web` contra 2538 funciones del schema `retail` en producción: 743 con los parámetros leídos (se comparan uno por uno), 104 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 356 con el nombre en un ternario o una variable.
-> **Foto de producción: 2026-12-30 22:56 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
+> Comparadas 1203 llamadas `.rpc` de `apps/web` contra 2539 funciones del schema `retail` en producción: 743 con los parámetros leídos (se comparan uno por uno), 104 directas cuyos parámetros no se pudieron leer (solo se comprueba que la función exista), 356 con el nombre en un ternario o una variable.
+> **Foto de producción: 2027-01-02 08:19 UTC.** Todo lo de este archivo es tan fresco como esa foto: una función
 > creada o cambiada DESPUÉS sale como «no existe», con parámetros de más o con un aviso de un parámetro que ya no existe, aunque en
 > producción ya esté bien. Antes de dar una pantalla por rota, confirmarlo en producción; para refrescar la foto,
 > `docs/datos/generado/COMO-REFRESCAR.md`.
 
 > **Palabras de este informe.** *Foto*: la lista de funciones de producción que está en `funciones-produccion.txt`, tomada en la fecha
 > de arriba. *Aviso*: la pantalla no manda un parámetro que la función acepta (normal si tiene valor por defecto). *Sobrecarga*: dos
-> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1787 en la
+> funciones con el mismo nombre y distinta lista de parámetros: una llamada por nombre queda ambigua. Las `fn_*` (1788 en la
 > foto: en su mayoría disparadores, candados de dinero y ayudantes que llaman otras funciones) se dejan fuera de «sin llamada» a
-> propósito; 519 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1268 no las nombra ninguna pantalla y aquí no se listan.
+> propósito; 519 sí las nombra una pantalla y salen en las secciones de arriba, y a las otras 1269 no las nombra ninguna pantalla y aquí no se listan.
 
 ---
 
@@ -44,7 +44,7 @@ Ninguna. Cada función tiene una sola firma en producción.
 - `fn_presupuesto_propuesta` · `apps/web/components/vistas-config/TopesDeGasto.tsx:68` — no manda `p_hoy` (normal si tienen valor por defecto)
 - `guardar_meta_fecha` · `apps/web/components/vistas-config/VistaMetas.tsx:161` — no manda `p_nota` (normal si tienen valor por defecto)
 - `registrar_adjunto_compra` · `apps/web/lib/adjuntos-compra.ts:87` — no manda `p_nota_credito_id` (normal si tienen valor por defecto)
-- `fn_balance_general` · `apps/web/lib/balance.ts:39` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
+- `fn_balance_general` · `apps/web/lib/balance.ts:41` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
 - `buscar_separaciones` · `apps/web/lib/caja-tablero.ts:130` — no manda `p_texto`, `p_estados`, `p_desde`, `p_hasta` (normal si tienen valor por defecto)
 - `fn_productos` · `apps/web/lib/candidatas-alta-lector.ts:173` — no manda `p_busqueda`, `p_categoria_id`, `p_color_codigo`, `p_estado`, `p_precio_min`, `p_precio_max`, `p_stock`, `p_proveedor_id` (normal si tienen valor por defecto)
 - `fn_productos` · `apps/web/lib/candidatas-alta-lector.ts:176` — no manda `p_busqueda`, `p_color_codigo`, `p_estado`, `p_precio_min`, `p_precio_max`, `p_stock`, `p_marca_id`, `p_proveedor_id` (normal si tienen valor por defecto)
@@ -52,22 +52,22 @@ Ninguna. Cada función tiene una sola firma en producción.
 - `fn_configuracion_tiendas` · `apps/web/lib/configuracion.ts:26` — no manda `p_mes` (normal si tienen valor por defecto)
 - `fn_configuracion_metas` · `apps/web/lib/configuracion.ts:42` — no manda `p_desde` (normal si tienen valor por defecto)
 - `fn_prendas_consignadas` · `apps/web/lib/consignacion.ts:24` — no manda `p_tanda` (normal si tienen valor por defecto)
-- `fn_claure_ventas_en` · `apps/web/lib/cuenta-claure.ts:22` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
+- `fn_claure_ventas_en` · `apps/web/lib/cuenta-claure.ts:23` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
 - `fn_igv_credito_fiscal` · `apps/web/lib/deuda-consolidada.ts:34` — no manda `p_mes` (normal si tienen valor por defecto)
-- `fn_activos_lista` · `apps/web/lib/gastos.ts:243` — no manda `p_corte` (normal si tienen valor por defecto)
+- `fn_activos_lista` · `apps/web/lib/gastos.ts:245` — no manda `p_corte` (normal si tienen valor por defecto)
 - `fn_mis_ventas_del_dia` · `apps/web/lib/inicio.ts:80` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
 - `fn_actividad` · `apps/web/lib/inicio.ts:301` — no manda `p_modulo`, `p_persona_id`, `p_hasta` (normal si tienen valor por defecto)
 - `fn_configuracion_tiendas` · `apps/web/lib/metas-frescas.ts:9` — no manda `p_mes` (normal si tienen valor por defecto)
 - `fn_configuracion_metas` · `apps/web/lib/metas-frescas.ts:16` — no manda `p_desde` (normal si tienen valor por defecto)
 - `fn_espacio_piso` · `apps/web/lib/plan-piso-servidor.ts:125` — no manda `p_desde` (normal si tienen valor por defecto)
 - `fn_candidatas_por_regularizar` · `apps/web/lib/por-regularizar-libro.ts:28` — no manda `p_categoria_de` (normal si tienen valor por defecto)
-- `fn_presupuesto_vs_real` · `apps/web/lib/presupuesto.ts:14` — no manda `p_ubicacion_id`, `p_hoy` (normal si tienen valor por defecto)
+- `fn_presupuesto_vs_real` · `apps/web/lib/presupuesto.ts:15` — no manda `p_ubicacion_id`, `p_hoy` (normal si tienen valor por defecto)
 - `fn_proveedor_costo_evolucion` · `apps/web/lib/proveedores.ts:381` — no manda `p_limite` (normal si tienen valor por defecto)
 - `fn_lineas_comprobantes_produccion` · `apps/web/lib/recibir-produccion.ts:18` — no manda `p_comprobante_id` (normal si tienen valor por defecto)
 - `fn_metas_equipo` · `apps/web/lib/rendimiento.ts:190` — no manda `p_mes` (normal si tienen valor por defecto)
 - `fn_vendido_por_empresa` · `apps/web/lib/reportes-ventas.ts:72` — no manda `p_vendedor_id`, `p_pago`, `p_comprobante` (normal si tienen valor por defecto)
-- `fn_estado_resultados` · `apps/web/lib/resultados.ts:41` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
-- `fn_campanas_reporte` · `apps/web/lib/resultados.ts:92` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
+- `fn_estado_resultados` · `apps/web/lib/resultados.ts:43` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
+- `fn_campanas_reporte` · `apps/web/lib/resultados.ts:94` — no manda `p_ubicacion_id` (normal si tienen valor por defecto)
 - `fn_resumen_variantes_json` · `apps/web/lib/resumen-inventario.ts:31` — no manda `p_cmp_desde`, `p_cmp_hasta` (normal si tienen valor por defecto)
 - `crear_rol` · `apps/web/lib/roles-acciones.ts:35` — no manda `p_descripcion` (normal si tienen valor por defecto)
 - `buscar_separaciones` · `apps/web/lib/separaciones.ts:37` — no manda `p_texto`, `p_estados`, `p_hasta` (normal si tienen valor por defecto)
@@ -341,10 +341,10 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/corregir-gasto-acciones.ts:38` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/corregir-gasto-acciones.ts:44` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/cuadre-piso.ts:16` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `fn_aliada_cuenta` · `apps/web/lib/cuenta-claure.ts:99` — los parámetros no van escritos ahí mismo
-- `fn_aliada_pagos` · `apps/web/lib/cuenta-claure.ts:100` — los parámetros no van escritos ahí mismo
-- `fn_aliada_cuenta_desde` · `apps/web/lib/cuenta-claure.ts:101` — los parámetros no van escritos ahí mismo
-- `fn_aliada_gastos` · `apps/web/lib/cuenta-claure.ts:102` — los parámetros no van escritos ahí mismo
+- `fn_aliada_cuenta` · `apps/web/lib/cuenta-claure.ts:100` — los parámetros no van escritos ahí mismo
+- `fn_aliada_pagos` · `apps/web/lib/cuenta-claure.ts:101` — los parámetros no van escritos ahí mismo
+- `fn_aliada_cuenta_desde` · `apps/web/lib/cuenta-claure.ts:102` — los parámetros no van escritos ahí mismo
+- `fn_aliada_gastos` · `apps/web/lib/cuenta-claure.ts:103` — los parámetros no van escritos ahí mismo
 - `(nombre calculado)` · `apps/web/lib/danadas-foto-subida.ts:26` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/destino-segundas.ts:18` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/devolucion-taller.ts:12` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -374,9 +374,9 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/gastos-viaje-fotos.ts:38` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/gastos-viaje-fotos.ts:53` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/gastos-viaje.ts:13` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `fn_gastos_igv_perdido` · `apps/web/lib/gastos.ts:116` — los parámetros no van escritos ahí mismo
-- `fn_gastos_no_emiten` · `apps/web/lib/gastos.ts:118` — los parámetros no van escritos ahí mismo
-- `fn_gastos_papeles_tardios` · `apps/web/lib/gastos.ts:120` — los parámetros no van escritos ahí mismo
+- `fn_gastos_igv_perdido` · `apps/web/lib/gastos.ts:118` — los parámetros no van escritos ahí mismo
+- `fn_gastos_no_emiten` · `apps/web/lib/gastos.ts:120` — los parámetros no van escritos ahí mismo
+- `fn_gastos_papeles_tardios` · `apps/web/lib/gastos.ts:122` — los parámetros no van escritos ahí mismo
 - `(alias de rpc)` · `apps/web/lib/guias-remision-lecturas.ts:15` — `.rpc` se usa como valor (.rpc.bind(…)): la función que se llama por ahí no se ve
 - `(nombre calculado)` · `apps/web/lib/igv-en-espera.ts:14` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/inicio.ts:240` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -440,14 +440,14 @@ foto ni ninguna migración del repo conocen.
 - `(nombre calculado)` · `apps/web/lib/plan-compra-calendario-servidor.ts:23` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-historia-servidor.ts:64` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-historia-servidor.ts:85` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:52` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:60` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:61` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:54` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:62` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:63` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:64` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:65` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
-- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:94` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:66` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:67` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
+- `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-lectura.ts:96` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra-inversion-servidor.ts:9` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra.ts:90` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
 - `(nombre calculado)` · `apps/web/lib/plan-compra.ts:93` — el nombre de la función no va escrito ahí mismo (una variable, una constante o una plantilla): no se sabe cuál llama
@@ -656,7 +656,7 @@ foto ni ninguna migración del repo conocen.
 - `cuadrar_piso` · `apps/web/lib/cuadre-piso-reglas.ts:23` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `previsualizar_cuadre_piso` · `apps/web/lib/cuadre-piso-reglas.ts:24` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_cuadre_piso_estado` · `apps/web/lib/cuadre-piso-reglas.ts:25` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
-- `fn_movimientos_dinero` · `apps/web/lib/cuentas-dinero.ts:74` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
+- `fn_movimientos_dinero` · `apps/web/lib/cuentas-dinero.ts:76` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `sacar_danada_a_arreglar` · `apps/web/lib/danadas-arreglo.ts:18` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `no_se_pudo_arreglar` · `apps/web/lib/danadas-arreglo.ts:46` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `corregir_prenda_danada` · `apps/web/lib/danadas-correccion.ts:13` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
@@ -698,7 +698,7 @@ foto ni ninguna migración del repo conocen.
 - `marcar_gasto_no_emite` · `apps/web/lib/gastos-no-emite-reglas.ts:5` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_gastos_viaje_de_orden` · `apps/web/lib/gastos-viaje-reglas.ts:14` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_gastos_viaje_ordenes` · `apps/web/lib/gastos-viaje-reglas.ts:15` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
-- `fn_gastos_lista` · `apps/web/lib/gastos.ts:114` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
+- `fn_gastos_lista` · `apps/web/lib/gastos.ts:116` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `transferir` · `apps/web/lib/guias/reglas.ts:23` — el nombre va entre comillas (un ayudante, una constante…) y la foto de producción NO tiene esa función; la crea supabase/migrations/20260917100700_movimientos_respetan_restriccion_sede.sql (posterior a la foto, sin pegar aún en producción, o retirada después)
 - `fn_guia_del_traslado` · `apps/web/lib/guias-remision-lecturas.ts:19` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros
 - `fn_transportistas_para_guia` · `apps/web/lib/guias-remision-lecturas.ts:37` — el nombre va entre comillas pero no como `.rpc("…")` directo (un ayudante, una constante…): no se leen sus parámetros

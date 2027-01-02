@@ -503,6 +503,9 @@ export const AVIARIO = [
     tablas: [
       // El diario (sus fotos, lo exento y lo que vence) y los pagos y periodos del IGV. Asignadas en el refresco del volcado del 2026-11-12 (ADR-0650): ya estaban en producción, venían de otras ramas.
       "diario_fotos", "diario_foto_lineas", "diario_fuentes_exentas", "diario_vencido_marcas", "impuestos_pagos", "periodo_igv","activos_fijos",
+      // ADR-0786: el cupo de las lecturas pesadas (cuántas lecturas que arman el diario o el libro del dinero corren a la vez, y si rige). La lee
+      // `fn_asientos` antes de armar el diario: vive con él. Asignada en el refresco del volcado del 2027-01-02. Finanzas (Felipe) confirma la asignación.
+      "cupo_de_lecturas",
       // El plan de cuentas (PCGE, F2a) y la lista cerrada de tipos de activo, que trae su cuenta y su vida útil (F2b).
       "cuentas", "tipos_activo",
       // Tasa de IGV (F2a) y, desde Impuestos (F8), UIT y régimen con vigencia. Solo las leen las pantallas y funciones de

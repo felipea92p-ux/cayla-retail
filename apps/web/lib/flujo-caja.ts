@@ -2,13 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { leerEntregasDelTaller, leerFlujoReal, leerProyeccion, type EntregasDelTaller, type FlujoReal, type Proyeccion } from "@/lib/flujo-caja-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Reportes ▸ Flujo de caja y Escenarios (ADR-0195 F6; contrato en 20260925160000_finanzas_flujo_de_caja.sql).
 // Solo LEE: toda la cuenta la hace Postgres y la base pide el líder (el flujo es de CAYLA entera). Si una lectura falla, la
 // pantalla se dibuja igual y lo dice (principio 9): nunca muestra «S/ 0» como si no hubiera plata.
 
 type Lectura<T> = { datos: T; falla: string | null };
-const falla = (que: string, e: { message: string }) => `No se pudo leer ${que}: ${e.message}`;
+// Con la base ocupada (PT429), la falla es «Finanzas está ocupada…» (ADR-0786); si no, «No se pudo leer <qué>: <lo que dijo la base>».
+const falla = fallaDeLectura;
 
 /** Lo que entró y salió de la plata de CAYLA entre dos días (hasta hoy), por categoría y por semana. */
 export const getFlujoReal = cache(async function getFlujoReal(desde: string, hasta: string): Promise<Lectura<FlujoReal | null>> {

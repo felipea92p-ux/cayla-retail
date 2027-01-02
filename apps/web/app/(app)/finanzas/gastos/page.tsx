@@ -26,6 +26,7 @@ import { verDeLaVista } from "@/lib/vista-global";
 import { sedeDeLaUrl, sedesDeLaUrl, sedesElegidas } from "@/lib/finanzas-telar-reglas";
 import { verDeVarias } from "@/lib/gastos-varias-sedes";
 import { mesesDeAntes, mesPrevio, seCompara } from "@/lib/gastos-hilos-reglas";
+import { sinFallasRepetidas } from "@/lib/lectura-ocupada";
 
 const PESTANAS: PestanaGastos[] = ["gastos", "fijos", "activos", "egresos"];
 const TODAS: Ver = { clave: "todas", ubicacionId: null, soloEmpresa: false };
@@ -130,7 +131,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
       sedesTelar={telar.sedes}
       previos={previos}
       gastosDelMesAnterior={sinAnteriores ? null : gastosDeAntes.datos}
-      fallas={[panel.falla, gastos.falla, egresos.falla, activos.falla, fijos.falla, fallaDeAntes].filter((f): f is string => !!f)}
+      fallas={sinFallasRepetidas([panel.falla, gastos.falla, egresos.falla, activos.falla, fijos.falla, fallaDeAntes])}
     />
   );
 }

@@ -4,6 +4,7 @@ import { leerTodas } from "@/lib/resultado";
 import { leerFilaPorPagar, type FilaPorPagar } from "@/lib/por-pagar-consolidado-reglas";
 import type { UbicacionGastos, Ver } from "@/lib/gastos-reglas";
 import type { PersonaActualV2 } from "@/lib/persona-actual";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Cuentas y dinero ▸ Por pagar (ADR-0195 F4). Una sola lectura, `fn_por_pagar_consolidado` (20260925120000):
 // ya mira solo lo que la cuenta ve (el líder, todo; con Cuentas y dinero, su tienda). Si falla, la pantalla se dibuja igual
@@ -28,7 +29,7 @@ export async function getPorPagarConsolidado(ver: Ver, hasta: string | null = nu
         .range(desde, h) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     { enParalelo: 1 },
   );
-  if (error) return { datos: [], falla: `No se pudo leer lo que se debe: ${error.message}` };
+  if (error) return { datos: [], falla: fallaDeLectura("lo que se debe", error) };
   return { datos: (data ?? []).map(leerFilaPorPagar), falla: null };
 }
 

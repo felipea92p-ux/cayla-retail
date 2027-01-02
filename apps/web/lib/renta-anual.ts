@@ -5,6 +5,7 @@ import { getParametrosTributarios } from "@/lib/impuestos";
 import { getEstadoResultados } from "@/lib/resultados";
 import { leerPagosSunat } from "@/lib/impuestos-reglas";
 import { armarRentaDelAno, corteDeLaRenta, desdeDelSistema, leerFilaSustento, type RentaPantalla } from "@/lib/renta-anual-reglas";
+import { fallaDeLectura } from "./lectura-ocupada";
 
 // Finanzas ▸ Impuestos, la renta de marzo (ADR-0598). Lee en paralelo lo que el año necesita: el costo por papel (`fn_sustento_costos`, solo el líder),
 // la utilidad y el costo de lo vendido del Estado de resultados, lo vendido sin IGV (para el 1 % a cuenta), los parámetros y el inicio de Finanzas.
@@ -26,9 +27,9 @@ export async function getRentaDelAno(hoy: string): Promise<Lectura<RentaPantalla
     // Si no responde, la tarjeta dice cero pagado en vez de caerse: lo estimado no depende de esto.
     supabase.rpc("fn_impuestos_pagos" as never),
   ]);
-  if (sustento.error) return { datos: null, falla: `No se pudo leer el costo por papel: ${sustento.error.message}` };
+  if (sustento.error) return { datos: null, falla: fallaDeLectura("el costo por papel", sustento.error) };
   if (er.falla) return { datos: null, falla: er.falla };
-  if (meses.error) return { datos: null, falla: `No se pudo leer lo vendido: ${meses.error.message}` };
+  if (meses.error) return { datos: null, falla: fallaDeLectura("lo vendido", meses.error) };
   const consolidado = er.datos.find((f) => f.unidad === "consolidado");
   if (!consolidado) return { datos: null, falla: "El Estado de resultados no trajo el consolidado de CAYLA." };
   const ventasSinIgv = ((meses.data ?? []) as Record<string, unknown>[]).reduce((s, m) => s + Number(m.base_ventas ?? 0), 0);

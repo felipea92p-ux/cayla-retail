@@ -22,6 +22,16 @@ describe("capturarError", () => {
     expect(linea()).toEqual({ nivel: "error", ruta: "/boleta", donde: "lucode: sin respuesta", mensaje: "fetch failed", tipo: "TypeError", causa: "ENOTFOUND" });
   });
 
+  it("una lectura que la base rechazó por ocupada (PT429) no es un error que avisar: queda como aviso y no va a Sentry (ADR-0786)", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(Sentry.captureException).mockClear();
+    capturarError("finanzas.resumen", { message: "Las lecturas pesadas están ocupadas", code: "PT429", details: "cuenta" }, { grupo: "mes" });
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
+    expect(JSON.parse(String(aviso.mock.calls.at(-1)?.[0]))).toMatchObject({ nivel: "aviso", grupo: "mes", donde: "finanzas.resumen", codigo: "PT429" });
+  });
+
   it("de un error de supabase-js guarda su código de Postgres", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     capturarError("x", { message: "permission denied", code: "42501" });

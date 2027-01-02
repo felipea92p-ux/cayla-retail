@@ -124,6 +124,12 @@ SE ROMPE SI:
 
 Qué número: `8`. Con 2 núcleos, 8 consultas de una misma petición ya son cuatro por núcleo.
 
+**Actualización 2026-12-30 (ADR-0786).** La prueba de carga (`scripts/carga/tormenta.mjs --a-la-vez-por-apertura N`) midió el tope con el
+cupo de lecturas pesadas encendido y el pool de la API en 15, mientras tres computadoras abren Finanzas: sin tope, la lectura liviana
+de control tarda 566 ms de p95; con 6, 296 ms; con 4, 61 ms. En el ERP local, con 4, la pantalla completa tardó entre 4 % menos y
+10 % más, y el tramo de base de siete de diez pantallas creció entre 11 y 102 ms. El número a probar pasa a ser `4`; el experimento de
+abajo no cambia, y el tope sigue apagado de fábrica.
+
 **Antes** (dos días hábiles con la web de este ADR publicada y el tope apagado):
 
 1. **El tramo de base de cada pantalla.** `vercel logs --query consultas_por_peticion`: por `ruta`, la mediana y el percentil 95 de
