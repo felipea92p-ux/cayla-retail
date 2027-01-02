@@ -11,7 +11,8 @@
  * tiene que estar guardada para que todas la vean. Por eso esta prueba SÍ guarda (enciende el cupo, le cambia los números y, en su control,
  * devuelve cinco funciones a su texto anterior) y solo corre en una base DESECHABLE: aborta sin `BASE_DESECHABLE=1`, y fuera del CI no acepta la
  * base compartida del equipo. Deja todo como lo encontró: la fila con sus valores de antes y las cinco funciones con su texto de hoy. En el CI corre
- * al final de su tanda (`AL_FINAL`), sobre la base del job, que se tira al terminar. Una base desechable se arma copiando la local:
+ * al final de su tanda (`AL_FINAL`), sobre la base del job, que se tira al terminar; en un PR que solo toca la web corre igual, al final de las
+ * que leen la web (`scripts/ci/pruebas-web.mjs`). Una base desechable se arma copiando la local:
  *   docker exec supabase_db_cayla-retail psql -U supabase_admin -d postgres -c "create database cupo_prueba template template0"
  *   docker exec supabase_db_cayla-retail bash -c "pg_dump -U supabase_admin -d postgres | psql -q -U supabase_admin -d cupo_prueba > /dev/null 2>&1"
  *   (y al terminar: docker exec supabase_db_cayla-retail psql -U supabase_admin -d postgres -c "drop database cupo_prueba with (force)")

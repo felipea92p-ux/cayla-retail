@@ -10,6 +10,11 @@
  * (imports relativos, en cadena). Una prueba nueva que lea la web entra sola; no hay una lista que alguien tenga que
  * acordarse de mover.
  *
+ * LAS QUE GUARDAN DE VERDAD (`AL_FINAL` de `pruebas-postgres.mjs`) exigen `BASE_DESECHABLE=1` y dejan cambios confirmados. Si una de
+ * ellas lee la web, aquí corre como en las tandas: al final y con esa marca (`planDeCorrida`). El 2027-01-02 no era así: la primera
+ * prueba que lee la web y además guarda (`pruebas:cupo-de-lecturas-pesadas`) se negaba a correr sin la marca, y la tanda salía roja en
+ * todo PR que solo tocara la web. Fuera del CI la base es la del equipo: esas pruebas se saltan, salvo que quien llama ya puso la marca.
+ *
  * USO
  *   node scripts/ci/pruebas-web.mjs           → corre esas pruebas (todas, aunque una falle) y sale con 1 si alguna falló
  *   node scripts/ci/pruebas-web.mjs --listar  → solo las nombra
@@ -18,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { AL_FINAL } from "./pruebas-postgres.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -50,6 +56,20 @@ export function pruebasQueLeenLaWeb(scripts, raiz, leer) {
     .sort();
 }
 
+/**
+ * En qué orden corre cada prueba, con qué variables de entorno de más, y cuál se salta. Las de `alFinal` (guardan de verdad) van
+ * después de todas las que terminan en ROLLBACK y llevan `BASE_DESECHABLE=1`, que ellas mismas exigen. En el CI la base del job se
+ * tira al terminar; fuera del CI solo corren si quien llama ya la marcó como desechable (`desechable`).
+ */
+export function planDeCorrida(nombres, alFinal, { enCI, desechable }) {
+  const guardan = nombres.filter((nombre) => alFinal.includes(nombre));
+  const resto = nombres.filter((nombre) => !alFinal.includes(nombre));
+  return [
+    ...resto.map((nombre) => ({ nombre, entorno: {}, saltar: false })),
+    ...guardan.map((nombre) => ({ nombre, entorno: { BASE_DESECHABLE: "1" }, saltar: !(enCI || desechable) })),
+  ];
+}
+
 function main() {
   const leer = (ruta) => (existsSync(ruta) ? readFileSync(ruta, "utf8") : null);
   const { scripts } = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8"));
@@ -60,13 +80,22 @@ function main() {
     process.exit(1);
   }
   console.log(`Pruebas que leen apps/web (${nombres.length}): ${nombres.join(", ")}`);
+  const plan = planDeCorrida(nombres, AL_FINAL, { enCI: process.env.GITHUB_ACTIONS === "true", desechable: process.env.BASE_DESECHABLE === "1" });
+  const alFinal = plan.filter((paso) => paso.entorno.BASE_DESECHABLE === "1");
+  if (alFinal.length > 0) console.log(`Al final, porque guardan de verdad (${alFinal.length}): ${alFinal.map((paso) => paso.nombre).join(", ")}`);
   if (process.argv.includes("--listar")) return;
 
   const fallaron = [];
-  for (const nombre of nombres) {
+  const saltadas = [];
+  for (const { nombre, entorno, saltar } of plan) {
+    if (saltar) {
+      console.log(`\n· ${nombre} se salta: guarda de verdad, y fuera del CI solo corre con BASE_DESECHABLE=1 contra una base desechable.`);
+      saltadas.push(nombre);
+      continue;
+    }
     console.log(`\n::group::pnpm ${nombre}`);
     try {
-      execFileSync("pnpm", [nombre], { cwd: RAIZ, stdio: "inherit" });
+      execFileSync("pnpm", [nombre], { cwd: RAIZ, stdio: "inherit", env: { ...process.env, ...entorno } });
     } catch {
       fallaron.push(nombre);
     }
@@ -76,7 +105,8 @@ function main() {
     console.error(`\n✗ Fallaron: ${fallaron.join(", ")}`);
     process.exit(1);
   }
-  console.log(`\n✓ Las ${nombres.length} pruebas que leen la web pasaron.`);
+  const corridas = plan.length - saltadas.length;
+  console.log(`\n✓ Las ${corridas} pruebas que leen la web pasaron${saltadas.length > 0 ? ` (${saltadas.length} sin correr: ${saltadas.join(", ")})` : ""}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

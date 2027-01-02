@@ -14,6 +14,8 @@ Lo que la web hacía mientras la base no respondía. Acompaña a ADR-0786 (ya en
 - [x] El recordatorio de cierre no le pide nada al servidor con la pestaña oculta.
 - [x] La regla (`.claude/rules/sondeos.md`) y su candado (`lib/sondeos-que-no-insisten.test.ts`).
 - [x] Probado a 375 px en `/vender`, sin desborde ni errores de página (`docs/capturas/2027-01-02-sondeos-vender-375/`).
+- [x] De paso, un defecto que dejó ADR-0786 en el CI: el modo «solo web» corría la prueba del cupo sin `BASE_DESECHABLE=1` y la tanda salía roja
+  en todo PR que solo tocara la web. Ahora las que guardan de verdad corren al final y con su marca (`scripts/ci/pruebas-web.mjs`).
 
 ### Falta
 - [ ] **Un aviso cuando `fn_pulso` responde con un error.** Hoy la pestaña sigue sin pulso y cada pieza sondea por su cuenta, como el día que
