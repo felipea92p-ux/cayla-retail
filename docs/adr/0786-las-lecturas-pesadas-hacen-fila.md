@@ -2,7 +2,8 @@
 
 - **Fecha:** 2026-12-30 · **Estado:** construido y probado en local en la rama `claude/consultas-eficientes`. La migración
   `20261230230000_las_lecturas_pesadas_hacen_fila.sql` **está en producción desde el 2027-01-02** (pegada a las 03:13 de Lima, con las tiendas
-  cerradas) y **sigue apagada**: falta publicar la web y encenderla.
+  cerradas), la web se publicó a las 03:33 y **el cupo está encendido desde las 03:42** de ese día. Falta el pool de la API en 15 (paso 1) y
+  la prueba con tres computadoras (paso 5).
   Número reservado con `pnpm reservar adr`.
 - **Pidió:** Felipe, después de la caída del 2026-12-30: que no vuelva a pasar, que tres computadoras puedan abrir el Balance a la vez, y antes de
   arreglar, estudiar cómo lo resuelven las empresas que mueven millones de consultas. Aprobó empezar por esta etapa.
@@ -150,8 +151,12 @@ Que la base se trabó por falta de memoria es lo más probable; no quedó regist
    las de la copia local (huella por huella). La fila: `false | 2 | 4 | 2 | 4000`. Leyendo como una cuenta del equipo, en una transacción de solo
    lectura: el diario del 30 y 31 de diciembre trae 2 491 líneas, el libro del dinero 1 730, y el Resumen entero responde sin ninguna parte en
    falla; nadie toma candados del cupo.
-3. Publicar la web de este PR. Antes de eso no se enciende.
+3. Publicar la web de este PR. Antes de eso no se enciende. **Hecho el 2027-01-02 a las 03:33 de Lima** (`main` con el PR fusionado).
 4. Encender: `update retail.cupo_de_lecturas set activo = true where clave = 'pesadas';`
+   **Hecho el 2027-01-02 a las 03:42 de Lima,** por pedido de Felipe. Comprobado ahí mismo, leyendo como una cuenta del equipo: una lectura del
+   diario en una transacción de solo lectura toma sus tres candados (720101 el turno, 720102 la admisión y 720111 el lugar de la cuenta) y trae
+   las mismas 2 491 líneas que con el cupo apagado; una transacción que puede escribir y una lectura sin cuenta no toman ninguno. El pool de la
+   API seguía en 40 (32 conexiones abiertas). No se probó todavía con varias lecturas a la vez: es el paso 5.
 5. Abrir Finanzas desde tres computadoras a la vez: las pantallas se llenan o dicen «Finanzas está ocupada»; `/api/salud` y una venta de prueba
    responden normal. Mientras cargan, esta consulta muestra los lugares tomados (la clave 720101 es el turno). Si con Finanzas cargando no sale
    ninguna fila, el cupo no está actuando: avisar antes de dar el paso por hecho.
