@@ -1,7 +1,8 @@
 # ADR-0786 — Las lecturas pesadas hacen fila
 
 - **Fecha:** 2026-12-30 · **Estado:** construido y probado en local en la rama `claude/consultas-eficientes`. La migración
-  `20261230230000_las_lecturas_pesadas_hacen_fila.sql` **no está en producción** y **nace apagada**: pegarla no cambia nada hasta encenderla.
+  `20261230230000_las_lecturas_pesadas_hacen_fila.sql` **está en producción desde el 2027-01-02** (pegada a las 03:13 de Lima, con las tiendas
+  cerradas) y **sigue apagada**: falta publicar la web y encenderla.
   Número reservado con `pnpm reservar adr`.
 - **Pidió:** Felipe, después de la caída del 2026-12-30: que no vuelva a pasar, que tres computadoras puedan abrir el Balance a la vez, y antes de
   arreglar, estudiar cómo lo resuelven las empresas que mueven millones de consultas. Aprobó empezar por esta etapa.
@@ -145,8 +146,10 @@ Que la base se trabó por falta de memoria es lo más probable; no quedó regist
    que retienen las conexiones a 15 en vez de 40. No está medido con 15 y sin cupo; no bajarlo a 10 sin el cupo encendido (medido: las lecturas
    livianas esperaron hasta 6,8 s).
 2. Pegar `20261230230000`: una sola parte. Se niega si alguna de las cinco funciones ya no es la de `main`. No cambia nada: el cupo queda apagado.
-   (Preguntado a producción el 2026-12-30 por la noche: las cinco tienen el texto que la migración espera, son estables, y nadie usa las claves
-   de candado 720101 a 720142.)
+   **Hecho el 2027-01-02 a las 03:13 de Lima.** Las cinco funciones quedaron con el texto que se probó, y la tabla y la función del cupo, iguales a
+   las de la copia local (huella por huella). La fila: `false | 2 | 4 | 2 | 4000`. Leyendo como una cuenta del equipo, en una transacción de solo
+   lectura: el diario del 30 y 31 de diciembre trae 2 491 líneas, el libro del dinero 1 730, y el Resumen entero responde sin ninguna parte en
+   falla; nadie toma candados del cupo.
 3. Publicar la web de este PR. Antes de eso no se enciende.
 4. Encender: `update retail.cupo_de_lecturas set activo = true where clave = 'pesadas';`
 5. Abrir Finanzas desde tres computadoras a la vez: las pantallas se llenan o dicen «Finanzas está ocupada»; `/api/salud` y una venta de prueba

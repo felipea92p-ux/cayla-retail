@@ -12,7 +12,7 @@ gana a alguna de estas, en este orden: plata, stock o SUNAT; seguridad; lo que f
 
 - [ ] **Cuadrar el piso de las tiendas.** 707 prendas vendidas siguen sin decir cuál era (336 en TRU, 358 en AQP, 13 en LIM) y solo hay un cuadre, del 13 de noviembre. Mientras tanto, Existencias, Frescura y el plan de compra leen un stock que no es. ([origen](2026-10-12-color-suggestions-inventory-838587.md))
 - [ ] **Lima registra unas 15 ventas por semana.** ¿Es lo que vende, o se vende sin anotar? Cambia lo que recomiendan los motores.
-- [ ] **Pegar la migración del cupo y encenderlo** (ADR-0786): hasta entonces, Finanzas en una sola pestaña y fuera del horario de tienda. ([origen](2026-12-30-consultas-eficientes.md))
+- [ ] **Encender el cupo de las lecturas pesadas** (ADR-0786): la migración ya está en producción, apagada; se enciende después de publicar la web. Hasta entonces, Finanzas en una sola pestaña y fuera del horario de tienda. ([origen](2026-12-30-consultas-eficientes.md))
 - [ ] **Primera copia de las fotos y primer ensayo con un respaldo real.** ([origen](2026-12-29-recuperacion-y-copia-de-fotos.md))
 - [ ] **El aviso de que el sistema se cayó:** el monitor externo y la llave `SUPABASE_LLAVE_METRICAS`. ([origen](2026-12-29-system-stack-architecture-2ebd65.md))
 - [ ] **Cinco ventas vigentes con su boleta anulada:** confirmar con cada tienda si la venta existió. ([origen](2026-11-04-ventas-finanzas-discrepancies-d46ce2.md))
