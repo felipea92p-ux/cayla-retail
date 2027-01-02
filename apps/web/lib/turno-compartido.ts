@@ -24,6 +24,10 @@
  * LA MIRADA DE RESPALDO. La huella es una copia de lo que la lista lee, y parte de eso vive en Dynamic, que cambia sin avisar aquí. Por
  * si un día la huella dejara de ver algo, la lista se baja igual una vez por minuto aunque la huella no haya cambiado (antes, tres).
  *
+ * UNA LISTA QUE NO BAJA NO SE REPITE EN CADA VUELTA (2026-12-30). Cada lectura le dice al reloj cómo le fue (`anotar`): la que falla
+ * (la base no respondió, o se cortó a su tiempo de espera) espacia la vuelta que sigue —40 s, y de ahí cada minuto— hasta que una
+ * salga bien. Antes se reintentaba cada 20 s, pasara lo que pasara. Lo que la persona pide con un toque se intenta igual, ya.
+ *
  * Sin React ni red: el entorno (la lectura, el reloj, la memoria del navegador) llega de afuera y por eso se prueba solo. El hook
  * `useDeTurno` lo arma con lo real.
  */
@@ -62,14 +66,13 @@ export type EntornoDeTurno = {
   /**
    * El reloj de una sede: llama a `alLatir` al arrancar, cada `cadaMs` con la pestaña a la vista y al volver la pestaña, la ventana o la
    * red, con la huella de turno de ese instante (o `null` si no hay) y cuándo se pidió (con el reloj de `ms`). Devuelve cómo
-   * apagarlo y cómo pedir un latido ya.
+   * apagarlo, cómo pedir un latido ya y cómo decirle si la lectura de la lista salió bien (`anotar`: con una que falla, el reloj
+   * espacia la vuelta que sigue).
    */
-  reloj: (
-    ubicacionId: string,
-    cadaMs: number,
-    alLatir: (huella: string | null, pedidoEn: number) => void,
-  ) => { soltar: () => void; latirYa: () => void };
+  reloj: (ubicacionId: string, cadaMs: number, alLatir: (huella: string | null, pedidoEn: number) => void) => RelojDeTurno;
 };
+
+type RelojDeTurno = { soltar: () => void; latirYa: () => void; anotar?: (bien: boolean) => void };
 
 type Sede = {
   foto: FotoDeTurno;
@@ -80,7 +83,7 @@ type Sede = {
   /** El sondeo en curso: los que llegan mientras tanto esperan ese, no piden otro. */
   sondeo: Promise<boolean> | null;
   cadaMs: number | null;
-  reloj: { soltar: () => void; latirYa: () => void } | null;
+  reloj: RelojDeTurno | null;
   /** La huella de la última lista confirmada: con la misma, no se baja de nuevo. */
   huellaVista: string | null;
   /** La huella con la que se bajó la última lista, a la espera de que la siguiente diga lo mismo. */
@@ -121,6 +124,8 @@ export function crearTurnoCompartido(entorno: EntornoDeTurno) {
     }
     // Ya nadie escucha esta sede (o es otra tanda de oyentes): esta respuesta no es de ninguna pantalla.
     if (sedes.get(ubicacionId) !== sede) return false;
+    // El reloj se entera de cómo le fue a la lectura: si falló, la vuelta que sigue se espacia; si salió bien, vuelve a su ritmo.
+    sede.reloj?.anotar?.(filas !== null);
     // Una lectura vieja que llega después de otra más nueva no la pisa (al abrir el combo se relee aunque haya otra en curso).
     if (pedida < sede.ultimaAplicada) return false;
     if (filas === null) {

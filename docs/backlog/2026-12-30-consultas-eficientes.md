@@ -15,8 +15,10 @@ Etapa 1 de cinco del estudio del 30 de diciembre, después de que la base dejara
 ### Falta
 - [x] **`20261230230000` está en producción desde el 2027-01-02** (03:13 de Lima, tiendas cerradas), apagada y comprobada (ADR-0786, paso 2). El
   diccionario está al día con la tabla y la función nuevas (`cupo_de_lecturas` vive con el diario, en Urraca).
-- [ ] **Encender el cupo** (Felipe; los pasos están en ADR-0786). Publicar la web antes de encender: sin ella, un rechazo se vería como un error
-  genérico. Hasta encenderlo, Finanzas en una sola pestaña y fuera del horario de tienda.
+- [x] **El cupo está encendido desde el 2027-01-02** (03:42 de Lima, con la web ya publicada; ADR-0786, paso 4). Comprobado en producción: una
+  lectura del diario toma su turno, y una transacción que escribe o una lectura sin cuenta no hacen fila.
+- [ ] **La prueba con tres computadoras** (ADR-0786, paso 5): abrir Finanzas desde tres equipos a la vez y ver que las pantallas se llenan o dicen
+  «Finanzas está ocupada», con la consulta de candados del paso 5. En producción solo se probó una lectura a la vez.
 - [ ] **El pool de la API en 15** (Supabase ▸ Data API ▸ Settings; hoy 40). Se puede hacer ya. No bajarlo a 10 sin el cupo encendido: medido, sin
   cupo las lecturas livianas esperaron hasta 6,8 s. Con 15 y sin cupo no está medido.
 - [ ] **Decidir el tope de consultas a la vez por petición** (`CONSULTAS_A_LA_VEZ`, ADR-0767; hoy apagado). Medido en la tormenta con el cupo

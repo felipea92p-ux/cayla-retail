@@ -7,6 +7,7 @@ import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegado
 import { textoDelPulso } from "@/lib/pulso-de-pestana-reglas";
 import { claveTurnoGuardado, type FilaDeTurno, type TurnoGuardado } from "@/lib/responsable-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
+import { corteDeSondeo } from "@/lib/sondeo-suelto";
 import { crearTurnoCompartido, FOTO_SIN_TURNO, type FotoDeTurno } from "@/lib/turno-compartido";
 
 export type DeTurno = FotoDeTurno & {
@@ -20,10 +21,13 @@ export type DeTurno = FotoDeTurno & {
  * Sin mirar `navigator.onLine`: el 2026-10-10 la caja de TRU lo tuvo en «sin red» toda la mañana con internet, se dejó de preguntar
  * y quien volvía del refrigerio seguía «en pausa» en el combo. Se pregunta siempre: sin red de verdad la lectura falla al instante y
  * el combo dice «no se pudo leer» en vez de quedarse en «Leyendo quién está de turno…».
+ *
+ * La lectura se corta a los 10 s (`corteDeSondeo`, 2026-12-30): con la base colgada, el combo dice «no se pudo leer» en vez de
+ * quedarse esperando, y la vuelta siguiente —que el pulso, mientras falla, espacia hasta un minuto— puede volver a preguntar.
  */
 const turno = crearTurnoCompartido({
   leer: async (ubicacionId) => {
-    const { data, error } = await createClient().rpc("fn_asesoras_de_turno", { p_ubicacion_id: ubicacionId });
+    const { data, error } = await createClient().rpc("fn_asesoras_de_turno", { p_ubicacion_id: ubicacionId }).abortSignal(corteDeSondeo());
     return error ? null : ((data ?? []) as FilaDeTurno[]);
   },
   visible: () => document.visibilityState === "visible",

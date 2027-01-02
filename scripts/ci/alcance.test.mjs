@@ -5,7 +5,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clasificar, clasificarPush, compilaLaTienda, compilaLaWeb, seMideComoPr, vieneDeUnPr } from "./alcance.mjs";
-import { leeLaWeb, pruebasQueLeenLaWeb } from "./pruebas-web.mjs";
+import { AL_FINAL } from "./pruebas-postgres.mjs";
+import { leeLaWeb, planDeCorrida, pruebasQueLeenLaWeb } from "./pruebas-web.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -71,6 +72,42 @@ test("en el repo de hoy: las tres que leen la web, y solo pocas", () => {
   // el modo «web» no termine corriendo casi todo (o que una mención suelta de la carpeta arrastre pruebas que no la leen).
   const total = Object.keys(scripts).filter((nombre) => nombre.startsWith("pruebas:")).length;
   assert.ok(nombres.length <= total * 0.05, `se detectaron ${nombres.length} de ${total}: el modo «web» ya no ahorraría tiempo, revisar`);
+});
+
+// Las que guardan de verdad (`AL_FINAL`) exigen `BASE_DESECHABLE=1` y dejan cambios confirmados. En las tandas lo resuelve `correr`; el modo
+// «web» las corría como a cualquiera: sin la marca, la prueba se niega y la tanda sale roja en TODO PR que solo toque la web (pasó el
+// 2027-01-02, el primer PR «solo web» después de que entró `pruebas:cupo-de-lecturas-pesadas`, la primera que lee la web y además guarda).
+test("modo «web»: las que guardan de verdad van al final y con la base marcada como desechable (en el CI)", () => {
+  const plan = planDeCorrida(["pruebas:a", "pruebas:guarda", "pruebas:z"], ["pruebas:guarda", "pruebas:otra"], { enCI: true, desechable: false });
+  assert.deepEqual(plan, [
+    { nombre: "pruebas:a", entorno: {}, saltar: false },
+    { nombre: "pruebas:z", entorno: {}, saltar: false },
+    { nombre: "pruebas:guarda", entorno: { BASE_DESECHABLE: "1" }, saltar: false },
+  ]);
+});
+
+test("modo «web», fuera del CI: la que guarda de verdad se salta, salvo que quien llama ya marcó la base como desechable", () => {
+  const nombres = ["pruebas:a", "pruebas:guarda"];
+  const saltos = (opciones) => planDeCorrida(nombres, ["pruebas:guarda"], opciones).map((p) => [p.nombre, p.saltar]);
+  // La base local es la del equipo: nadie le confirma cambios por correr este guion.
+  assert.deepEqual(saltos({ enCI: false, desechable: false }), [["pruebas:a", false], ["pruebas:guarda", true]]);
+  assert.deepEqual(saltos({ enCI: false, desechable: true }), [["pruebas:a", false], ["pruebas:guarda", false]]);
+});
+
+test("en el repo de hoy: la prueba del cupo lee la web Y guarda de verdad; en un PR «solo web» corre con su marca, después de todas las demás", () => {
+  const leer = (ruta) => (existsSync(ruta) ? readFileSync(ruta, "utf8") : null);
+  const { scripts } = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8"));
+  const plan = planDeCorrida(pruebasQueLeenLaWeb(scripts, RAIZ, leer), AL_FINAL, { enCI: true, desechable: false });
+  assert.deepEqual(
+    plan.find((p) => p.nombre === "pruebas:cupo-de-lecturas-pesadas"),
+    { nombre: "pruebas:cupo-de-lecturas-pesadas", entorno: { BASE_DESECHABLE: "1" }, saltar: false },
+  );
+  // Ninguna de `AL_FINAL` que lea la web se queda sin su marca, y ninguna otra la recibe.
+  for (const p of plan) assert.equal(p.entorno.BASE_DESECHABLE === "1", AL_FINAL.includes(p.nombre), p.nombre);
+  // Todas las que guardan van después de todas las que terminan en ROLLBACK.
+  const primera = plan.findIndex((p) => p.entorno.BASE_DESECHABLE === "1");
+  assert.ok(primera > 0 && plan.slice(primera).every((p) => p.entorno.BASE_DESECHABLE === "1"), "las que guardan, juntas y al final");
+  assert.ok(plan.every((p) => !p.saltar), "en el CI no se salta ninguna");
 });
 
 // --- El push a main (ADR-0345) ---------------------------------------------------------------------------------------

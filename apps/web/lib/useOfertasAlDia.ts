@@ -53,7 +53,11 @@ export function useOfertasAlDia(ubicacionId: string, activo: boolean, varianteId
       try {
         if (!(await haySesion()) || cancelado) return false;
         const [campanas, ofertas] = await Promise.all([leerCampanas(ubicacionId), leerOfertas(ubicacionId)]);
-        if (cancelado || !campanas || !ofertas) return false;
+        if (cancelado) return false;
+        // Las dos listas se cortan a los 10 s (`corteDeSondeo`): si una no bajó, el pulso espacia el próximo latido de esta pieza
+        // (20 s, 40 s, y de ahí cada minuto) en vez de repetirla cada 10 s; cuando bajan, vuelve a su ritmo (2026-12-30).
+        pulso.anotar(campanas !== null && ofertas !== null);
+        if (!campanas || !ofertas) return false;
         leidas = { campanas, ofertas };
         comparar();
         return true;

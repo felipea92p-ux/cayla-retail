@@ -7,6 +7,7 @@ import { selloDeCaja, hayNovedad } from "@/lib/caja-en-vivo";
 import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
 import { textoDelPulso } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
+import { corteDeSondeo } from "@/lib/sondeo-suelto";
 import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
 
 /**
@@ -24,6 +25,9 @@ import { useCambiosEnVivo } from "@/lib/useCambiosEnVivo";
  *
  * No sondea con la pestaña oculta, sin red ni sin sesión (al volver a verla sondea de inmediato). Un sondeo que
  * falla no rompe el tablero: el siguiente reintenta.
+ *
+ * Cuando pregunta por su cuenta no insiste: la pregunta se corta a los 10 s (`corteDeSondeo`), tiene su retroceso de siempre (abajo)
+ * y, con el pulso fallando, el propio pulso la invita cada vez más espaciado (2026-12-30).
  */
 export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000) {
   const router = useRouter();
@@ -66,7 +70,7 @@ export function useCajaEnVivo(cajaId: string, ubicacionId: string, cadaMs = 5000
       try {
         if (!(await haySesion()) || !vivo) return;
         const pedidoEn = relojDelPulso();
-        const res = await supabase.rpc("fn_sello_caja", { p_caja_id: cajaId });
+        const res = await supabase.rpc("fn_sello_caja", { p_caja_id: cajaId }).abortSignal(corteDeSondeo());
         if (!vivo) return;
         const actual = selloDeCaja(res);
         if (actual === null) {

@@ -24,6 +24,7 @@ import { usePistola } from "@/components/ui/usePistola";
 import { useResponsable } from "@/lib/useResponsable";
 import { firmar } from "@/lib/responsable-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
+import { corteDeSondeo, sondeoSuelto, type SondeoSuelto } from "@/lib/sondeo-suelto";
 import { resolverCodigoV2 } from "@/lib/buscar-prenda-v2";
 import { categoriaDe } from "@/lib/categoria-de-prenda";
 import { avisarLectura } from "@/lib/sonido-conteo";
@@ -122,6 +123,8 @@ export function BarridoPiso({
   const [barrido, setBarridoEstado] = useState<BarridoAbierto | null>(estadoInicial.barrido);
   // El barrido de ahora para lo que corre fuera del dibujo (la subida, el reintento, la puesta al día).
   const barridoRef = useRef<BarridoAbierto | null>(estadoInicial.barrido);
+  // El reloj de la puesta al día (`sondeoSuelto`): de a una y, si la base no responde, cada vez más espaciada.
+  const puestaAlDia = useRef<SondeoSuelto | null>(null);
   const [enLinea, setEnLinea] = useState(true);
   // Lo que la BASE dice que lleva el equipo (por prenda y en total). Lo que este aparato aún no subió se suma al dibujar.
   const [base, setBase] = useState<Record<string, number>>(estadoInicial.barrido?.porPrenda ?? {});
@@ -294,32 +297,41 @@ export function BarridoPiso({
    * Lo que la base dice ahora del barrido de la sede. No corre mientras este aparato tenga algo por subir: la base podría ya tener
    * lo que la cola todavía cuenta (una respuesta que se perdió) y se vería dos veces; la subida pide su foto al vaciarse. Y una foto
    * pedida antes de un cambio de este aparato llega vieja: se descarta.
+   *
+   * Dice si la base respondió: `false` solo cuando no lo hizo (o se cortó a su tiempo de espera), y entonces el reloj espacia la
+   * puesta al día que sigue. Lo que se salta sin preguntar (sin sesión, subiendo) no es una falla.
    */
-  async function ponerAlDia() {
+  async function ponerAlDia(): Promise<boolean> {
     // Sin sesión no se le pregunta a la base (ADR-0758).
-    if (!(await haySesion())) return;
-    if (subiendo.current || colaRef.current.length > 0) return;
+    if (!(await haySesion())) return true;
+    if (subiendo.current || colaRef.current.length > 0) return true;
     const v = version.current;
-    const { data, error } = await supabase.rpc(RPC_ESTADO_BARRIDO as never, { p_ubicacion_id: ubicacionId } as never).setHeader("x-espera", "no");
-    if (!vivo.current || error || subiendo.current || version.current !== v || colaRef.current.length > 0) return;
+    const { data, error } = await supabase
+      .rpc(RPC_ESTADO_BARRIDO as never, { p_ubicacion_id: ubicacionId } as never)
+      .setHeader("x-espera", "no")
+      .abortSignal(corteDeSondeo());
+    if (!vivo.current) return true;
+    if (error) return false;
+    if (subiendo.current || version.current !== v || colaRef.current.length > 0) return true;
     const estado = leerEstadoBarrido(data);
     const actual = barridoRef.current;
     if (actual && estado.barrido?.id !== actual.id) {
       // Si la hoja de confirmar de ESTE celular está abierta, el cierre es suyo: la hoja lo cuenta.
       if (revisarRef.current) {
         cierrePendiente.current = true;
-        return;
+        return true;
       }
       reiniciar("El barrido se cerró desde otro celular.");
-      if (!estado.barrido) return;
+      if (!estado.barrido) return true;
       // Ya hay otro barrido abierto: la pantalla se suma a él, y el aviso del anterior sobra.
       setAviso(null);
     }
-    if (!estado.barrido) return;
+    if (!estado.barrido) return true;
     setBarrido(estado.barrido);
     setBase(estado.barrido.porPrenda);
     setUnidadesBase(estado.barrido.unidades);
     setAhora(new Date());
+    return true;
   }
 
   // Al llegar (o al sumarse a un barrido), lo que quedó sin subir en este celular —de esta pantalla o de otra pestaña que se cerró—
@@ -352,11 +364,15 @@ export function BarridoPiso({
   }, [barrido?.id]);
 
   // La puesta al día: cada 5 s con la pantalla a la vista (también sin barrido: si otra persona lo abre, esta pantalla se suma sola).
+  // No insiste (2026-12-30): no sale una si la anterior no volvió, se corta a los 10 s y, si la base no responde, espera cada vez más
+  // (10 s, 20 s, 40 s y de ahí cada minuto). Antes salía cada 5 s pasara lo que pasara.
   useEffect(() => {
-    const vuelta = window.setInterval(() => {
-      if (document.visibilityState === "visible") void ponerAlDia();
-    }, INTERVALO_ESTADO_MS);
-    return () => window.clearInterval(vuelta);
+    const reloj = sondeoSuelto({ cadaMs: INTERVALO_ESTADO_MS, vuelta: ponerAlDia, puede: () => document.visibilityState === "visible", alArrancar: false });
+    puestaAlDia.current = reloj;
+    return () => {
+      puestaAlDia.current = null;
+      reloj.parar();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -366,11 +382,16 @@ export function BarridoPiso({
       setEnLinea(navigator.onLine);
       if (navigator.onLine) void subir();
     };
+    // Volvió la red: lo que la puesta al día falló mientras no había ya no cuenta, y pregunta ya.
+    const volvio = () => {
+      cambio();
+      puestaAlDia.current?.deCero();
+    };
     cambio();
-    window.addEventListener("online", cambio);
+    window.addEventListener("online", volvio);
     window.addEventListener("offline", cambio);
     return () => {
-      window.removeEventListener("online", cambio);
+      window.removeEventListener("online", volvio);
       window.removeEventListener("offline", cambio);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -469,9 +490,10 @@ export function BarridoPiso({
       if (r.personas && barridoRef.current) setBarrido({ ...barridoRef.current, personas: r.personas, unidades: r.unidades });
     }
     setAhora(new Date());
-    // Con la cola vacía, la foto entera del equipo; si queda algo, sigue subiendo.
+    // Con la cola vacía, la foto entera del equipo (por el reloj de la puesta al día: si hay una en camino, pide una más al volver);
+    // si queda algo, sigue subiendo.
     if (colaRef.current.length > 0) void subir();
-    else void ponerAlDia();
+    else puestaAlDia.current?.ya();
   }
 
   /** Quitar lecturas ya subidas (un tramo o una repetida), sin borrarlas: firmado por quien está elegido. Devuelve el error, o null. */

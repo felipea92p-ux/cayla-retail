@@ -20,6 +20,7 @@ import {
   type NivelRecordatorio,
 } from "@/lib/recordatorio-cierre-reglas";
 import { prefiereQuieto } from "@/lib/movimiento-cliente";
+import { corteDeSondeo } from "@/lib/sondeo-suelto";
 
 // El «Marcador»: el recordatorio de cierre de caja, en el centro de la cabecera (ADR-0359; maqueta 3 de
 // `docs/maquetas/recordatorio-cierre-barra-superior-2026-10/`; antes fue la «Isla» flotante de ADR-0305).
@@ -130,23 +131,40 @@ export function RecordatorioCierreCaja({ inicial }: { inicial: DatosRecordatorio
   }, []);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const pedir = useCallback(async (conCifras: boolean) => {
+  // Cuántas lecturas hay en camino: el sondeo no lanza otra mientras alguna no haya vuelto.
+  const enCamino = useRef(0);
+  /**
+   * Le pide al servidor cómo está la caja (y las cifras del cierre, si la pestaña del aviso está abierta). `deSondeo`: lo pide el
+   * reloj, no una persona.
+   *
+   * NO INSISTE (2026-12-30). Con la pestaña del navegador oculta no pide nada: el aviso es algo que se MIRA (no suena ni notifica),
+   * y cada lectura le cuesta al servidor entre cinco y siete consultas a la base (la sesión, las sedes, sus horas de cierre, la caja);
+   * al volver a verla se pide en el acto (abajo), que es cuando el dato hace falta. Antes seguía cada 1 o 5 minutos en cada pestaña
+   * del equipo, también las que nadie miraba, día y noche. Además se corta a los 10 s, y el reloj no lanza una lectura si la
+   * anterior no volvió.
+   */
+  const pedir = useCallback(async (conCifras: boolean, deSondeo = false) => {
+    if (document.visibilityState !== "visible") return;
+    if (deSondeo && enCamino.current > 0) return;
+    enCamino.current++;
     try {
-      const res = await fetch(`/api/caja/recordatorio${conCifras ? "?cifras=1" : ""}`, { cache: "no-store", headers: { "x-espera": "no" } });
+      const res = await fetch(`/api/caja/recordatorio${conCifras ? "?cifras=1" : ""}`, { cache: "no-store", headers: { "x-espera": "no" }, signal: corteDeSondeo() });
       if (!res.ok) return; // la base no respondió: se queda lo último que se sabía
       const cuerpo = (await res.json()) as { datos: DatosRecordatorioCierre | null; cifras: CifrasRecordatorio | null };
       setDatos((d) => (mismosDatos(d, cuerpo.datos) ? d : cuerpo.datos));
       if (cuerpo.cifras) setCifras(cuerpo.cifras);
     } catch {
-      // Sin red: igual que arriba.
+      // Sin red, o sin respuesta a los 10 s: igual que arriba.
+    } finally {
+      enCamino.current--;
     }
   }, []);
 
-  // El sondeo: cada minuto mientras está a la vista (si cierran desde otra terminal, aquí también se despide); cada 5 min si no
-  // (si abren la caja desde otra terminal, aquí se entera antes de la hora). También al volver a la pestaña.
+  // El sondeo: cada minuto mientras el aviso está activo (si cierran desde otra terminal, aquí también se despide); cada 5 min si no
+  // (si abren la caja desde otra terminal, aquí se entera antes de la hora). Solo con la pestaña a la vista, y al volver a ella.
   useEffect(() => {
-    const id = setInterval(() => pedir(false), activo ? SONDEO_ACTIVO_MS : SONDEO_QUIETO_MS);
-    const alVolver = () => document.visibilityState === "visible" && pedir(false);
+    const id = setInterval(() => pedir(false, true), activo ? SONDEO_ACTIVO_MS : SONDEO_QUIETO_MS);
+    const alVolver = () => document.visibilityState === "visible" && pedir(false, true);
     document.addEventListener("visibilitychange", alVolver);
     return () => {
       clearInterval(id);

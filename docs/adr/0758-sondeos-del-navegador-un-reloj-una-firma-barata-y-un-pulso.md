@@ -187,7 +187,8 @@ DECIDÍ:
 1. **`retail.fn_pulso(tienda, señales, caja)`**, estable y de solo lectura, devuelve una clave por señal pedida: `catalogo`, `campanas`
    (la llave del paso 2), `tickets` (la lista entera, que casi siempre viene vacía), `impresiones` y `etiquetas` (`{hay, pendientes}`),
    `turno` (una huella) y `caja` (el sello). La web pide en cada latido solo las señales de las piezas a las que les toca.
-2. **Nadie se entera más tarde que antes.** Cada pieza declara su periodo de siempre; el reloj late al ritmo de la más rápida y atiende a
+2. **Nadie se entera más tarde que antes** (mientras la base responde; cuando no responde, ver la actualización del 2026-12-30, al final).
+   Cada pieza declara su periodo de siempre; el reloj late al ritmo de la más rápida y atiende a
    cada una a más tardar cuando se cumple el suyo (`aQuienesLesToca`, `proximaVez`). La que después del latido tiene que ir a buscar algo
    (la lista de turno, la boleta, las campañas) hace dos viajes donde antes hacía uno: su próximo latido se adelanta lo que tardó este
    (`adelanto`), para que el segundo no se sume. Una pieza que se monta late al llegar, y todas laten al volver a la pestaña, a la
@@ -408,3 +409,132 @@ una pieza que corre en todas las pantallas. La palanca de verdad es otra y la de
   huella, y las marcas de ayer y de anoche sí se probaron.
 - **Las peticiones al día después del cambio, y cuántos de los 113 errores diarios de «permission denied» quedan.** Se ven en los registros
   de la API después de publicar.
+
+## Actualización 2026-12-30 · Cuando la base no responde, nadie insiste
+
+- **Estado:** construido, solo web (sin migración). Rama `claude/sondeos-que-no-insisten`.
+- **Pidió:** Felipe, después de la caída de la base del 2026-12-30 («no volver a repetir ningún error; analiza si hay otra parte en el sistema
+  que también requiera una mejora de esas»). **Acompaña a:** ADR-0786 (las lecturas pesadas hacen fila), que ataca lo que tumbó la base; esto
+  ataca lo que la web hacía mientras estaba caída.
+
+### El problema
+
+El 30 de diciembre la base de producción dejó de responder 11 minutos. Mientras tanto, cada pestaña abierta del ERP le siguió preguntando
+igual o más que en un día normal. El pulso se cortaba por tiempo y cada pieza volvía a su sondeo suelto al ritmo de siempre: sin tiempo de
+espera, sin mirar si la pregunta anterior había vuelto, y con los tres reintentos que supabase-js hace por dentro a cada lectura. Es lo
+contrario de lo que necesita una base que intenta levantarse: cada pregunta ocupa una conexión que le falta a quien está cobrando.
+
+El paso 3 lo había dejado así a propósito («nadie se entera más tarde que antes», decisión 2). Esa regla es la correcta mientras la base
+responde, y la equivocada cuando no.
+
+**Medido en `main`, en el navegador, cortando los pedidos a la base durante 190 s (Vender con la caja abierta):**
+
+| Lo que pasa | Pedidos de una pestaña | A la vez | El más largo |
+|---|---|---|---|
+| La base rechaza la conexión | 327 (98, 104 y 104 por minuto) | 5 | — |
+| La base no contesta (colgada) | 71 | 22 | 182 s |
+
+Con la base cortada, 146 de los 327 eran las filas de `stock` y de `variantes`, pedidas de nuevo cada vez con sus reintentos. Con la base
+colgada, el barrido del piso llegó a tener unos 40 pedidos suyos esperando a la vez.
+
+**El concepto: retroceso.** Un reloj fijo le pregunta a la base cada tantos segundos sin importar qué pasó con la pregunta anterior; mientras
+todo anda, no se nota. El día que la base no da abasto, ese reloj es parte del problema: las preguntas se apilan, cada una ocupa una conexión, y
+cuantas más hay, más tarda en volver. Retroceder es lo contrario: la pregunta que falla hace que la siguiente espere el doble, y así hasta un
+tope; la primera que sale bien devuelve el ritmo. **Analogía CAYLA:** la vendedora que va al almacén a preguntar «¿llegó la talla?» no manda a
+otra detrás mientras la primera no vuelve; si le dicen «estamos con un camión», no vuelve a los diez segundos: vuelve a los veinte, a los
+cuarenta, y de ahí cada minuto, hasta que le contestan. **Mal hecho** se ve así: `setInterval(preguntar, 10_000)`. Para volver a verlo:
+`apps/web/lib/sondeo-suelto.ts` (el reloj que no insiste) y `esperaDeRespaldo` en `apps/web/lib/pulso-de-pestana-reglas.ts`.
+
+### DECIDÍ
+
+1. **Todo pedido de sondeo se corta a los 10 s** (`corteDeSondeo`). Con `AbortController` y no con `AbortSignal.timeout`: este último corta
+   con un `TimeoutError`, que postgrest-js reintenta hasta tres veces en un GET. Las lecturas por tabla, además, sin el reintento de
+   supabase-js (`.retry(false)`). Lo que TOMA un trabajo (`tomar_impresion`, `tomar_etiquetas`) no se corta: dejar de esperar en el navegador
+   no deshace la toma en la base, y la boleta quedaría tomada sin que nadie la imprima.
+2. **Ninguna pregunta sale si la anterior no volvió.** El stock en vivo, el barrido del piso y el Observatorio dejan su `setInterval` y usan
+   `sondeoSuelto`; los tickets del piso y el recordatorio de cierre llevan su propia guarda.
+3. **La que falla se espacia:** el doble de su periodo, el doble de eso, y así hasta una vez por minuto, con un desfase al azar de ±20 % para
+   que las pestañas no vuelvan todas en el mismo segundo (`esperaDeRespaldo`). Con el pulso fallando, cada pieza pregunta por su cuenta con esa
+   regla; y la pieza a la que le falla su propia pregunta se lo dice al pulso (`anotar`), que espacia sus latidos aunque el pulso ande bien.
+4. **«No responde» no es «responde que no»** (`leerRespuestaDelPulso`). A todas las piezas se las espacia solo cuando la base no respondió,
+   con la misma lectura que usa el resto del ERP (`esFalloDeLaBase`, ADR-0450): sin red, cortada por tiempo, un 5xx, un 429. Si la base
+   responde que no —la función no está, la cuenta no puede llamarla, o una migración la dejó rota y devuelve un error en milisegundos— no
+   está lenta: la pestaña queda sin pulso y cada pieza sigue a su ritmo de siempre por su cuenta. Sin esto, una `fn_pulso` rota dejaba a todas
+   las pestañas de todas las tiendas a una pregunta por minuto con la base perfecta, y nada lo avisaba: el ticket del piso habría llegado a la
+   caja hasta un minuto tarde.
+5. **Un tropiezo no es una caída.** Tras la primera falla, al pulso se lo vuelve a probar al compás de la pestaña (5 s en Vender y Caja, 10 s
+   en las demás) y después al doble cada vez, hasta una vez por minuto. Una sola falla casi siempre es la red de la tienda, el celular que
+   vuelve de estar guardado o la computadora que despierta: probando recién a los 30 s (lo que traía el paso 3), cada tropiezo habría dejado
+   la pantalla medio minuto a media marcha. Cuando el pulso responde, todas las piezas reciben lo suyo en ese viaje y vuelven a su ritmo.
+6. **Volver a la pestaña con el pulso fallando prueba el pulso** (no más de una vez cada 10 s), en vez de mandar a cada pieza a preguntar por
+   su cuenta.
+7. **Una respuesta lenta no adelanta el latido que sigue** (`adelanto`): antes, cuanto más tardaba la base, más seguido se le preguntaba a
+   las piezas de dos viajes.
+8. **El recordatorio de cierre no le pide nada al servidor con la pestaña oculta.** Es un aviso que se mira; cada lectura le cuesta al
+   servidor entre cinco y siete consultas, y antes seguía en cada pestaña del equipo, también de noche. Al volver a verla, pide en el acto.
+
+### DESCARTÉ
+
+- **Dejarlo como estaba y confiar en el cupo de ADR-0786.** El cupo pone en fila las lecturas pesadas. Las de un sondeo son livianas y no
+  pasan por él; lo que hacen es ocupar conexiones.
+- **Pausar los sondeos del todo mientras la base no responde, con un botón «Reintentar».** Una tienda no puede quedar esperando a que
+  alguien toque: con una pregunta por minuto la pantalla se recupera sola.
+- **Un interruptor en el servidor que corte las llamadas a la base.** Los sondeos salen del navegador directo a la API de la base; no pasan
+  por el servidor de la web.
+- **Que la pregunta de una pieza que sale bien devuelva el ritmo a todas.** Con la base lenta pero viva, las piezas volverían al ritmo de
+  siempre justo cuando menos conviene. Quien decide es el pulso, que es la pregunta más liviana.
+- **Seguir probando el pulso cada 30 s.** Ver la decisión 5.
+
+### SE ROMPE SI
+
+- Alguien agrega una pregunta de fondo con su propio `setInterval`, o sin corte, o se suscribe al pulso sin anotar cómo le fue: el candado
+  `lib/sondeos-que-no-insisten.test.ts` lee los fuentes y sale en rojo.
+- PostgREST cambia con qué estado responde un error de la base: `leerRespuestaDelPulso` tiene sus casos uno por uno, y ante la duda lee
+  «falla» (espaciar de más atrasa un rato; insistirle a una base que no da abasto la termina de tumbar).
+- Se sube el tope de un minuto: es lo más que una pantalla tarda en enterarse de que la base volvió.
+
+### Lo que se paga
+
+- **Después de una caída de verdad, hasta un minuto sin refrescar.** Es el costo de no insistir. Medido después de 190 s sin base: entre 20 y 56 s según la pieza (el pulso volvió a responder a los 37 s con la base
+  colgada y a los 56 s con la base cortada). Volver a la ventana o a la pestaña prueba el pulso en el acto.
+- **Tres o cuatro pedidos livianos de más por pestaña en el primer minuto de una caída:** las pruebas del pulso que salen pronto. Es lo que
+  cuesta que un tropiezo no dure medio minuto.
+- **Si `fn_pulso` responde con un error, nadie se entera:** la pestaña sigue sin pulso, como el día que la función no existía. Falta un aviso
+  (está en el backlog).
+
+### Verificado (2026-12-30)
+
+- **Pruebas.** `lib/pulso-de-pestana.test.ts`, `lib/pulso-de-pestana-reglas.test.ts`, `lib/sondeo-suelto.test.ts`, `lib/turno-compartido.test.ts`
+  y el candado `lib/sondeos-que-no-insisten.test.ts`: 174 en verde. En 40 pestañas al azar con caídas, mientras el pulso falla ninguna pieza
+  pregunta más seguido que 1,6 veces su periodo ni espera más de un minuto. Diecisiete cambios a propósito en las reglas (el intervalo no
+  crece, se pide con la pestaña oculta, un pedido sin corte, una pieza que no anota, la prueba otra vez a los 30 s, un «no» leído como
+  caída…) hacen fallar cada uno su prueba.
+- **En el navegador** (Chromium, base local, Vender con una caja abierta de prueba que no deja escribir), cortando los pedidos a la base
+  190 s, sin recargar:
+
+  | Lo que pasa | `main` | Esta rama |
+  |---|---|---|
+  | La base rechaza la conexión | 327 pedidos (98, 104 y 104 por minuto a la base), hasta 5 a la vez | 32 pedidos (13, 8 y 5 por minuto), hasta 3 a la vez |
+  | La base no contesta (colgada) | 71 pedidos, hasta 22 a la vez, el más largo 182 s | 27 pedidos (12, 5 y 5 por minuto), hasta 5 a la vez, el más largo 10 s |
+
+  En las otras pantallas, medido antes de las decisiones 4 y 5 (que suman dos o tres pruebas del pulso): el barrido del piso, de 82 pedidos a
+  21 con la base cortada y de 44 a 12 con la base colgada; Caja, de 53 a 20; el Observatorio (250 s), de 66 a 24. En ninguna corrida hubo
+  errores de página, y la pantalla siguió en pie sin recargar.
+
+- **Un tropiezo de 3 s:** el latido que cayó en el corte falló y los tickets preguntaron una vez por su cuenta; 4,8 s después se probó el pulso,
+  respondió, y desde ahí hubo un latido cada 5 s y ninguna pregunta suelta.
+- **La función rota** (`fn_pulso` respondiendo un 400 con su código, la base sana): en 90 s, `fn_pulso` se pidió una vez (respondió el 400) y no se insistió; los
+  tickets siguieron cada 5 s (18 veces), y los precios de Vender y el stock cada 10 s. Fueron 75 pedidos a la base: lo mismo que una pestaña sin
+  pulso. Leído como una caída, los tickets se habrían mirado a los 0, 10, 30 y 70 s.
+- **La pieza del marco** (montada en todas las pantallas), con la base colgada: en `/productos`, sus dos lecturas salieron 3 veces en
+  100 s y cada una se cortó a los 10 s (sin el corte quedaban en vuelo entre 150 y 180 s); 9 pedidos a la base en total, nunca más de 3 a la
+  vez. Al volver la base, el pulso respondió a los 4 s.
+- **A 375 px:** `/vender` no se desborda y no tiene errores de página.
+
+### No verificado
+
+- **Las dos estaciones de impresión en el navegador:** activarlas toma trabajos de verdad. Las cubren el candado y las pruebas del motor.
+- **Con una caja abierta de verdad:** la de la medición es de prueba (la web local la ve abierta y no deja escribir).
+- **El stock con el aviso en vivo conectado** (una vuelta de cada seis): la base local no lo tiene.
+- **Con Turbopack y en producción.** La web local se levantó con webpack.
+- **Cuántas veces al día falla un solo latido en una tienda.** No hay registro; es lo que diría cuánto pesa la decisión 5.

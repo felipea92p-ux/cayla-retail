@@ -8,6 +8,7 @@ import { imprimirBoleta } from "@/components/impresion/imprimirBoleta";
 import { boletasPorAyudante } from "@/lib/ayudante-de-boletas";
 import { InsigniaDeEstacion } from "@/components/impresion/InsigniaDeEstacion";
 import { createClient } from "@/lib/supabase/client";
+import type { SuscripcionAlPulso } from "@/lib/pulso-de-pestana";
 import { relojDelPulso, suscribirAlPulso } from "@/lib/pulso-de-pestana-navegador";
 import { colaDelPulso, tocaMiradaDeRespaldo } from "@/lib/pulso-de-pestana-reglas";
 import { haySesion } from "@/lib/sesion-del-navegador";
@@ -35,7 +36,11 @@ const imagenesListas = () =>
  * encendido, toma de la cola cada boleta pedida desde el piso, la imprime sin cuadro y la marca impresa. Se entera por el aviso
  * de venta nueva de su sede (ADR-0603, con una segunda mirada a los 2,5 s) y revisa cada 10 s de respaldo: el pulso de la pestaña
  * (`fn_pulso`, ADR-0758) le dice si hay una boleta que tomar, y solo entonces le pregunta a la cola (`tomar_impresion`, que es quien
- * toma el trabajo); una vez por minuto le pregunta igual, y sin pulso, en cada vuelta, como antes. Imprime una a la vez
+ * toma el trabajo); una vez por minuto le pregunta igual, y sin pulso, en cada vuelta, como antes. Con la pestaña atrás NO se pausa;
+ * solo se espacia mientras algo falla (2026-12-30): si falla el pulso, o si la cola rechaza la pregunta (`anotar`), la vuelta que
+ * sigue llega al doble (20 s), después a los 40 s y de ahí cada minuto, hasta que responda. `tomar_impresion` NO lleva tiempo de
+ * espera en el navegador, a propósito: cortar la espera no cancela la toma en la base, y la boleta quedaría tomada sin que nadie la
+ * imprima (vuelve a la cola a los 2 minutos, y a los 5 intentos se deja). Imprime una a la vez
  * y nunca mientras «Venta registrada» tiene su propio recibo montado (saldrían los dos en el mismo papel). Montada una vez en
  * el marco del ERP: imprime en cualquier pantalla de la caja. Va con `x-espera: no`: no tapa la pantalla con el loader.
  */
@@ -54,6 +59,8 @@ export function EstacionActiva() {
   const ultimaPregunta = useRef<number | null>(null);
   // La última pregunta a la cola falló: se le sigue preguntando en cada vuelta, como antes, hasta que responda.
   const colaCaida = useRef(false);
+  // La suscripción al pulso: a ella se le dice si la cola respondió, para que espacie las vueltas mientras falla.
+  const delPulso = useRef<SuscripcionAlPulso | null>(null);
 
   const revisar = useCallback(async () => {
     if (!activa || !ubicacionId || ocupada.current) return;
@@ -76,10 +83,12 @@ export function EstacionActiva() {
         if (error) {
           colaCaida.current = true;
           setSinCola(true);
+          delPulso.current?.anotar(false);
           return;
         }
         colaCaida.current = false;
         setSinCola(false);
+        delPulso.current?.anotar(true);
         const fila = (Array.isArray(data) ? data[0] : null) as Fila | null;
         setPendientes(fila?.pendientes ?? 0);
         if (!fila?.impresion_id || !fila.venta_id) return;
@@ -139,7 +148,11 @@ export function EstacionActiva() {
       setSinCola(false);
       setPendientes(cola.pendientes);
     });
-    return () => pulso.soltar();
+    delPulso.current = pulso;
+    return () => {
+      delPulso.current = null;
+      pulso.soltar();
+    };
   }, [activa, ubicacionId, revisar]);
 
   if (!activa) return null;
